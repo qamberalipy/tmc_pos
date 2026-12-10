@@ -78,6 +78,7 @@ def create_booking():
     data = request.get_json()
     data['create_by'] = session.get('user_id')
     data['branch_id'] = session.get('branch_id')
+    data['creator_role'] = session.get('user_role')
     try:
         result = booking_services.create_test_booking(data)
         if isinstance(result, tuple):
@@ -194,7 +195,8 @@ def clear_booking_due_api(booking_id):
         booking_id=booking_id,
         amount_to_pay=amount_to_pay,
         payment_type=payment_type,
-        user_id=user_id
+        user_id=user_id,
+        collecting_branch_id=session.get("branch_id")
     )
 
     return jsonify(result), status
@@ -316,24 +318,43 @@ def edit_film_usage():
     return jsonify(result), status
 
 @booking_bp.route("/inventory/", methods=["POST"])
+@login_required
 def create_inventory():
-    data = request.get_json()
-    
-    # Update this call to include 'reason'
+    data = request.get_json(silent=True) or {}
+
+    try:
+        quantity = int(data.get("quantity"))
+    except (TypeError, ValueError):
+        return jsonify({"message": "Quantity must be a positive integer."}), 400
+
+    if quantity <= 0:
+        return jsonify({"message": "Quantity must be a positive integer."}), 400
+
+    transaction_type = str(data.get("transaction_type") or "").strip().upper()
+    if transaction_type not in ("IN", "OUT", "ADJUST"):
+        return jsonify({"message": "Invalid transaction_type. Must be IN, OUT, or ADJUST."}), 400
+
+    branch_id = session.get("branch_id")
+    reason = str(data.get("reason") or "").strip()
+
     result = booking_services.inventory_transaction(
-        quantity=data.get("quantity"), 
-        transaction_type=data.get("transaction_type"),
-        handled_by=session.get("user_id"), 
-        branch_id=session.get("branch_id"),
-        reason=data.get("reason", "") # <--- Pass the reason here
+        quantity=quantity,
+        transaction_type=transaction_type,
+        handled_by=session.get("user_id"),
+        branch_id=branch_id,
+        reason=reason
     )
 
     if not result.id:
         return jsonify({"message": "Failed to create inventory transaction"}), 400
-        
+
     print("Inventory Adjustment Response:", result)
     db.session.commit()
-    return jsonify({"message": "Inventory transaction created successfully"}), 201
+    new_balance = booking_services.get_current_film_balance(branch_id) if branch_id is not None else None
+    return jsonify({
+        "message": f"{quantity} film(s) recorded successfully.",
+        "balance": new_balance,
+    }), 201
 
 @booking_bp.route("/inventory/summary", methods=["GET"])
 def inventory_summary():
@@ -407,10 +428,45 @@ def update_film_status():
     result, status = booking_services.update_test_film_status(
         booking_id=booking_id, 
         test_id=test_id, 
-        film_issued=film_issued
+        film_issued=film_issued,
+        user_id=session.get("user_id"),
+        branch_id=session.get("branch_id")
     )
     
     return jsonify(result), status
+
+@booking_bp.route("/film-issue-history/<int:booking_id>", methods=["GET"])
+@login_required
+def get_film_issue_history_route(booking_id):
+    result, status = booking_services.get_film_issue_history(booking_id=booking_id)
+    return jsonify(result), status
+
+@booking_bp.route("/api/all-film-activity-log", methods=["GET"])
+@login_required
+def api_all_film_activity_log():
+    branch_id = session.get("branch_id")
+    from_date = request.args.get("from_date")
+    to_date = request.args.get("to_date")
+    result, status = booking_services.get_all_film_activity_log(
+        branch_id=branch_id,
+        from_date=from_date,
+        to_date=to_date
+    )
+    return jsonify(result), status
+
+@booking_bp.route("/dues/clearance-log", methods=["GET"])
+@login_required
+def api_due_clearance_log():
+    branch_id = session.get("branch_id")
+    from_date = request.args.get("from_date")
+    to_date = request.args.get("to_date")
+    result, status = booking_services.get_due_clearance_log(
+        branch_id=branch_id,
+        from_date=from_date,
+        to_date=to_date
+    )
+    return jsonify(result), status
+
 
 @booking_bp.route('/referral-shares/list', methods=['GET'])
 def list_referral_shares():
@@ -471,6 +527,27 @@ def update_share_provider():
     )
     return jsonify(result), status
 
+
+@booking_bp.route("/issue-share/<int:booking_id>", methods=["POST"])
+@login_required
+def api_issue_booking_share(booking_id):
+    user_id = session.get("user_id")
+    branch_id = session.get("branch_id")
+    data = request.get_json() or {}
+    share_amount = data.get("share_amount")
+    provider_id = data.get("provider_id")
+    custom_desc = data.get("description")
+
+    result, status = booking_services.issue_booking_referral_share(
+        booking_id=booking_id,
+        share_amount=share_amount,
+        user_id=user_id,
+        branch_id=branch_id,
+        provider_id=provider_id,
+        custom_description=custom_desc
+    )
+    return jsonify(result), status
+
 @booking_bp.route("/search-patient", methods=["GET"])
 def search_patient_api():
     term = request.args.get("term", "").strip()
@@ -483,18 +560,82 @@ def search_patient_api():
 def refund_booking_route(booking_id):
     user_id = session.get("user_id")
     branch_id = session.get("branch_id")
-    
-    # Get reason from request body
+
     data = request.get_json() or {}
-    reason = data.get("reason", "Customer Request")
+    reason = (data.get("reason") or "").strip()
+    admin_password = (data.get("admin_password") or "").strip()
+    admin_id = data.get("admin_id")
 
     if not user_id:
         return jsonify({"error": "Unauthorized"}), 401
 
-    result, status = booking_services.process_refund_service(
-        booking_id, user_id, branch_id, reason
+    if not reason:
+        return jsonify({"error": "Reason is required to process refund."}), 400
+
+    # Unified single-page flow:
+    # - If Admin PIN/password is provided and valid -> process refund instantly.
+    # - If Admin PIN is blank OR invalid -> submit as Pending Remote Approval Request to Admin Portal.
+    if admin_password:
+        result, status = booking_services.process_refund_service(
+            booking_id=booking_id,
+            user_id=user_id,
+            branch_id=branch_id,
+            refund_reason=reason,
+            admin_password=admin_password,
+            admin_id=admin_id
+        )
+        if status == 200:
+            result["mode"] = "instant"
+            return jsonify(result), 200
+        if status != 401:
+            return jsonify(result), status
+
+        # PIN did not match -> fall back to remote approval request for Admin Portal
+        req_res, req_status = booking_services.create_refund_approval_request_service(
+            booking_id=booking_id,
+            user_id=user_id,
+            branch_id=branch_id,
+            reason=reason,
+            pin_mismatch=True
+        )
+        if req_status == 201:
+            req_res["mode"] = "remote_request"
+            req_res["pin_mismatch"] = True
+            req_res["message"] = (
+                f"Admin PIN was not matched — submitted as Remote Refund Request REQ-{req_res.get('request_id')} "
+                f"to the Admin Portal for approval."
+            )
+            return jsonify(req_res), 202
+        return jsonify(req_res), req_status
+
+    # PIN left blank -> create remote approval request directly
+    req_res, req_status = booking_services.create_refund_approval_request_service(
+        booking_id=booking_id,
+        user_id=user_id,
+        branch_id=branch_id,
+        reason=reason
     )
-    return jsonify(result), status
+    if req_status == 201:
+        req_res["mode"] = "remote_request"
+        req_res["pin_mismatch"] = False
+    return jsonify(req_res), req_status
+
+@booking_bp.route("/api/active-admins", methods=["GET"])
+@login_required
+def get_active_admins_list():
+    try:
+        from app.models.user import User
+        from app.models.role import Role
+        admins = db.session.query(User.id, User.name, User.email).filter(
+            or_(
+                User.role_id == 1,
+                User.role_id == db.session.query(Role.id).filter(Role.role == 'admin').scalar_subquery()
+            ),
+            User.is_active == True
+        ).all()
+        return jsonify([{"id": a.id, "name": a.name, "email": a.email} for a in admins]), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @booking_bp.route("/transfer-rebook", methods=["POST"])
 @login_required
@@ -547,12 +688,32 @@ def view_transfer_history():
 @booking_bp.route("/transfers/data", methods=["GET"])
 @login_required
 def api_get_transfer_history():
-    branch_id = session.get("branch_id")
     user_role = session.get("user_role", "")
+    if user_role == "admin":
+        branch_id = request.args.get("branch_id")
+    else:
+        branch_id = session.get("branch_id")
     from_date = request.args.get("from_date")
     to_date = request.args.get("to_date")
+    search_term = request.args.get("search")
     
-    result, status = booking_services.get_transfer_history_service(branch_id, user_role, from_date, to_date)
+    result, status = booking_services.get_transfer_history_service(branch_id, user_role, from_date, to_date, search_term=search_term)
+    return jsonify(result), status
+
+
+@booking_bp.route("/add-to-queue/<int:booking_id>", methods=["POST"])
+@login_required
+def api_add_transferred_to_queue(booking_id):
+    """Moves a pending transferred-in booking into active View Bookings & Technician Drive."""
+    user_id = session.get("user_id")
+    user_role = session.get("user_role", "")
+    branch_id = session.get("branch_id")
+    result, status = booking_services.add_transferred_booking_to_queue_service(
+        booking_id=booking_id,
+        user_id=user_id,
+        user_role=user_role,
+        branch_id=branch_id,
+    )
     return jsonify(result), status
 
 
@@ -618,13 +779,25 @@ def view_technician_drive():
 @booking_bp.route("/technician-drive/list", methods=["GET"])
 @login_required
 def api_get_technician_drive_list():
+    from zoneinfo import ZoneInfo
     branch_id = session.get("branch_id")
+    user_role = (session.get("user_role") or "").lower()
     from_date = request.args.get("from_date")
     to_date = request.args.get("to_date")
     search_term = request.args.get("search", "").strip()
     deep_link_id = request.args.get("booking_id", type=int)
 
-    if not from_date and not search_term and not deep_link_id:
+    if user_role == "techician":
+        if search_term or deep_link_id:
+            # Searching any patient ID / name bypasses the 3-day window completely
+            from_date = None
+            to_date = None
+        else:
+            # Default technician worklist strictly shows last 3 days
+            today_local = datetime.now(ZoneInfo("Asia/Karachi")).date()
+            from_date = (today_local - timedelta(days=2)).strftime("%Y-%m-%d")
+            to_date = today_local.strftime("%Y-%m-%d")
+    elif not from_date and not search_term and not deep_link_id:
         limit_date_obj = datetime.now(timezone.utc) - timedelta(days=40)
         from_date = limit_date_obj.strftime('%Y-%m-%d')
 
@@ -688,6 +861,7 @@ def api_post_chat_message(booking_id):
     
     message_text = data.get('message', '').strip()
     media_payloads = data.get('media', []) # Array of dictionaries from frontend
+    mark_done = bool(data.get('mark_done', True))
     
     if not message_text and not media_payloads:
         return jsonify({"error": "Cannot send an empty message"}), 400
@@ -696,7 +870,23 @@ def api_post_chat_message(booking_id):
         booking_id=booking_id, 
         user_id=user_id, 
         message_text=message_text,
-        media_payloads=media_payloads
+        media_payloads=media_payloads,
+        mark_done=mark_done,
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route('/api/v1/bookings/<int:booking_id>/tech-status', methods=['PATCH'])
+@login_required
+def api_update_tech_work_status(booking_id):
+    """Toggle a booking between Preparing and Done on Technician Portal."""
+    data = request.get_json(silent=True) or {}
+    result, status = booking_services.update_technician_work_status_service(
+        booking_id=booking_id,
+        new_status=data.get("status"),
+        user_id=session.get("user_id"),
+        user_role=session.get("user_role"),
+        branch_id=session.get("branch_id"),
     )
     return jsonify(result), status
 
@@ -708,6 +898,26 @@ def get_full_booking_details_api(booking_id):
     branch_id = session.get("branch_id")
     result, status = booking_services.get_full_booking_details(booking_id, user_role, branch_id)
     return jsonify(result), status
+
+
+@booking_bp.route("/print-day-details")
+@login_required
+def print_day_booking_details():
+    """Printable page for all bookings of a date range (opens in new tab, auto-triggers print)."""
+    try:
+        user_role = session.get("user_role", "")
+        branch_id = session.get("branch_id")
+        date_str = request.args.get("date")
+        from_date = request.args.get("from_date") or date_str
+        to_date = request.args.get("to_date") or date_str
+
+        data_list = booking_services.get_day_full_booking_details(branch_id, from_date, to_date, user_role)
+        display_date = from_date if from_date == to_date else f"{from_date} to {to_date}" if from_date and to_date else "Today"
+        return render_template("day_booking_details_print.html", bookings=data_list, print_date=display_date)
+    except Exception as e:
+        print(f"Error in print_day_booking_details: {str(e)}")
+        return redirect(url_for("booking.view_view_booking"))
+
 
 @booking_bp.route("/print-details/<int:booking_id>")
 @login_required
@@ -723,3 +933,215 @@ def print_booking_details(booking_id):
     except Exception as e:
         print(f"Error in print_booking_details: {str(e)}")
         return redirect(url_for("main.error_page"))
+
+
+@booking_bp.route('/view/case-statuses')
+@login_required
+def view_case_statuses():
+    # Only Admin users are authorized to access the Case Status Directory
+    if session.get("user_role") != "admin":
+        return redirect(url_for("admin.view_staff_dashboard"))
+    from app.models.branch import Branch
+    branches = Branch.query.order_by(Branch.id.asc()).all()
+    initial_status = request.args.get('status', 'all')
+    return render_template('case_statuses.html', initial_status=initial_status, branches=branches)
+
+@booking_bp.route('/view/case-statuses/refunded')
+@login_required
+def view_case_statuses_refunded():
+    # Only Admin users are authorized to access the Case Status Directory
+    if session.get("user_role") != "admin":
+        return redirect(url_for("admin.view_staff_dashboard"))
+    from app.models.branch import Branch
+    branches = Branch.query.order_by(Branch.id.asc()).all()
+    return render_template('case_statuses.html', initial_status='refunded', branches=branches)
+
+@booking_bp.route('/api/case-statuses', methods=['GET'])
+@login_required
+def api_case_statuses():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+
+    # Multi-branch filter: if branch_ids is empty/omitted -> ALL branches
+    branch_ids_param = (request.args.get('branch_ids') or '').strip()
+    branch_ids = []
+    if branch_ids_param and branch_ids_param.lower() != 'all':
+        for part in branch_ids_param.split(','):
+            part = part.strip()
+            if part.isdigit():
+                branch_ids.append(int(part))
+
+    from_date = request.args.get('from_date')
+    to_date = request.args.get('to_date')
+    status_filter = request.args.get('status', 'all')
+    search_query = request.args.get('q') or request.args.get('search')
+
+    result, status_code = booking_services.get_master_case_statuses(
+        branch_ids=branch_ids if branch_ids else None,
+        from_date=from_date,
+        to_date=to_date,
+        status_filter=status_filter,
+        search_query=search_query
+    )
+    return jsonify(result), status_code
+
+
+@booking_bp.route("/refund-request/<int:booking_id>", methods=["POST"])
+@login_required
+def create_refund_request_route(booking_id):
+    user_id = session.get("user_id")
+    branch_id = session.get("branch_id")
+    data = request.get_json() or {}
+    reason = (data.get("reason") or "").strip()
+    if not reason:
+        return jsonify({"error": "Reason is required to request a refund."}), 400
+
+    result, status = booking_services.create_refund_approval_request_service(
+        booking_id=booking_id,
+        user_id=user_id,
+        branch_id=branch_id,
+        reason=reason
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/api/refund-history", methods=["GET"])
+@login_required
+def api_get_branch_refund_history():
+    branch_id = session.get("branch_id")
+    user_role = session.get("user_role", "")
+    from_date = request.args.get("from_date")
+    to_date = request.args.get("to_date")
+    search_query = request.args.get("q")
+    scope = request.args.get("scope", "branch")
+
+    result, status = booking_services.get_branch_refund_history_service(
+        branch_id=branch_id,
+        user_role=user_role,
+        from_date=from_date,
+        to_date=to_date,
+        search_query=search_query,
+        scope=scope
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/api/refund-requests/notifications", methods=["GET"])
+@login_required
+def api_get_refund_request_notifications():
+    branch_id = session.get("branch_id")
+    user_role = session.get("user_role", "")
+    result, status = booking_services.get_recent_refund_notifications_service(
+        branch_id=branch_id,
+        user_role=user_role
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/api/incoming-transfers/notifications", methods=["GET"])
+@login_required
+def api_get_incoming_transfer_notifications():
+    branch_id = session.get("branch_id")
+    result, status = booking_services.get_incoming_transfer_notifications_service(
+        branch_id=branch_id
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/api/films/low-balance-alert", methods=["GET"])
+@login_required
+def api_get_low_film_balance_alert():
+    result, status = booking_services.get_low_film_balance_alerts_service(
+        user_role=session.get("user_role", ""),
+        branch_id=session.get("branch_id"),
+        threshold=5,
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/api/referral-shares/history", methods=["GET"])
+@login_required
+def api_get_referral_share_history():
+    branch_id = session.get("branch_id")
+    user_role = session.get("user_role", "")
+    from_date = request.args.get("from_date")
+    to_date = request.args.get("to_date")
+    search_query = request.args.get("q")
+    scope = request.args.get("scope", "branch")
+
+    result, status = booking_services.get_referral_share_history_service(
+        branch_id=branch_id,
+        user_role=user_role,
+        from_date=from_date,
+        to_date=to_date,
+        search_query=search_query,
+        scope=scope
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/api/inventory/wipe", methods=["POST"])
+@login_required
+def api_wipe_film_inventory_audit():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized: Only Admin can wipe Film Inventory Audit data."}), 403
+    data = request.get_json(silent=True) or {}
+    password = data.get("password") or ""
+    scope = (data.get("scope") or "branch").strip().lower()
+    branch_id = session.get("branch_id")
+    res, code = booking_services.wipe_film_inventory_audit_service(
+        admin_user_id=session.get("user_id"),
+        password=password,
+        branch_id=branch_id,
+        scope=scope
+    )
+    return jsonify(res), code
+
+
+@booking_bp.route("/admin-delete/<int:booking_id>", methods=["POST", "DELETE"])
+@login_required
+def admin_quiet_delete_booking_route(booking_id):
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized: Only Admin can permanently delete bookings."}), 403
+    data = request.get_json(silent=True) or {}
+    reason = (data.get("reason") or "").strip()
+    if not reason:
+        return jsonify({"error": "A reason for deletion is required."}), 400
+    result, status = booking_services.admin_quiet_delete_booking_service(
+        booking_id=booking_id,
+        admin_user_id=session.get("user_id"),
+        reason=reason
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/api/deleted-bookings", methods=["GET"])
+@login_required
+def api_get_deleted_bookings():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    branch_ids_param = (request.args.get("branch_ids") or "").strip()
+    branch_ids = []
+    if branch_ids_param and branch_ids_param.lower() != "all":
+        for part in branch_ids_param.split(","):
+            part = part.strip()
+            if part.isdigit():
+                branch_ids.append(int(part))
+    result, status = booking_services.get_deleted_bookings_log_service(
+        branch_ids=branch_ids if branch_ids else None,
+        from_date=request.args.get("from_date"),
+        to_date=request.args.get("to_date"),
+        search_query=request.args.get("q")
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/api/cash-summary", methods=["GET"])
+@login_required
+def api_booking_period_cash_summary():
+    result, status = booking_services.get_booking_period_cash_summary_service(
+        branch_id=session.get("branch_id"),
+        from_date=request.args.get("from_date"),
+        to_date=request.args.get("to_date"),
+    )
+    return jsonify(result), status

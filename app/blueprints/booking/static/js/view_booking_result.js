@@ -57,7 +57,8 @@ function getAssignedReports() {
             table.clear().draw();
 
             $.each(data, function (i, item) {
-                let bookingHtml = `<span class="badge bg-light text-dark border">B#${item.booking_id}</span>`;
+                let dispBid = item.display_booking_id || item.booking_id;
+                let bookingHtml = `<span class="badge bg-light text-dark border">B#${dispBid}</span>${item.is_transferred_in ? ' <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.65rem;">Transferred</span>' : ''}`;
                 
                 let patientHtml = `
                     <div class="d-flex flex-column">

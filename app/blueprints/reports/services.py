@@ -147,7 +147,10 @@ def get_daily_test_report(branch_id, start_utc, end_utc, shift_ranges=None, user
             )
             .join(TestBooking, TestBookingDetails.booking_id == TestBooking.id)
             .join(Test_registration, TestBookingDetails.test_id == Test_registration.id)
-            .filter(TestBooking.branch_id == branch_id)
+            .filter(
+                TestBooking.branch_id == branch_id,
+                or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out == None)
+            )
         )
 
         if filters and filters.get('category'):
@@ -262,7 +265,7 @@ def get_due_clearance_report(branch_id, start_utc, end_utc, shift_ranges=None, u
                 "mr_no": r.mr_no,
                 "amount": _to_float(r.amount),
                 "type": r.payment_type,
-                "time": to_local(r.payment_date, "%Y-%m-%d %I:%M %p"),
+                "time": to_local(r.payment_date, "%Y-%m-%d %I:%M:%S %p"),
                 "collected_by": r.collected_by
             }
             for r in rows
@@ -362,7 +365,9 @@ def get_doctor_assigned_reports_service(branch_id=None, status=None, from_date=N
             TestBooking.patient_name,
             TestBooking.age,
             TestBooking.gender,
-            TestBooking.contact_no
+            TestBooking.contact_no,
+            TestBooking.is_transferred_in,
+            TestBooking.transferred_from_booking_id
         ).join(
             Test_registration, DoctorReportingdetails.test_id == Test_registration.id
         ).join(
@@ -393,14 +398,17 @@ def get_doctor_assigned_reports_service(branch_id=None, status=None, from_date=N
 
         response_data = []
         for row in results:
+            disp_bid = row.transferred_from_booking_id if (row.is_transferred_in and row.transferred_from_booking_id) else row.booking_id
             response_data.append({
                 "booking_id": row.booking_id,
+                "display_booking_id": disp_bid,
+                "is_transferred_in": bool(row.is_transferred_in),
                 "test_id": row.test_id,
                 "test_name": row.test_name,
                 "status": row.status,
                 "assign_to": row.doctor_name,
                 "assign_by": row.assign_by if row.assign_by else "System",
-                "assigned_at": to_local(row.assigned_at, '%Y-%m-%d %I:%M %p') if row.assigned_at else None,
+                "assigned_at": to_local(row.assigned_at, '%Y-%m-%d %I:%M:%S %p') if row.assigned_at else None,
                 "report_details_id": row.report_details_id,
                 "id": row.reported_id,
                 
@@ -466,6 +474,8 @@ def get_doctor_pending_bookings(doctor_id):
         output.append({
             "reporting_id": dr_detail.id,
             "booking_id": dr_detail.booking_id,
+            "display_booking_id": booking.display_id,
+            "is_transferred_in": bool(booking.is_transferred_in),
             "status": dr_detail.status,
             "assigned_by": user.name,
             "assigned_at": to_local(dr_detail.report_at, "%Y-%m-%d %H:%M:%S") if dr_detail.report_at else None,
@@ -486,20 +496,23 @@ def get_doctor_reported_bookings(doctor_id):
     doctor_id_str = str(doctor_id)
 
     records = (
-        db.session.query(DoctorReportData,DoctorReportingdetails,Test_registration,User)
+        db.session.query(DoctorReportData,DoctorReportingdetails,Test_registration,User,TestBooking)
         .join(DoctorReportingdetails,DoctorReportingdetails.report_details_id == DoctorReportData.id)
         .join(Test_registration, Test_registration.id == cast(DoctorReportData.test_id, Integer))
         .join(User,User.id == DoctorReportingdetails.assign_by)
+        .outerjoin(TestBooking, TestBooking.id == cast(DoctorReportingdetails.booking_id, Integer))
         .filter(DoctorReportingdetails.doctor_id == doctor_id_str,DoctorReportingdetails.status == "Reported",DoctorReportingdetails.is_active.is_(True))
         .all()
     )
 
     result = []
 
-    for report, details, test, user in records:
+    for report, details, test, user, booking in records:
 
         result.append({
             "booking_id": details.booking_id,
+            "display_booking_id": booking.display_id if booking else details.booking_id,
+            "is_transferred_in": bool(booking.is_transferred_in) if booking else False,
             "status": details.status,
             "report_details_id": details.report_details_id,
 
@@ -614,10 +627,11 @@ def save_doctor_report(data, user_id):
 def get_doctor_report_by_id(report_id):
     # ... (Keep the query logic the same) ...
     report = (
-        db.session.query(DoctorReportData, Test_registration.test_name, DoctorReportingdetails.report_at, User)
+        db.session.query(DoctorReportData, Test_registration.test_name, DoctorReportingdetails.report_at, User, TestBooking)
         .join(Test_registration, Test_registration.id == DoctorReportData.test_id)
         .join(DoctorReportingdetails, and_(DoctorReportingdetails.report_details_id == DoctorReportData.id, DoctorReportingdetails.is_active.is_(True)))
-        .join(User, User.id == cast(DoctorReportingdetails.doctor_id, Integer)) 
+        .join(User, User.id == cast(DoctorReportingdetails.doctor_id, Integer))
+        .outerjoin(TestBooking, TestBooking.id == cast(DoctorReportData.booking_id, Integer))
         .filter(DoctorReportData.id == report_id)
         .first()
     )
@@ -626,7 +640,7 @@ def get_doctor_report_by_id(report_id):
         raise NotFound("Report not found.")
 
     # Unpack the results
-    report_obj, test_name, assigned_at, doctor_user = report
+    report_obj, test_name, assigned_at, doctor_user, booking_obj = report
 
     return {
         "id": report_obj.id,
@@ -639,6 +653,7 @@ def get_doctor_report_by_id(report_id):
         "test_name": test_name,
 
         "booking_id": report_obj.booking_id,
+        "display_booking_id": booking_obj.display_id if booking_obj else report_obj.booking_id,
         
         # Text fields
         "clinical_info": report_obj.clinical_info,
@@ -1122,6 +1137,8 @@ def get_monthly_case_logs(branch_id, from_date_str, to_date_str, referred_dr_id=
 
     query = db.session.query(
         TestBooking.id.label("booking_id"),
+        TestBooking.is_transferred_in,
+        TestBooking.transferred_from_booking_id,
         TestBooking.create_at,
         TestBooking.patient_name,
         TestBooking.mr_no,
@@ -1150,6 +1167,8 @@ def get_monthly_case_logs(branch_id, from_date_str, to_date_str, referred_dr_id=
     return [{
         "s_no": i,
         "booking_id": r.booking_id,
+        "display_booking_id": r.transferred_from_booking_id if (r.is_transferred_in and r.transferred_from_booking_id) else r.booking_id,
+        "is_transferred_in": bool(r.is_transferred_in),
         "date": to_local(r.create_at, "%Y-%m-%d") if r.create_at else "",
         "patient_name": r.patient_name or "",
         "mr_no": r.mr_no or "",
@@ -1234,8 +1253,8 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
                 s_start_local = to_local(first_shift.start_time)
                 am_pm = "AM" if (s_start_local and s_start_local.hour < 12) else "PM"
                 s_end_local = to_local(first_shift.end_time) if first_shift.end_time else None
-                start_str = s_start_local.strftime("%H:%M") if s_start_local else "08:00"
-                end_str = s_end_local.strftime("%H:%M") if s_end_local else "Active"
+                start_str = s_start_local.strftime("%H:%M:%S") if s_start_local else "08:00"
+                end_str = s_end_local.strftime("%H:%M:%S") if s_end_local else "Active"
                 shift_label = f"{'Morning' if am_pm == 'AM' else 'Evening'} ({start_str} – {end_str})"
 
     # Doc Ref format
@@ -1311,9 +1330,11 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         elif direction == 'OUT':
             db_out_expenses += val
 
-    # 3. Expenses Breakdown & Patient Discounts / Refunds
+    # 3. Expenses Breakdown (Cash vs Non-Cash) & Patient Discounts / Refunds
     exp_query = db.session.query(
         Expense_head.name.label("head_name"),
+        Expenses.payment_method.label("payment_method"),
+        func.count(Expenses.id).label("row_cnt"),
         func.sum(Expenses.amount).label("total_amount")
     ).join(Expense_head, Expenses.expense_head_id == Expense_head.id)\
      .filter(Expenses.branch_id == branch_id, Expenses.is_deleted == False)
@@ -1322,11 +1343,12 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
     if user_id:
         exp_query = exp_query.filter(Expenses.created_by == user_id)
 
-    exp_rows = exp_query.group_by(Expense_head.name).order_by(func.sum(Expenses.amount).desc()).all()
+    exp_rows = exp_query.group_by(Expense_head.name, Expenses.payment_method).order_by(func.sum(Expenses.amount).desc()).all()
 
-    # Patient Discounts from TestBooking
+    # Patient Discounts from TestBooking (non-cash billing reduction; excluded from cash expenses)
     disc_query = db.session.query(func.sum(TestBooking.discount_value)).filter(
-        TestBooking.branch_id == branch_id
+        TestBooking.branch_id == branch_id,
+        or_(TestBooking.is_transferred_in == False, TestBooking.is_transferred_in == None)
     )
     disc_query = _apply_time(disc_query, TestBooking.create_at)
     if user_id:
@@ -1334,32 +1356,113 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
     patient_discounts = _to_float(disc_query.scalar())
 
     refunds_amt = 0.0
+    cash_refunds_amt = 0.0
     refunds_count = 0
+    cash_expenses_paid = 0.0
+    non_cash_expenses_paid = 0.0
     expense_items = []
 
     for r in exp_rows:
-        h_name = r.head_name
+        h_name = r.head_name or "Expense"
         amt = _to_float(r.total_amount)
+        rcnt = int(r.row_cnt or 0)
+        pm_norm = (r.payment_method or "Cash").strip()
+        is_cash_exp = (pm_norm.lower() == "cash")
+
+        if is_cash_exp:
+            cash_expenses_paid += amt
+        else:
+            non_cash_expenses_paid += amt
+
         if "refund" in h_name.lower():
             refunds_amt += amt
-            refunds_count += 1
-            expense_items.append({"name": "Patient Refunds", "amount": amt})
+            refunds_count += rcnt
+            if is_cash_exp:
+                cash_refunds_amt += amt
+            disp_name = "Patient Refunds" if is_cash_exp else f"Patient Refunds ({pm_norm})"
         else:
-            expense_items.append({"name": h_name, "amount": amt})
+            disp_name = h_name if is_cash_exp else f"{h_name} ({pm_norm})"
 
-    # If patient discounts were granted, append line
-    if patient_discounts > 0:
-        expense_items.append({"name": "Patient Discounts", "amount": patient_discounts})
+        expense_items.append({
+            "name": disp_name,
+            "amount": amt,
+            "payment_method": pm_norm,
+            "is_cash": is_cash_exp
+        })
 
-    # Ensure total_expenses matches the breakdown total exactly
-    if expense_items:
-        total_expense = sum(it["amount"] for it in expense_items)
-    else:
-        total_expense = db_out_expenses
+    # Total actual expenses paid out (Cash + Non-Cash; never inflated by non-cash billing discounts)
+    total_expense = round(cash_expenses_paid + non_cash_expenses_paid, 2)
 
-    # Net drawer cash = cash income minus actual cash paid out for expenses/refunds
-    cash_expenses_paid = sum(it["amount"] for it in expense_items if it["name"] != "Patient Discounts")
-    net_cash = max(0.0, cash_income - cash_expenses_paid)
+    # Signed physical drawer balance (negative value honestly flags shortfall/top-up needed after a large refund)
+    net_cash = round(cash_income - cash_expenses_paid, 2)
+
+    # 3b. Month-End Inter-Branch Settlement Memo (with per-partner breakdown & cross-branch refund split)
+    inter_branch_owed_today = 0.0
+    inter_branch_receivable_today = 0.0
+    cross_refund_receivable_today = 0.0
+    partner_buckets = {}
+    try:
+        from app.models.test_booking import InterBranchSettlement
+        all_br_names = {
+            b.id: (b.branch_name or f"Branch #{b.id}").replace(" Branch", "").strip()
+            for b in Branch.query.all()
+        }
+        ibs_q = db.session.query(
+            InterBranchSettlement.from_branch_id,
+            InterBranchSettlement.to_branch_id,
+            InterBranchSettlement.entry_type,
+            InterBranchSettlement.amount
+        ).filter(
+            InterBranchSettlement.status != "Cancelled",
+            or_(
+                InterBranchSettlement.from_branch_id == branch_id,
+                InterBranchSettlement.to_branch_id == branch_id
+            )
+        )
+        ibs_q = _apply_time(ibs_q, InterBranchSettlement.created_at)
+        for fb_id, tb_id, e_type, ibs_amt in ibs_q.all():
+            v_amt = _to_float(ibs_amt)
+            if fb_id == branch_id:
+                inter_branch_owed_today += v_amt
+                p_id = tb_id
+                p_entry = partner_buckets.setdefault(p_id, {
+                    "branch_name": all_br_names.get(p_id, f"Branch #{p_id}"),
+                    "owed": 0.0,
+                    "receivable": 0.0
+                })
+                p_entry["owed"] += v_amt
+            elif tb_id == branch_id:
+                inter_branch_receivable_today += v_amt
+                if e_type == "CrossBranchRefund":
+                    cross_refund_receivable_today += v_amt
+                p_id = fb_id
+                p_entry = partner_buckets.setdefault(p_id, {
+                    "branch_name": all_br_names.get(p_id, f"Branch #{p_id}"),
+                    "owed": 0.0,
+                    "receivable": 0.0
+                })
+                p_entry["receivable"] += v_amt
+    except Exception as _ibs_e:
+        print("Inter-branch memo skipped:", _ibs_e)
+
+    by_partner_list = []
+    for p_entry in partner_buckets.values():
+        net_p = round(p_entry["receivable"] - p_entry["owed"], 2)
+        by_partner_list.append({
+            "branch_name": p_entry["branch_name"],
+            "owed": round(p_entry["owed"], 2),
+            "receivable": round(p_entry["receivable"], 2),
+            "net": net_p
+        })
+    by_partner_list.sort(key=lambda x: abs(x["net"]), reverse=True)
+
+    inter_branch_memo = {
+        "owed_today": round(inter_branch_owed_today, 2),
+        "receivable_today": round(inter_branch_receivable_today, 2),
+        "cross_refund_receivable": round(cross_refund_receivable_today, 2),
+        "net_today": round(inter_branch_receivable_today - inter_branch_owed_today, 2),
+        "by_partner": by_partner_list
+    }
 
     # 4. Appointments (Box 01)
     appt_query = db.session.query(
@@ -1389,23 +1492,41 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         xfer_out_query = xfer_out_query.filter(BookingTransferLog.transferred_by_user_id == user_id)
     xfer_out_cases, xfer_out_cash = xfer_out_query.first() or (0, 0)
 
-    xfer_in_query = db.session.query(
-        func.count(TestBooking.id),
-        func.sum(TestBooking.paid_amount)
-    ).filter(
+    xfer_in_cnt_q = db.session.query(func.count(TestBooking.id)).filter(
         TestBooking.branch_id == branch_id,
         TestBooking.is_transferred_in == True
     )
-    xfer_in_query = _apply_time(xfer_in_query, TestBooking.create_at)
+    xfer_in_cnt_q = _apply_time(xfer_in_cnt_q, TestBooking.create_at)
     if user_id:
-        xfer_in_query = xfer_in_query.filter(TestBooking.create_by == user_id)
-    xfer_in_cases, xfer_in_cash = xfer_in_query.first() or (0, 0)
+        xfer_in_cnt_q = xfer_in_cnt_q.filter(TestBooking.create_by == user_id)
+    xfer_in_cases = xfer_in_cnt_q.scalar() or 0
+
+    # Transferred-in cash collected physically at THIS branch (DueClearance / IN payments on transferred-in bookings)
+    xfer_in_cash_q = db.session.query(func.coalesce(func.sum(PaymentTransaction.amount), 0)).join(
+        TestBooking, PaymentTransaction.booking_id == TestBooking.id
+    ).filter(
+        PaymentTransaction.branch_id == branch_id,
+        PaymentTransaction.direction == 'IN',
+        TestBooking.is_transferred_in == True
+    )
+    xfer_in_cash_q = _apply_time(xfer_in_cash_q, PaymentTransaction.payment_date)
+    if user_id:
+        xfer_in_cash_q = xfer_in_cash_q.filter(PaymentTransaction.created_by == user_id)
+    xfer_in_cash = xfer_in_cash_q.scalar() or 0
+
+    # Cash held at Origin branches for cases transferred IN to this branch during this period
+    xfer_in_origin_q = db.session.query(func.coalesce(func.sum(BookingTransferLog.transferred_cash_held), 0)).filter(
+        BookingTransferLog.to_branch_id == branch_id
+    )
+    xfer_in_origin_q = _apply_time(xfer_in_origin_q, BookingTransferLog.transferred_at)
+    xfer_in_origin_held = _to_float(xfer_in_origin_q.scalar())
 
     transfers_data = {
         "transferred_out_cases": xfer_out_cases or 0,
         "transferred_out_cash": _to_float(xfer_out_cash),
         "transferred_in_cases": xfer_in_cases or 0,
-        "transferred_in_cash": _to_float(xfer_in_cash)
+        "transferred_in_cash": _to_float(xfer_in_cash),
+        "transferred_in_origin_held": xfer_in_origin_held
     }
 
     # 6. MRI Breakdown & Other Category Tests (Box 03 & Box 04)
@@ -1416,7 +1537,7 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         func.sum(TestBookingDetails.amount).label("charges")
     ).join(Test_registration, TestBookingDetails.test_id == Test_registration.id)\
      .join(TestBooking, TestBookingDetails.booking_id == TestBooking.id)\
-     .filter(TestBooking.branch_id == branch_id)
+     .filter(TestBooking.branch_id == branch_id, or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out == None))
 
     test_query = _apply_time(test_query, TestBooking.create_at)
     if user_id:
@@ -1474,7 +1595,7 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         ReferredNonDr.name.label("non_dr_name")
     ).outerjoin(ReferredDr, and_(ReferredDr.id == TestBooking.referred_dr, ReferredDr.is_doctor == True))\
      .outerjoin(ReferredNonDr, ReferredNonDr.id == TestBooking.referred_non_dr)\
-     .filter(TestBooking.branch_id == branch_id)
+     .filter(TestBooking.branch_id == branch_id, or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out == None))
 
     ref_query = _apply_time(ref_query, TestBooking.create_at)
     if user_id:
@@ -1614,7 +1735,7 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
     film_in_latest = film_in_query.order_by(FilmInventoryTransaction.transaction_date.desc()).first()
 
     if film_in_latest and film_in_latest.transaction_date:
-        scanned_time_str = to_local(film_in_latest.transaction_date, "%I:%M %p")
+        scanned_time_str = to_local(film_in_latest.transaction_date, "%I:%M:%S %p")
         scanned_by_text = f"{scanned_time_str} · {film_in_latest.scanner_name}"
     else:
         scanned_by_text = "—"
@@ -1657,7 +1778,7 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
             display_role = r_name or "Staff"
 
         in_local = to_local(s_sess.start_time)
-        in_time_str = in_local.strftime("%H:%M") if in_local else "08:00"
+        in_time_str = in_local.strftime("%H:%M:%S") if in_local else "08:00"
 
         is_active = (s_sess.status == 'Open' or s_sess.end_time is None)
         if is_active:
@@ -1666,7 +1787,7 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
             duration_delta = now_utc - s_sess.start_time
         else:
             out_local = to_local(s_sess.end_time)
-            out_time_str = out_local.strftime("%H:%M") if out_local else "15:00"
+            out_time_str = out_local.strftime("%H:%M:%S") if out_local else "15:00"
             duration_delta = s_sess.end_time - s_sess.start_time
 
         hours = int(duration_delta.total_seconds() // 3600)
@@ -1693,14 +1814,15 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         {"category": "Other Tests", "cases": other_tests_total_cnt, "amount": other_tests_total_amt}
     ]
 
-    # 12. Cash Reconciliation (for Shift Sheet Box 03)
-    cash_expenses_ex_refunds = max(0.0, cash_expenses_paid - refunds_amt)
-    expected_drawer = max(0.0, cash_income - cash_expenses_paid)
+    # 12. Cash Reconciliation (for both Day End & Shift End Sheets)
+    cash_expenses_ex_refunds = round(max(0.0, cash_expenses_paid - cash_refunds_amt), 2)
+    expected_drawer = round(cash_income - cash_expenses_paid, 2)
 
     reconciliation = {
-        "cash_collections": cash_income,
+        "cash_collections": round(cash_income, 2),
         "cash_expenses": cash_expenses_ex_refunds,
-        "cash_refunds": refunds_amt,
+        "cash_refunds": round(cash_refunds_amt, 2),
+        "non_cash_expenses": round(non_cash_expenses_paid, 2),
         "expected_drawer": expected_drawer,
         "counted_cash": expected_drawer,
         "variance": 0.0
@@ -1752,9 +1874,13 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
             "rows": expense_items,
             "items": expense_items,
             "total_amount": total_expense,
+            "cash_amount": round(cash_expenses_paid, 2),
+            "non_cash_amount": round(non_cash_expenses_paid, 2),
+            "patient_discounts": round(patient_discounts, 2),
             "refund_count": refunds_count,
-            "refund_amount": refunds_amt
+            "refund_amount": round(refunds_amt, 2)
         },
+        "inter_branch": inter_branch_memo,
         "referrals": {
             "all": all_referrals,
             "total_pts": total_ref_pts,

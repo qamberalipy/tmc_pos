@@ -130,6 +130,15 @@ def toggle_referred_status(referred_id):
     result, status = registrations_services.toggle_referred_status(referred_id, data.get("is_active"))
     return jsonify(result), status
 
+# Delete Referred (Admin Only)
+@registrations_bp.route("/referred/<int:referred_id>", methods=["DELETE"])
+@login_required
+def delete_referred(referred_id):
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Only administrators can delete referred persons."}), 403
+    result, status = registrations_services.delete_referred(referred_id)
+    return jsonify(result), status
+
 @registrations_bp.route('/referred/list', methods=['GET'])
 def get_all_referred_list():
     try:

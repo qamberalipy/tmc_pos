@@ -3,9 +3,9 @@ $(document).ready(function () {
     let initial_from_date = $("#from_date").val();
     let initial_to_date = $("#to_date").val();
 
-    // Auto-fill date if empty -> Current month
+    // Auto-fill date if empty -> Current Lab Month
     if (!initial_from_date || !initial_to_date) {
-        let today = new Date();
+        let today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
         let first = new Date(today.getFullYear(), today.getMonth(), 1);
         $("#from_date").val(formatDate(first));
         $("#to_date").val(formatDate(today));

@@ -1,0 +1,2945 @@
+{% extends "base.html" %}
+
+{% block stylesheets %}
+<style>
+    .appr-kpi-card {
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        padding: 14px 16px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        height: 100%;
+    }
+    .appr-kpi-label {
+        font-size: 0.70rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+    }
+    .appr-kpi-value {
+        font-size: 1.35rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        margin-top: 4px;
+    }
+    .pair-card {
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        border-top: 3.5px solid #021a71;
+        background: #ffffff;
+        padding: 12px 14px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+        height: 100%;
+    }
+    .appr-tab-pill {
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.84rem;
+        padding: 7px 14px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .appr-tab-pill.active {
+        background: #021a71;
+        color: #ffffff;
+        border-color: #021a71;
+        box-shadow: 0 2px 6px rgba(2, 26, 113, 0.22);
+    }
+    .appr-tab-pill.active .badge {
+        background-color: #ffffff !important;
+        color: #021a71 !important;
+    }
+    .status-chip-btn {
+        font-size: 0.78rem;
+        font-weight: 600;
+        border-radius: 7px;
+        padding: 4px 11px;
+    }
+    [data-bs-theme="dark"] .appr-kpi-card,
+    [data-bs-theme="dark"] .pair-card,
+    [data-bs-theme="dark"] .appr-tab-pill {
+        background: #161616;
+        border-color: #2a2a2a;
+        color: #e5e7eb;
+    }
+    [data-bs-theme="dark"] .appr-kpi-label { color: #94a3b8; }
+
+    /* === Executive Clarity Upgrades === */
+    #settlementsTable { font-size: 0.88rem; }
+    #settlementsTable thead th {
+        font-size: 0.80rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #475569;
+        font-weight: 700;
+        padding: 11px 10px;
+        white-space: nowrap;
+    }
+    #settlementsTable tbody td {
+        padding: 11px 10px;
+        vertical-align: middle;
+    }
+    .reason-callout {
+        display: inline-block;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-left: 3px solid #f59e0b;
+        border-radius: 5px;
+        padding: 3px 8px;
+        font-size: 0.79rem;
+        color: #78350f;
+        margin-top: 4px;
+    }
+    .reason-callout.reason-refund {
+        background: #fef2f2;
+        border-color: #fecaca;
+        border-left-color: #dc2626;
+        color: #7f1d1d;
+    }
+    .who-when-line {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        font-size: 0.80rem;
+        line-height: 1.35;
+        margin-bottom: 5px;
+    }
+    .owe-pill {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 4px 9px;
+        font-size: 0.82rem;
+        font-weight: 700;
+    }
+    .pair-card {
+        transition: all 0.16s ease;
+    }
+    .pair-card.pair-active {
+        border-color: #021a71;
+        box-shadow: 0 0 0 2px rgba(2, 26, 113, 0.22);
+        background: #f8faff;
+    }
+    [data-bs-theme="dark"] .reason-callout {
+        background: #2b1d07;
+        border-color: #5c3d0c;
+        color: #fde68a;
+    }
+    [data-bs-theme="dark"] .reason-callout.reason-refund {
+        background: #2c0b0e;
+        border-color: #5c1920;
+        color: #fecaca;
+    }
+    [data-bs-theme="dark"] .owe-pill {
+        background: #1f2937;
+        border-color: #374151;
+    }
+    [data-bs-theme="dark"] .pair-card.pair-active {
+        background: #131c31;
+        border-color: #3b82f6;
+    }
+
+    .wa-preview-box {
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        border-left: 3.5px solid #16a34a;
+        border-radius: 7px;
+        padding: 7px 10px;
+        font-size: 0.78rem;
+        line-height: 1.4;
+        color: #14532d;
+        white-space: pre-line;
+        max-height: 115px;
+        overflow-y: auto;
+    }
+    [data-bs-theme="dark"] .wa-preview-box {
+        background: #06281e;
+        border-color: #14532d;
+        color: #bbf7d0;
+    }
+</style>
+{% endblock stylesheets %}
+
+{% block user_page %}
+<div class="main-div">
+    <div class="jumbotron jumbotron-fluid rounded border-0 shadow-sm py-3 px-4">
+
+        <!-- Page Header -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <h4 class="text-pos mb-0 fw-bold">
+                        <i class="bi bi-shield-check me-2 text-primary"></i>Admin Approvals &amp; Inter-Branch Settlements
+                    </h4>
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0 d-inline-flex align-items-center gap-1"
+                            id="btnSettlementInfo" data-bs-toggle="modal" data-bs-target="#settlementLogicInfoModal"
+                            title="How Inter-Branch Settlement works">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <span style="font-size:0.76rem; font-weight:600;">How This Works</span>
+                    </button>
+                </div>
+                <div class="text-muted small">
+                    Reconcile cross-branch refunds and transferred held cash between branches without disturbing daily shift drawers.
+                </div>
+            </div>
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <button type="button" class="btn btn-outline-danger btn-sm shadow-sm" id="btnExportSettlementPDF">
+                    <i class="bi bi-file-earmark-pdf me-1"></i>PDF Report
+                </button>
+                <a href="{{ url_for('booking.view_case_statuses') }}" class="btn btn-outline-primary btn-sm shadow-sm">
+                    <i class="bi bi-clipboard2-pulse me-1"></i>Case Statuses
+                </a>
+            </div>
+        </div>
+
+        <!-- 4 Executive KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-lg-3">
+                <div class="appr-kpi-card" style="border-left: 4px solid #dc2626;">
+                    <div class="appr-kpi-label">Pending Cross-Branch Refunds</div>
+                    <div class="appr-kpi-value text-danger" id="kpiPendingRefunds">Rs. 0</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Paid out by another branch's drawer</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="appr-kpi-card" style="border-left: 4px solid #d97706;">
+                    <div class="appr-kpi-label">Pending Transfer Held Cash</div>
+                    <div class="appr-kpi-value text-warning" id="kpiPendingHeld">Rs. 0</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Booked at origin, performed at partner</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="appr-kpi-card" style="border-left: 4px solid #021a71;">
+                    <div class="appr-kpi-label">Total Pending Inter-Branch</div>
+                    <div class="appr-kpi-value text-primary" id="kpiPendingGrand">Rs. 0</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Combined unsettled balance</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="appr-kpi-card" style="border-left: 4px solid #059669;">
+                    <div class="appr-kpi-label">Total Settled (Approved)</div>
+                    <div class="appr-kpi-value text-success" id="kpiSettledTotal">Rs. 0</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Reconciled &amp; approved by Admin</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Primary Page Tabs -->
+        <div class="d-flex flex-wrap gap-2 mb-3 pb-2 border-bottom">
+            <button type="button" class="appr-tab-pill active" id="tabSettlements" data-tab="settlements">
+                <i class="bi bi-arrow-left-right"></i> Inter-Branch Settlements
+                <span class="badge bg-warning text-dark rounded-pill" id="tabBadgePending">0</span>
+            </button>
+            <button type="button" class="appr-tab-pill" id="tabRefundRequests" data-tab="refund_requests">
+                <i class="bi bi-shield-lock-fill text-danger"></i> Remote Refund Requests
+                <span class="badge bg-danger rounded-pill" id="tabBadgeRefundRequests">0</span>
+            </button>
+            <button type="button" class="appr-tab-pill" id="tabDoctorMessages" data-tab="doctor_messages">
+                <i class="bi bi-whatsapp text-success"></i> Doctor WhatsApp Messages
+                <span class="badge bg-success rounded-pill" id="tabBadgeDoctorMsgs">0</span>
+            </button>
+            <button type="button" class="appr-tab-pill" id="tabDiscountReviews" data-tab="discount_reviews">
+                <i class="bi bi-percent text-warning"></i> Discount Reviews
+                <span class="badge bg-warning text-dark rounded-pill" id="tabBadgeDiscountReviews">0</span>
+            </button>
+            <button type="button" class="appr-tab-pill" id="tabOvertimeReviews" data-tab="overtime_reviews">
+                <i class="bi bi-clock-history text-info"></i> Overtime Reviews
+                <span class="badge bg-info text-dark rounded-pill" id="tabBadgeOvertimeReviews">0</span>
+            </button>
+            <button type="button" class="appr-tab-pill" id="tabInventoryOut" data-tab="inventory_out">
+                <i class="bi bi-box-seam-fill text-primary"></i> Inventory Out
+                <span class="badge bg-primary rounded-pill" id="tabBadgeInventoryOut">0</span>
+            </button>
+            <button type="button" class="appr-tab-pill" id="tabRefundApprovals" data-tab="refunds">
+                <i class="bi bi-arrow-counterclockwise text-secondary"></i> Refund Approvals Audit
+                <span class="badge bg-secondary rounded-pill" id="tabBadgeRefunds">0</span>
+            </button>
+            <button type="button" class="appr-tab-pill border-danger text-danger" id="tabSystemReset" data-tab="system_reset">
+                <i class="bi bi-exclamation-octagon-fill text-danger"></i> System Reset
+            </button>
+        </div>
+
+        <!-- =====================================================
+             TAB 1: INTER-BRANCH SETTLEMENTS
+             ===================================================== -->
+        <div id="paneSettlements">
+
+            <!-- Net Pairwise Settlement Summary Cards -->
+            <div class="mb-4" id="pairSummariesSection">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <span><i class="bi bi-diagram-3-fill me-1 text-primary"></i>Net Pending Balance Between Branches</span>
+                        <button type="button" class="btn btn-link p-0 text-primary lh-1" data-bs-toggle="modal"
+                                data-bs-target="#settlementLogicInfoModal" title="Explain Inter-Branch Settlement logic">
+                            <i class="bi bi-info-circle-fill fs-6"></i>
+                        </button>
+                    </h6>
+                    <span class="text-muted small">Click "Approve &amp; Settle Pair" to reconcile all pending items between two branches at once</span>
+                </div>
+                <div class="row g-3" id="pairSummariesContainer">
+                    <div class="col-12 text-muted small fst-italic">Loading inter-branch balances...</div>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="card p-3 mb-3 border bg-light shadow-none">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-auto">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-primary status-chip-btn active" data-st="Pending">Pending (<span id="cntPending">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary status-chip-btn" data-st="Settled">Settled (<span id="cntSettled">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary status-chip-btn" data-st="all">All (<span id="cntAll">0</span>)</button>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select id="filterEntryType" class="form-select form-select-sm">
+                            <option value="all" selected>All Types</option>
+                            <option value="CrossBranchRefund">Cross-Branch Refunds</option>
+                            <option value="TransferHeldCash">Transfer Held Cash</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select id="filterBranch" class="form-select form-select-sm">
+                            <option value="" selected>All Branches</option>
+                            {% for b in branches %}
+                            <option value="{{ b.id }}">{{ b.branch_name.replace(' Branch', '') }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md">
+                        <input type="text" id="filterSearch" class="form-control form-control-sm" placeholder="Search patient, MR#, booking #, branch, note...">
+                    </div>
+                    <div class="col-12 col-md-auto">
+                        <button type="button" class="btn btn-dark btn-sm w-100" id="btnRefreshSettlements">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Pair Filter Pill (shown when user clicks "Filter these cases" on a Pair Card) -->
+            <div id="activePairBanner" class="alert alert-primary py-2 px-3 mb-3 d-none d-flex justify-content-between align-items-center small">
+                <div>
+                    <i class="bi bi-funnel-fill me-1"></i>
+                    Showing cases between <strong id="activePairLabel">—</strong>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" id="btnClearPairFilter">
+                    <i class="bi bi-x-lg me-1"></i>Show All Branches
+                </button>
+            </div>
+
+            <!-- Detailed Settlement Ledger Table (5 Clear, Roomy Columns) -->
+            <div class="table-responsive">
+                <table class="table table-hover align-top w-100" id="settlementsTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="min-width:190px;">Patient &amp; Scan</th>
+                            <th style="min-width:300px;">Why It's Owed &amp; Reason</th>
+                            <th style="min-width:210px;">Who &amp; When</th>
+                            <th style="min-width:205px;">Who Owes Whom</th>
+                            <th class="text-center" style="min-width:160px;">Status &amp; Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="settlementsTableBody">
+                        <tr><td colspan="5" class="text-center py-4 text-muted">Loading settlements...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 2: REMOTE REFUND APPROVAL REQUESTS (OFF-SITE PIN APPROVAL)
+             ===================================================== -->
+        <div id="paneRefundRequests" style="display:none;">
+            <div class="alert alert-primary py-2 px-3 small mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div>
+                    <i class="bi bi-wifi me-1"></i>
+                    <strong>Remote Refund Authorization:</strong> When you are off-site, branch staff can submit a refund approval request instead of entering your PIN. Clicking <strong>Approve &amp; Process</strong> executes the refund immediately on that branch's cash drawer.
+                </div>
+                <span class="badge bg-danger text-white px-3 py-2" id="reqPendingTotalBadge">Pending Total: Rs. 0</span>
+            </div>
+
+            <div class="card p-3 mb-3 border bg-light shadow-none">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-auto">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-danger req-status-chip active" data-st="Pending">Pending (<span id="reqCntPending">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary req-status-chip" data-st="Approved">Approved (<span id="reqCntApproved">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary req-status-chip" data-st="Rejected">Rejected (<span id="reqCntRejected">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary req-status-chip" data-st="all">All (<span id="reqCntAll">0</span>)</button>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select id="reqFilterBranch" class="form-select form-select-sm">
+                            <option value="" selected>All Branches</option>
+                            {% for b in branches %}
+                            <option value="{{ b.id }}">{{ b.branch_name.replace(' Branch', '') }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md">
+                        <input type="text" id="reqFilterSearch" class="form-control form-control-sm" placeholder="Search patient, MR#, booking #, staff, reason...">
+                    </div>
+                    <div class="col-12 col-md-auto">
+                        <button type="button" class="btn btn-dark btn-sm w-100" id="btnRefreshRefundRequests">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle small w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Req / Case</th>
+                            <th>Requested At &amp; By</th>
+                            <th>Patient &amp; Counter Drawer</th>
+                            <th>Tests &amp; Cash Split</th>
+                            <th class="text-end">Refund Amount</th>
+                            <th>Reason &amp; Admin Note</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-center">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="refundRequestsBody">
+                        <tr><td colspan="8" class="text-center py-4 text-muted">Loading remote refund requests...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 3: REFERRING DOCTOR WHATSAPP THANK-YOU APPROVALS
+             ===================================================== -->
+        <div id="paneDoctorMessages" style="display:none;">
+            <div class="alert alert-success py-2 px-3 small mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div>
+                    <i class="bi bi-whatsapp me-1"></i>
+                    <strong>Referring Doctor Thank-You Queue:</strong> Messages are held here instead of sending automatically on booking. Review each doctor &amp; message, then click <strong>Send</strong> (or <strong>Edit &amp; Send</strong>) or <strong>Skip</strong>.
+                </div>
+                <div class="d-flex gap-2 align-items-center d-none" id="dmBulkBar">
+                    <span class="badge bg-dark" id="dmSelectedCnt">0 selected</span>
+                    <button type="button" class="btn btn-sm btn-success fw-semibold" id="btnDmBulkSend">
+                        <i class="bi bi-send-fill me-1"></i>Send Selected
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger fw-semibold" id="btnDmBulkSkip">
+                        <i class="bi bi-slash-circle me-1"></i>Skip Selected
+                    </button>
+                </div>
+            </div>
+
+            <div class="card p-3 mb-3 border bg-light shadow-none">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-auto">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-success dm-status-chip active" data-st="Pending">Pending (<span id="dmCntPending">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary dm-status-chip" data-st="Sent">Sent (<span id="dmCntSent">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary dm-status-chip" data-st="Rejected">Skipped (<span id="dmCntRejected">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary dm-status-chip" data-st="Failed">Failed (<span id="dmCntFailed">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary dm-status-chip" data-st="all">All (<span id="dmCntAll">0</span>)</button>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select id="dmFilterBranch" class="form-select form-select-sm">
+                            <option value="" selected>All Branches</option>
+                            {% for b in branches %}
+                            <option value="{{ b.id }}">{{ b.branch_name.replace(' Branch', '') }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md">
+                        <input type="text" id="dmFilterSearch" class="form-control form-control-sm" placeholder="Search doctor, phone, patient, MR#, booking #...">
+                    </div>
+                    <div class="col-12 col-md-auto">
+                        <button type="button" class="btn btn-dark btn-sm w-100" id="btnRefreshDoctorMsgs">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle small w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:32px;" class="text-center"><input type="checkbox" id="dmSelectAll"></th>
+                            <th style="min-width:175px;">Patient &amp; Case</th>
+                            <th style="min-width:165px;">Referring Doctor</th>
+                            <th style="min-width:165px;">Booked By &amp; Time</th>
+                            <th style="min-width:300px;">WhatsApp Message Preview</th>
+                            <th class="text-center" style="min-width:165px;">Status &amp; Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="doctorMessagesBody">
+                        <tr><td colspan="6" class="text-center py-4 text-muted">Loading doctor WhatsApp messages...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 4: OVER-LIMIT DISCOUNT REVIEWS
+             ===================================================== -->
+        <div id="paneDiscountReviews" style="display:none;">
+            <div class="alert alert-warning border-warning-subtle small d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+                    <div>
+                        <strong>Over-Limit Discount Review Queue:</strong> Cases where staff applied a discount bringing the net price below a test's configured <em>Max Discounted Price (Floor)</em>. Bookings were allowed at the counter and flagged here for Admin review.
+                    </div>
+                </div>
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2" id="drPendingExcessBadge">Pending Excess: Rs. 0</span>
+            </div>
+
+            <div class="card p-3 mb-3 border bg-light shadow-none">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-auto">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-warning text-dark dr-status-chip active" data-st="Pending">Pending (<span id="drCntPending">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary dr-status-chip" data-st="Reviewed">Reviewed (<span id="drCntReviewed">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary dr-status-chip" data-st="Flagged">Flagged (<span id="drCntFlagged">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary dr-status-chip" data-st="all">All (<span id="drCntAll">0</span>)</button>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select id="drFilterBranch" class="form-select form-select-sm">
+                            <option value="" selected>All Branches</option>
+                            {% for b in branches %}
+                            <option value="{{ b.id }}">{{ b.branch_name.replace(' Branch', '') }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md">
+                        <input type="text" id="drFilterSearch" class="form-control form-control-sm" placeholder="Search patient, MR#, booking #, staff, test...">
+                    </div>
+                    <div class="col-12 col-md-auto">
+                        <button type="button" class="btn btn-dark btn-sm w-100" id="btnRefreshDiscountReviews">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle small w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="min-width:170px;">Patient &amp; Case</th>
+                            <th style="min-width:220px;">Tests &amp; Floor Prices</th>
+                            <th style="min-width:230px;">Discount Breakdown</th>
+                            <th style="min-width:160px;">Booked By &amp; Time</th>
+                            <th class="text-center" style="min-width:175px;">Status &amp; Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="discountReviewsBody">
+                        <tr><td colspan="5" class="text-center py-4 text-muted">Loading discount review cases...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB: EMPLOYEE OVERTIME REQUESTS & CASH REVIEWALS
+             ===================================================== -->
+        <div id="paneOvertimeReviews" style="display:none;">
+            <div class="alert alert-info border-info-subtle small d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3 mb-3">
+                <div>
+                    <i class="bi bi-clock-history me-1 text-primary"></i>
+                    <strong>Overtime Requests &amp; Cash Reviewals:</strong> Review <strong>Month-End Salary Requests</strong> (approve auto 1.5&times; amount or override manually to add to payroll) and verify <strong>On-Spot Cash Overtime</strong> expenses paid by branch staff.
+                </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-primary ot-rev-status-chip active" data-st="PENDING">Pending</button>
+                        <button type="button" class="btn btn-outline-secondary ot-rev-status-chip" data-st="APPROVED">Approved</button>
+                        <button type="button" class="btn btn-outline-secondary ot-rev-status-chip" data-st="REJECTED">Rejected</button>
+                        <button type="button" class="btn btn-outline-secondary ot-rev-status-chip" data-st="ALL">All</button>
+                    </div>
+                    <select id="otRevFilterBranch" class="form-select form-select-sm" style="width:auto;">
+                        <option value="">All Branches</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}">{{ b.branch_name.replace(' Branch', '') }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <input type="text" id="otRevFilterSearch" class="form-control form-control-sm" placeholder="Search employee, staff, reason..." style="width:220px;">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnRefreshOvertimeReviews" title="Refresh">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Employee (Paid To)</th>
+                            <th>Logged By &amp; Date</th>
+                            <th>Type</th>
+                            <th>Duration &amp; 1.5&times; Formula</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-center">Action / Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="overtimeReviewsBody">
+                        <tr><td colspan="6" class="text-center py-4 text-muted">Loading overtime review requests...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 2: REFUND APPROVALS AUDIT
+             ===================================================== -->
+        <div id="paneRefundApprovals" style="display:none;">
+            <div class="card p-3 mb-3 border bg-light shadow-none">
+                <div class="row g-2 align-items-center">
+                    <div class="col-6 col-md-3">
+                        <select id="refFilterBranch" class="form-select form-select-sm">
+                            <option value="" selected>All Branches</option>
+                            {% for b in branches %}
+                            <option value="{{ b.id }}">{{ b.branch_name.replace(' Branch', '') }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-5">
+                        <input type="text" id="refFilterSearch" class="form-control form-control-sm" placeholder="Search refunded patient, MR#, approver, reason...">
+                    </div>
+                    <div class="col-12 col-md-auto ms-auto">
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2" id="refTotalBadge">Total Refunded: Rs. 0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle small w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ref / Booking</th>
+                            <th>Date &amp; Time</th>
+                            <th>Patient &amp; Branch</th>
+                            <th>Tests Refunded</th>
+                            <th class="text-end">Refund Amount</th>
+                            <th>Initiated &amp; Approved By</th>
+                            <th>Reason &amp; Cash Breakdown</th>
+                        </tr>
+                    </thead>
+                    <tbody id="refundApprovalsBody">
+                        <tr><td colspan="7" class="text-center py-4 text-muted">Loading refund approvals...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 5B: INVENTORY OUT APPROVALS (MRI FILMS, X-RAY, CONTRAST)
+             ===================================================== -->
+        <div id="paneInventoryOut" style="display:none;">
+            <div class="alert alert-primary py-2 px-3 small mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div>
+                    <i class="bi bi-qr-code-scan me-1"></i>
+                    <strong>Inventory Out Requests:</strong> Branches scan Central Store QR stickers or enter 4-digit IDs when using packets, contrast vials, or misc items.
+                    <strong>MRI Film</strong> packets credit <strong>+100 films</strong> to that branch's printer immediately; rejecting reverses <strong>-100 films</strong> and returns the item to Central Store.
+                </div>
+                <a href="{{ url_for('inventory.view_admin_inventory') }}" class="btn btn-sm btn-primary fw-semibold shadow-sm text-nowrap">
+                    <i class="bi bi-box-seam me-1"></i>Manage Central Inventory
+                </a>
+            </div>
+
+            <div class="card p-3 mb-3 border bg-light shadow-none">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-auto">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-primary inv-status-chip active" data-st="Pending">Pending (<span id="invCntPending">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary inv-status-chip" data-st="Approved">Approved (<span id="invCntApproved">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary inv-status-chip" data-st="Rejected">Rejected (<span id="invCntRejected">0</span>)</button>
+                            <button type="button" class="btn btn-outline-secondary inv-status-chip" data-st="all">All (<span id="invCntAll">0</span>)</button>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select id="invFilterBranch" class="form-select form-select-sm">
+                            <option value="" selected>All Branches</option>
+                            {% for b in branches %}
+                            <option value="{{ b.id }}">{{ b.branch_name.replace(' Branch', '') }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select id="invFilterItemType" class="form-select form-select-sm">
+                            <option value="" selected>All Items</option>
+                            <option value="MRI_FILM">MRI Films</option>
+                            <option value="XRAY_FILM">X-Ray Films</option>
+                            <option value="MRI_CONTRAST">MRI Contrast (20ml)</option>
+                            <option value="MISC">Misc / Custom Items</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md">
+                        <input type="text" id="invFilterSearch" class="form-control form-control-sm" placeholder="Search 4-digit ID, item name, lot #, technician, branch...">
+                    </div>
+                    <div class="col-12 col-md-auto">
+                        <button type="button" class="btn btn-dark btn-sm w-100" id="btnRefreshInventoryOut">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle small w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ref &amp; Unit ID</th>
+                            <th>Item &amp; Lot</th>
+                            <th>Branch &amp; Technician</th>
+                            <th>Submitted At</th>
+                            <th>Note &amp; Printer Impact</th>
+                            <th class="text-center">Status / Review</th>
+                            <th class="text-center">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryOutBody">
+                        <tr><td colspan="7" class="text-center py-4 text-muted">Loading inventory out requests...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 6: SYSTEM RESET / DANGER ZONE (ADMIN ONLY)
+             ===================================================== -->
+        <div id="paneSystemReset" style="display:none;">
+            <div class="alert alert-danger border-danger shadow-sm d-flex align-items-start gap-3 mb-4">
+                <i class="bi bi-shield-exclamation fs-3 text-danger flex-shrink-0"></i>
+                <div class="small">
+                    <div class="fw-bold fs-6 mb-1">Admin Danger Zone &mdash; Permanent Data Reset</div>
+                    <div>
+                        These actions permanently erase database records and <strong>cannot be undone</strong>. Both operations require your <strong>Admin login password</strong> followed by a <strong>final reconfirmation</strong>.
+                        Your currently signed-in Admin ID (<strong>{{ session.get('user_name') }}</strong> &mdash; <code>{{ session.get('user_email') }}</code>) is always preserved.
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-4">
+                <!-- Card 1: Reset Branch Data (Keep Admin ID & Setup) -->
+                <div class="col-12 col-lg-6">
+                    <div class="card h-100 border-warning shadow-sm" style="border-width:2px;">
+                        <div class="card-header bg-warning-subtle text-warning-emphasis py-3 px-3">
+                            <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-building-fill-exclamation fs-5"></i>
+                                <span>Reset Branch Data (Keep Admin ID &amp; Master Setup)</span>
+                            </h6>
+                        </div>
+                        <div class="card-body p-3 d-flex flex-column">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold mb-1" for="resetBranchSelect">Select Branch to Reset</label>
+                                <select id="resetBranchSelect" class="form-select form-select-sm fw-semibold">
+                                    <option value="">All Branches (All Operational Data)</option>
+                                    {% for b in branches %}
+                                    <option value="{{ b.id }}">{{ b.branch_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="small mb-3 flex-grow-1">
+                                <div class="fw-bold text-danger mb-1"><i class="bi bi-trash3 me-1"></i>Will Permanently Delete:</div>
+                                <ul class="text-muted ps-3 mb-2" style="line-height:1.5;">
+                                    <li>All Bookings, Booking Details, Payments &amp; Dues</li>
+                                    <li>All Branch Expenses, Referral Shares, Shifts &amp; Transfers</li>
+                                    <li>All Film Usage, Film Inventory Audit &amp; Film Logs</li>
+                                    <li>All Doctor Reports, Technician Chat/Media, Refunds, Approvals &amp; Settlements</li>
+                                    <li>All Financials Envelopes, HQ Entries, Payroll Issuances &amp; Deleted Logs</li>
+                                </ul>
+                                <div class="fw-bold text-success mb-1"><i class="bi bi-shield-check me-1"></i>Will Keep Intact:</div>
+                                <div class="text-muted">
+                                    This Admin ID, Users, Branches, Roles, Departments, Test Catalog, Expense Heads, Referred Doctors &amp; Employee Roster.
+                                </div>
+                            </div>
+
+                            <button type="button" class="btn btn-warning text-dark fw-bold w-100 py-2 shadow-sm" id="btnResetBranchData">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Branch Data (Keep Admin ID)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Reset Entire Portal (Keep ONLY This Admin ID) -->
+                <div class="col-12 col-lg-6">
+                    <div class="card h-100 border-danger shadow-sm" style="border-width:2px;">
+                        <div class="card-header bg-danger text-white py-3 px-3">
+                            <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-nuclear fs-5"></i>
+                                <span>Reset Entire Portal (Keep ONLY This Admin ID)</span>
+                            </h6>
+                        </div>
+                        <div class="card-body p-3 d-flex flex-column">
+                            <div class="alert alert-danger py-2 px-2 small mb-3">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                <strong>Full Factory Reset:</strong> Wipes the entire portal clean for a fresh launch.
+                            </div>
+
+                            <div class="small mb-3 flex-grow-1">
+                                <div class="fw-bold text-danger mb-1"><i class="bi bi-trash3-fill me-1"></i>Will Permanently Delete EVERYTHING:</div>
+                                <ul class="text-muted ps-3 mb-2" style="line-height:1.5;">
+                                    <li>ALL transactional data across ALL branches (bookings, cash, expenses, films, reports, financials, payroll, logs)</li>
+                                    <li>ALL Test Catalog items, Referred Doctors/Agents &amp; Employees</li>
+                                    <li>ALL Other User Accounts (Staff, Doctors, Technicians, other Admins)</li>
+                                    <li>ALL Other Branches (retaining only your Admin home branch)</li>
+                                </ul>
+                                <div class="fw-bold text-success mb-1"><i class="bi bi-person-fill-lock me-1"></i>Will Keep ONLY:</div>
+                                <div class="text-muted">
+                                    Your Admin ID (<strong>{{ session.get('user_email') }}</strong>), your home branch, and core system lookup tables (Roles, Departments, Expense Heads).
+                                </div>
+                            </div>
+
+                            <button type="button" class="btn btn-danger fw-bold w-100 py-2 shadow-sm" id="btnResetEntirePortal">
+                                <i class="bi bi-exclamation-octagon-fill me-1"></i>Reset Entire Portal (Keep Only This Admin ID)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+
+<!-- =====================================================
+     CASE SETTLEMENT STORY MODAL (STEP-BY-STEP CLARITY)
+     ===================================================== -->
+<div class="modal fade" id="settlementStoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header py-3 px-4 text-white" style="background: linear-gradient(135deg, #021a71 0%, #1d4ed8 100%);">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-journal-check"></i>
+                    <span id="ssModalTitle">Settlement Case Story</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4" id="ssModalBody"></div>
+            <div class="modal-footer py-2 px-4 bg-light">
+                <button type="button" class="btn btn-outline-info btn-sm fw-semibold me-auto d-none" id="ssBtnFullDetails" title="Open Case Full Details (same as View Bookings)">
+                    <i class="bi bi-info-circle me-1"></i>Case Full Details
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-success btn-sm px-4 fw-semibold d-none" id="ssBtnQuickSettle">
+                    <i class="bi bi-check-lg me-1"></i>Approve &amp; Settle This Entry
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- =====================================================
+     CASE FULL DETAILS MODAL (SAME AS VIEW BOOKINGS)
+     ===================================================== -->
+<div class="modal fade" id="apprFullDetailsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white py-2 px-3 align-items-center">
+                <div>
+                    <div class="fs-6 fw-bold" id="afdTitle">Loading Case Full Details...</div>
+                    <div id="afdBadges" class="d-flex flex-wrap gap-1 mt-1"></div>
+                </div>
+                <div class="d-flex gap-2 align-items-center ms-auto">
+                    <a id="afdPrintBtn" href="#" target="_blank" class="btn btn-sm btn-outline-light">
+                        <i class="bi bi-printer me-1"></i>Print
+                    </a>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="modal-body p-3" id="afdBody">
+                <div class="text-center py-5 text-muted"><div class="spinner-border spinner-border-sm me-2"></div>Loading case details...</div>
+            </div>
+            <div class="modal-footer py-2 bg-light">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     INTER-BRANCH SETTLEMENT LOGIC & PHILOSOPHY MODAL (i)
+     ===================================================== -->
+<div class="modal fade" id="settlementLogicInfoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header py-3 px-4 text-white" style="background: linear-gradient(135deg, #021a71 0%, #1e40af 100%);">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <span>How Inter-Branch Settlement Works</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 small">
+                <div class="alert alert-primary border-0 shadow-sm mb-3">
+                    <div class="fw-bold mb-1"><i class="bi bi-lightbulb-fill me-1 text-warning"></i>The Core Idea: Physical Cash Drawer Integrity First</div>
+                    <div>
+                        Front-desk cashiers count <strong>real physical cash</strong> in their drawer at shift close. If Branch A collected cash from a patient, and Branch B either <em>performed the scan</em> or <em>handed back a full cash refund</em>, Branch B's cashier drawer must still match the physical rupees inside it.
+                        <br>This ledger tracks exactly <strong>who owes whom between branches</strong> so Admin can settle branches cleanly without breaking any daily shift report.
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="border rounded-3 p-3 h-100 bg-light">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="badge bg-warning text-dark"><i class="bi bi-cash-stack me-1"></i>1. Transfer Held Cash</span>
+                            </div>
+                            <p class="mb-2 text-muted">
+                                When a patient books &amp; pays at <strong>Branch A</strong> (e.g. Rs. 600) and is transferred to <strong>Branch B</strong> for the scan:
+                            </p>
+                            <ul class="mb-0 ps-3 text-dark">
+                                <li class="mb-1"><strong>Branch A</strong> physically keeps the Rs. 600 in its shift drawer.</li>
+                                <li class="mb-1"><strong>Branch B</strong> performs the scan and uses its own films/machine.</li>
+                                <li>This ledger automatically logs: <strong class="text-danger">Branch A owes Branch B Rs. 600</strong>.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border rounded-3 p-3 h-100 bg-light">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="badge bg-danger text-white"><i class="bi bi-arrow-counterclockwise me-1"></i>2. Cross-Branch Refund</span>
+                            </div>
+                            <p class="mb-2 text-muted">
+                                Suppose that patient paid Rs. 600 at <strong>Branch A</strong> + Rs. 250 due at <strong>Branch B</strong> (Rs. 850 total), and later takes a full refund at <strong>Branch B</strong>:
+                            </p>
+                            <ul class="mb-0 ps-3 text-dark">
+                                <li class="mb-1"><strong>Branch B</strong> pays the full <strong>Rs. 850</strong> from its drawer (recorded as Head #6 Refund Expense so its drawer stays exact).</li>
+                                <li class="mb-1">Any pending <em>Transfer Held Cash</em> for that case is <strong>auto-cancelled</strong> (zero double-counting).</li>
+                                <li>This ledger logs: <strong class="text-danger">Branch A owes Branch B Rs. 600</strong> (the cash still sitting in Branch A's drawer).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border rounded-3 p-3 mb-3">
+                    <div class="fw-bold text-dark mb-1"><i class="bi bi-diagram-3-fill me-1 text-primary"></i>3. Automatic Net Pairwise Balancing</div>
+                    <div class="text-muted">
+                        If <strong>Branch A</strong> owes <strong>Branch B</strong> Rs. 5,000 across 4 cases, and <strong>Branch B</strong> owes <strong>Branch A</strong> Rs. 1,200 from a refund, the summary card automatically offsets them and shows a single net figure: <strong class="text-dark">Branch A owes Branch B Rs. 3,800</strong>.
+                    </div>
+                </div>
+
+                <div class="border rounded-3 p-3 bg-success-subtle border-success-subtle">
+                    <div class="fw-bold text-success mb-1"><i class="bi bi-check2-all me-1"></i>4. What Happens When You Click "Approve &amp; Settle"?</div>
+                    <div class="text-dark">
+                        Marking a single entry or a branch pair as <strong>Settled</strong> records your Admin approval, timestamp, and method (<em>Head Office Adjustment</em>, <em>Bank Transfer</em>, or <em>Cash Transfer</em>).
+                        <strong>It never alters or breaks past front-desk shift cash reports</strong> — it is purely the executive head-office reconciliation layer. You can also click <strong>Reopen</strong> anytime if settled by mistake.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-4 bg-light">
+                <button type="button" class="btn btn-primary btn-sm px-4" data-bs-dismiss="modal">Got It</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascript %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script>
+$(document).ready(function () {
+    let currentStatusFilter = "Pending";
+    let lastSettlementItems = [];
+    let lastPairSummaries = [];
+
+    function fmtRs(val) {
+        return "Rs. " + Number(val || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    let currentReqStatusFilter = "Pending";
+
+    // Tab switching
+    $(".appr-tab-pill").on("click", function () {
+        $(".appr-tab-pill").removeClass("active");
+        $(this).addClass("active");
+        const tab = $(this).data("tab");
+        $("#paneSettlements, #paneRefundRequests, #paneDoctorMessages, #paneDiscountReviews, #paneOvertimeReviews, #paneInventoryOut, #paneRefundApprovals, #paneSystemReset").hide();
+        if (tab === "settlements") {
+            $("#paneSettlements").show();
+            loadSettlements();
+        } else if (tab === "refund_requests") {
+            $("#paneRefundRequests").show();
+            loadRefundRequests();
+        } else if (tab === "doctor_messages") {
+            $("#paneDoctorMessages").show();
+            loadDoctorMessages();
+        } else if (tab === "discount_reviews") {
+            $("#paneDiscountReviews").show();
+            loadDiscountReviews();
+        } else if (tab === "overtime_reviews") {
+            $("#paneOvertimeReviews").show();
+            loadOvertimeReviews();
+        } else if (tab === "inventory_out") {
+            $("#paneInventoryOut").show();
+            loadInventoryOutRequests();
+        } else if (tab === "system_reset") {
+            $("#paneSystemReset").show();
+        } else {
+            $("#paneRefundApprovals").show();
+            loadRefundApprovals();
+        }
+    });
+
+    // Remote Refund Request filters
+    $(".req-status-chip").on("click", function () {
+        $(".req-status-chip").removeClass("active btn-danger").addClass("btn-outline-secondary");
+        $(this).removeClass("btn-outline-secondary").addClass("active btn-danger");
+        currentReqStatusFilter = $(this).data("st");
+        loadRefundRequests();
+    });
+    $("#reqFilterBranch").on("change", loadRefundRequests);
+    $("#btnRefreshRefundRequests").on("click", loadRefundRequests);
+    let reqSearchTimer = null;
+    $("#reqFilterSearch").on("input", function () {
+        clearTimeout(reqSearchTimer);
+        reqSearchTimer = setTimeout(loadRefundRequests, 300);
+    });
+
+    // Status sub-filter
+    $(".status-chip-btn").on("click", function () {
+        $(".status-chip-btn").removeClass("active btn-primary").addClass("btn-outline-secondary");
+        $(this).removeClass("btn-outline-secondary").addClass("active btn-primary");
+        currentStatusFilter = $(this).data("st");
+        loadSettlements();
+    });
+
+    $("#filterEntryType, #filterBranch").on("change", loadSettlements);
+    $("#btnRefreshSettlements").on("click", loadSettlements);
+    let searchTimer = null;
+    $("#filterSearch").on("input", function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadSettlements, 300);
+    });
+
+    $("#refFilterBranch").on("change", loadRefundApprovals);
+    let refTimer = null;
+    $("#refFilterSearch").on("input", function () {
+        clearTimeout(refTimer);
+        refTimer = setTimeout(loadRefundApprovals, 300);
+    });
+
+    function loadSettlements() {
+        const params = {
+            status: currentStatusFilter,
+            entry_type: $("#filterEntryType").val() || "all",
+            branch_id: $("#filterBranch").val() || "",
+            q: ($("#filterSearch").val() || "").trim()
+        };
+
+        axios.get("/admin/api/approvals/settlements", { params })
+            .then(res => {
+                const d = res.data || {};
+                lastSettlementItems = d.items || [];
+                lastPairSummaries = d.pair_summaries || [];
+                const k = d.kpis || {};
+                const c = d.counts || {};
+
+                $("#kpiPendingRefunds").text(fmtRs(k.pending_refund_total));
+                $("#kpiPendingHeld").text(fmtRs(k.pending_held_total));
+                $("#kpiPendingGrand").text(fmtRs(k.pending_grand_total));
+                $("#kpiSettledTotal").text(fmtRs(k.settled_total));
+
+                $("#tabBadgePending").text(c.pending || 0);
+                $("#cntPending").text(c.pending || 0);
+                $("#cntSettled").text(c.settled || 0);
+                $("#cntAll").text(c.all || 0);
+
+                applyPairFilterAndRender();
+            })
+            .catch(err => {
+                console.error(err);
+                $("#settlementsTableBody").html('<tr><td colspan="8" class="text-center py-4 text-danger">Failed to load settlement records.</td></tr>');
+            });
+    }
+
+    let activePairKey = null;
+    let settlementById = {};
+
+    function escH(s) {
+        return String(s == null ? "" : s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function applyPairFilterAndRender() {
+        let rows = lastSettlementItems || [];
+        if (activePairKey) {
+            rows = rows.filter(it => {
+                const a = Math.min(it.from_branch_id, it.to_branch_id);
+                const b = Math.max(it.from_branch_id, it.to_branch_id);
+                return `${a}-${b}` === activePairKey;
+            });
+        }
+        renderPairCards(lastPairSummaries);
+        renderSettlementTable(rows);
+    }
+
+    $(document).on("click", ".btn-filter-pair", function () {
+        const key = $(this).data("pair-key");
+        const label = $(this).data("pair-label");
+        if (activePairKey === key) {
+            activePairKey = null;
+            $("#activePairBanner").addClass("d-none");
+        } else {
+            activePairKey = key;
+            $("#activePairLabel").text(label);
+            $("#activePairBanner").removeClass("d-none");
+        }
+        applyPairFilterAndRender();
+    });
+
+    $("#btnClearPairFilter").on("click", function () {
+        activePairKey = null;
+        $("#activePairBanner").addClass("d-none");
+        applyPairFilterAndRender();
+    });
+
+    function renderPairCards(pairs) {
+        const $c = $("#pairSummariesContainer");
+        if (!pairs || pairs.length === 0) {
+            $c.html('<div class="col-12"><div class="alert alert-success py-2 px-3 small mb-0"><i class="bi bi-check-circle-fill me-2"></i>All inter-branch balances are currently settled!</div></div>');
+            return;
+        }
+        $c.html(pairs.map(p => {
+            const pKey = p.pair_key || `${Math.min(p.from_branch_id, p.to_branch_id)}-${Math.max(p.from_branch_id, p.to_branch_id)}`;
+            const isActive = activePairKey === pKey;
+            const summaryLine = (p.gross_refund > 0 && p.gross_held > 0)
+                ? `Includes ${fmtRs(p.gross_held)} held from transfers &amp; ${fmtRs(p.gross_refund)} from cross-branch refunds`
+                : (p.gross_refund > 0
+                    ? `${p.to_branch_name} refunded ${fmtRs(p.gross_refund)} from its drawer for cash sitting at ${p.from_branch_name}`
+                    : `${p.from_branch_name} holds ${fmtRs(p.gross_held)} cash for ${p.pending_count} scan(s) performed at ${p.to_branch_name}`);
+
+            return `
+            <div class="col-12 col-md-6 col-xl-5">
+                <div class="pair-card d-flex flex-column justify-content-between ${isActive ? 'pair-active' : ''}">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <div>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.74rem;">${p.pending_count} pending case(s)</span>
+                                <div class="fw-bold text-dark mt-1" style="font-size:1.0rem;">
+                                    <span class="text-danger">${escH(p.from_branch_name)}</span>
+                                    <span class="text-muted mx-1 fw-normal">owes</span>
+                                    <span class="text-success">${escH(p.to_branch_name)}</span>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold text-danger fs-4 tabular-nums lh-1">${fmtRs(p.net_amount)}</div>
+                                <div class="text-muted" style="font-size:0.70rem;">Net Balance</div>
+                            </div>
+                        </div>
+                        <div class="text-muted mb-3" style="font-size:0.80rem; line-height:1.35;">
+                            <i class="bi bi-info-circle me-1 text-primary"></i>${summaryLine}
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm ${isActive ? 'btn-primary' : 'btn-outline-primary'} fw-semibold btn-filter-pair"
+                                data-pair-key="${pKey}" data-pair-label="${escH(p.from_branch_name)} &harr; ${escH(p.to_branch_name)}">
+                            <i class="bi bi-funnel me-1"></i>${isActive ? 'Showing These' : 'View ' + p.pending_count + ' Case(s)'}
+                        </button>
+                        <button type="button" class="btn btn-sm btn-success fw-semibold flex-grow-1 shadow-sm btn-settle-pair"
+                                data-from-id="${p.from_branch_id}" data-to-id="${p.to_branch_id}"
+                                data-from-name="${escH(p.from_branch_name)}" data-to-name="${escH(p.to_branch_name)}"
+                                data-net="${p.net_amount}" data-count="${p.pending_count}">
+                            <i class="bi bi-check2-all me-1"></i>Approve &amp; Settle Pair (${fmtRs(p.net_amount)})
+                        </button>
+                    </div>
+                </div>
+            </div>`;
+        }).join(''));
+    }
+
+    function renderSettlementTable(items) {
+        settlementById = {};
+        (lastSettlementItems || []).forEach(x => { settlementById[x.id] = x; });
+
+        if (!items || items.length === 0) {
+            $("#settlementsTableBody").html('<tr><td colspan="5" class="text-center py-4 text-muted fst-italic">No settlement records found for the selected filter.</td></tr>');
+            return;
+        }
+        $("#settlementsTableBody").html(items.map(it => {
+            const isRefund = it.entry_type === "CrossBranchRefund";
+            const typeBadge = isRefund
+                ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold" style="font-size:0.73rem;"><i class="bi bi-arrow-counterclockwise me-1"></i>Cross-Branch Refund</span>'
+                : '<span class="badge bg-warning-subtle text-dark border border-warning fw-semibold" style="font-size:0.73rem;"><i class="bi bi-arrow-left-right me-1"></i>Transferred Scan</span>';
+
+            const reasonBox = (it.staff_reason && it.staff_reason !== "Not specified")
+                ? `<div class="reason-callout ${isRefund ? 'reason-refund' : ''}"><strong>Reason:</strong> ${escH(it.staff_reason)}</div>`
+                : '';
+
+            const bookedLine = it.booked_at
+                ? `<div class="who-when-line mb-1">
+                       <i class="bi bi-calendar-plus text-primary mt-1"></i>
+                       <div><span class="text-muted">Booked:</span> <span class="text-nowrap fw-semibold text-dark">${escH(it.booked_at)}</span> <span class="text-muted">· ${escH(it.booked_by || 'Staff')}</span></div>
+                   </div>`
+                : '';
+
+            const eventIcon = isRefund ? 'bi-arrow-counterclockwise text-danger' : 'bi-send-fill text-warning';
+            const eventLine = `
+                <div class="who-when-line mb-0">
+                    <i class="bi ${eventIcon} mt-1"></i>
+                    <div><span class="text-muted">${escH(it.event_label || 'Logged')}:</span> <span class="text-nowrap fw-semibold text-dark">${escH(it.event_at || it.created_at)}</span> <span class="text-muted">· ${escH(it.event_by || it.created_by)}</span></div>
+                </div>`;
+
+            const settledLine = it.status === "Settled"
+                ? `<div class="who-when-line mt-1 mb-0">
+                       <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                       <div><span class="text-success fw-semibold">Settled:</span> <span class="text-nowrap">${escH(it.settled_at || '')}</span> <span class="text-muted">· ${escH(it.settled_by || 'Admin')}</span></div>
+                   </div>`
+                : '';
+
+            let statusMeta = "";
+            if (it.status === "Settled") {
+                statusMeta = `<div class="mb-1"><span class="badge bg-success" style="font-size:0.72rem;"><i class="bi bi-check-circle-fill me-1"></i>Settled (${escH(it.settlement_method || 'Done')})</span></div>`;
+            } else if (it.status === "Cancelled") {
+                statusMeta = `<div class="mb-1"><span class="badge bg-secondary" style="font-size:0.72rem;">Cancelled</span></div>`;
+            }
+
+            let primaryBtn = "";
+            if (it.status === "Pending") {
+                primaryBtn = `
+                    <button type="button" class="btn btn-sm btn-success fw-semibold shadow-sm text-nowrap btn-settle-single"
+                            data-id="${it.id}" data-ref="${escH(it.ref)}" data-amount="${it.amount}"
+                            data-from="${escH(it.from_branch_name)}" data-to="${escH(it.to_branch_name)}">
+                        <i class="bi bi-check-lg me-1"></i>Settle
+                    </button>`;
+            } else if (it.status === "Settled") {
+                primaryBtn = `
+                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap btn-reopen-single" data-id="${it.id}" data-ref="${escH(it.ref)}">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Reopen
+                    </button>`;
+            }
+
+            const storyBtn = `
+                <button type="button" class="btn btn-sm btn-outline-primary text-nowrap btn-view-story" data-id="${it.id}" title="View full step-by-step money story">
+                    <i class="bi bi-eye me-1"></i>Story
+                </button>`;
+
+            const splitMeta = it.dest_cash_collected > 0
+                ? `Bill ${fmtRs(it.total_bill)} · ${escH(it.to_branch_name)} got ${fmtRs(it.dest_cash_collected)}`
+                : `Bill ${fmtRs(it.total_bill)}`;
+
+            return `
+                <tr>
+                    <td>
+                        <div class="fw-bold text-dark" style="font-size:0.93rem;">${escH(it.patient_name)} <span class="badge bg-light text-dark border font-monospace ms-1" style="font-size:0.72rem;">${escH(it.case_ref || ('#' + it.booking_id))}</span></div>
+                        <div class="text-dark mt-1" style="font-size:0.80rem;">${escH(it.tests_summary || '—')}</div>
+                        <div class="text-muted" style="font-size:0.74rem;">MR: ${escH(it.mr_no)} &bull; ${splitMeta}</div>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            ${typeBadge}
+                            <span class="text-dark fw-medium" style="font-size:0.82rem;">${escH(it.why_headline || '')}</span>
+                        </div>
+                        ${reasonBox}
+                        ${it.settlement_note ? `<div class="text-success mt-1" style="font-size:0.76rem;"><i class="bi bi-check2 me-1"></i><strong>Note:</strong> ${escH(it.settlement_note)}</div>` : ''}
+                    </td>
+                    <td style="min-width:255px;">
+                        ${bookedLine}
+                        ${eventLine}
+                        ${settledLine}
+                    </td>
+                    <td>
+                        <div class="fw-bold" style="font-size:0.83rem;">
+                            <span class="text-danger">${escH(it.from_branch_name)}</span>
+                            <span class="text-muted fw-normal mx-1">owes</span>
+                            <span class="text-success">${escH(it.to_branch_name)}</span>
+                        </div>
+                        <div class="fw-bold fs-5 tabular-nums ${it.status === 'Pending' ? 'text-danger' : 'text-success'} mt-1 lh-1">${fmtRs(it.amount)}</div>
+                    </td>
+                    <td class="text-center">
+                        ${statusMeta}
+                        <div class="d-flex gap-1 justify-content-center">
+                            ${primaryBtn}
+                            ${storyBtn}
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join(''));
+    }
+
+    // Case Story Modal (Clear 4-Step Explanation for Any Entry)
+    $(document).on("click", ".btn-view-story", function () {
+        const id = $(this).data("id");
+        const it = settlementById[id];
+        if (!it) return;
+
+        const isRefund = it.entry_type === "CrossBranchRefund";
+        $("#ssModalTitle").text(`${it.ref} — ${it.patient_name} (${it.case_ref || '#' + it.booking_id})`);
+
+        const bodyHtml = `
+            <div class="alert ${it.status === 'Pending' ? 'alert-warning' : 'alert-success'} border-0 shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <div class="fw-bold fs-6">
+                        <span class="text-danger">${escH(it.from_branch_name)}</span>
+                        <span class="text-dark fw-normal mx-1">owes</span>
+                        <span class="text-success">${escH(it.to_branch_name)}</span>
+                    </div>
+                    <div class="small text-dark">${escH(it.why_headline || it.entry_type_label)}</div>
+                </div>
+                <div class="fs-3 fw-bold tabular-nums ${it.status === 'Pending' ? 'text-danger' : 'text-success'}">${fmtRs(it.amount)}</div>
+            </div>
+
+            <div class="row g-3 mb-3 small">
+                <div class="col-md-6">
+                    <div class="border rounded-3 p-3 h-100 bg-light">
+                        <div class="text-uppercase fw-bold text-muted mb-2" style="font-size:0.72rem;">Patient &amp; Scan Details</div>
+                        <div class="mb-1"><strong>Patient:</strong> ${escH(it.patient_name)} (MR: ${escH(it.mr_no)})</div>
+                        <div class="mb-1"><strong>Case ID:</strong> <span class="font-monospace">${escH(it.case_ref)}</span></div>
+                        <div class="mb-1"><strong>Tests:</strong> ${escH(it.tests_summary)}</div>
+                        <div><strong>Total Bill:</strong> ${fmtRs(it.total_bill)}${it.dest_cash_collected > 0 ? ` (${escH(it.from_branch_name)} collected ${fmtRs(it.amount)} + ${escH(it.to_branch_name)} collected ${fmtRs(it.dest_cash_collected)})` : ''}</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="border rounded-3 p-3 h-100 bg-light">
+                        <div class="text-uppercase fw-bold text-muted mb-2" style="font-size:0.72rem;">Who Did It &amp; When</div>
+                        ${it.booked_at ? `<div class="mb-2"><i class="bi bi-calendar-plus text-primary me-1"></i><strong>Booked:</strong> ${escH(it.booked_at)}<br><span class="text-muted ms-3">by <strong>${escH(it.booked_by || 'Staff')}</strong> at ${escH(it.booked_branch)}</span></div>` : ''}
+                        <div class="mb-2"><i class="bi ${isRefund ? 'bi-arrow-counterclockwise text-danger' : 'bi-send-fill text-warning'} me-1"></i><strong>${escH(it.event_label)}:</strong> ${escH(it.event_at)}<br><span class="text-muted ms-3">by <strong>${escH(it.event_by)}</strong></span></div>
+                        ${it.settled_at ? `<div><i class="bi bi-check-circle-fill text-success me-1"></i><strong>Settled:</strong> ${escH(it.settled_at)}<br><span class="text-muted ms-3">by <strong>${escH(it.settled_by)}</strong> via ${escH(it.settlement_method || '')}</span></div>` : ''}
+                    </div>
+                </div>
+            </div>
+
+            <div class="border rounded-3 p-3 mb-3">
+                <div class="fw-bold text-dark mb-1"><i class="bi bi-lightbulb-fill text-warning me-1"></i>Why This Amount Is Owed</div>
+                <p class="mb-2 text-dark small" style="line-height:1.5;">${escH(it.why_story)}</p>
+                <div class="reason-callout ${isRefund ? 'reason-refund' : ''} mb-0">
+                    <strong><i class="bi bi-chat-quote-fill me-1"></i>Staff Reason Given:</strong> ${escH(it.staff_reason)}
+                </div>
+            </div>
+        `;
+        $("#ssModalBody").html(bodyHtml);
+
+        const $fdBtn = $("#ssBtnFullDetails");
+        if (it.booking_id) {
+            $fdBtn.removeClass("d-none").off("click").on("click", function () {
+                bootstrap.Modal.getInstance(document.getElementById("settlementStoryModal"))?.hide();
+                openApprFullDetails(it.booking_id);
+            });
+        } else {
+            $fdBtn.addClass("d-none");
+        }
+
+        const $quickBtn = $("#ssBtnQuickSettle");
+        if (it.status === "Pending") {
+            $quickBtn.removeClass("d-none").off("click").on("click", function () {
+                bootstrap.Modal.getInstance(document.getElementById("settlementStoryModal"))?.hide();
+                $(`.btn-settle-single[data-id="${it.id}"]`).trigger("click");
+            });
+        } else {
+            $quickBtn.addClass("d-none");
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("settlementStoryModal")).show();
+    });
+
+
+    function openApprFullDetails(bookingId) {
+        const modalEl = document.getElementById("apprFullDetailsModal");
+        $("#afdTitle").text(`Booking #${bookingId} — Loading...`);
+        $("#afdBadges").empty();
+        $("#afdPrintBtn").attr("href", `/booking/print-details/${bookingId}`).show();
+        $("#afdBody").html('<div class="text-center py-5 text-muted"><div class="spinner-border spinner-border-sm me-2"></div>Loading full case details...</div>');
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+
+        axios.get(`/booking/full-details/${bookingId}`)
+            .then(res => {
+                const d = res.data || {};
+                $("#afdTitle").text(`Booking #${d.display_booking_id || d.booking_id} — ${d.patient_name || 'Patient'} (MR: ${d.mr_no || '—'})`);
+                let badges = `<span class="badge bg-primary">${escH(d.branch_name || '—')}</span>`;
+                if (d.is_transferred_out) badges += ` <span class="badge bg-warning text-dark">Transferred Out</span>`;
+                if (d.is_transferred_in) badges += ` <span class="badge bg-info text-dark">Transferred In</span>`;
+                if (d.due_amount > 0) badges += ` <span class="badge bg-danger">Due: ${fmtRs(d.due_amount)}</span>`;
+                else badges += ` <span class="badge bg-success">Paid in Full</span>`;
+                $("#afdBadges").html(badges);
+
+                const txnsHtml = (d.payment_transactions && d.payment_transactions.length)
+                    ? d.payment_transactions.map(t => `
+                        <tr>
+                            <td><span class="badge ${t.transaction_type === 'DueClearance' ? 'bg-info text-dark' : 'bg-success'}">${escH(t.transaction_type)}</span></td>
+                            <td class="fw-bold text-success">${fmtRs(t.amount)}</td>
+                            <td>${escH(t.payment_type)}</td>
+                            <td class="font-monospace">${escH(t.payment_date)}</td>
+                            <td>${escH(t.created_by_name)}</td>
+                            <td>${escH(t.branch_name)}</td>
+                        </tr>`).join('')
+                    : '<tr><td colspan="6" class="text-center text-muted fst-italic">No payments recorded.</td></tr>';
+
+                const testsHtml = (d.tests && d.tests.length)
+                    ? d.tests.map(t => `
+                        <tr>
+                            <td class="fw-semibold">${escH(t.test_name)}</td>
+                            <td class="text-end">${fmtRs(t.amount)}</td>
+                            <td class="text-center">${t.quantity || 1}</td>
+                            <td class="text-center">${t.no_of_films || 0}</td>
+                            <td class="text-center">${t.film_issued ? '<span class="badge bg-success">Issued</span>' : '<span class="badge bg-danger">Not Issued</span>'}</td>
+                        </tr>`).join('')
+                    : '<tr><td colspan="5" class="text-center text-muted fst-italic">No tests found.</td></tr>';
+
+                const drHtml = (d.doctor_reports && d.doctor_reports.length)
+                    ? d.doctor_reports.map(r => `
+                        <div class="border rounded p-2 mb-2 small">
+                            <div class="fw-bold">${escH(r.doctor_name)} <span class="badge ${r.status === 'Reported' ? 'bg-success' : 'bg-warning text-dark'} ms-1">${escH(r.status)}</span></div>
+                            <div class="text-muted">Assigned by ${escH(r.assign_by_name)} &bull; ${escH(r.assigned_at)}</div>
+                        </div>`).join('')
+                    : '<div class="text-muted small fst-italic">Not assigned to any radiologist.</div>';
+
+                const timelineHtml = (d.activity_timeline && d.activity_timeline.length)
+                    ? d.activity_timeline.map(ev => `
+                        <div class="d-flex align-items-start gap-2 mb-3">
+                            <span class="badge rounded-circle bg-${ev.color || 'primary'} d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:26px;height:26px;">
+                                <i class="bi ${ev.icon || 'bi-circle-fill'}" style="font-size:0.72rem;"></i>
+                            </span>
+                            <div class="small">
+                                <div class="fw-semibold text-dark">
+                                    ${escH(ev.title)}
+                                    ${ev.branch ? `<span class="badge bg-light text-dark border ms-1" style="font-size:0.68rem;">${escH(ev.branch)}</span>` : ''}
+                                </div>
+                                <div class="text-muted" style="font-size:0.74rem;">${escH(ev.timestamp)} &bull; by <strong>${escH(ev.actor)}</strong></div>
+                                ${ev.detail ? `<div class="text-muted mt-1" style="font-size:0.76rem;">${escH(ev.detail)}</div>` : ''}
+                            </div>
+                        </div>`).join('')
+                    : '<div class="text-muted small fst-italic">No activity recorded.</div>';
+
+                $("#afdBody").html(`
+                    <div class="row g-3 small">
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-header bg-primary text-white py-2 fw-semibold"><i class="bi bi-person-fill me-1"></i>Patient</div>
+                                <div class="card-body py-2 px-3">
+                                    <div class="fw-bold fs-6">${escH(d.patient_name)}</div>
+                                    <div class="text-muted">${escH(d.gender || '')} ${d.age ? '· ' + d.age + ' ' + (d.age_unit || 'Years') : ''} · MR: ${escH(d.mr_no)}</div>
+                                    <div class="mt-1"><i class="bi bi-telephone-fill text-success me-1"></i>${escH(d.contact_no || '—')}</div>
+                                    <hr class="my-2">
+                                    <div class="text-muted">Booked: <strong>${escH(d.created_at)}</strong> by <strong>${escH(d.created_by_name)}</strong></div>
+                                    <div class="text-muted">Branch: <strong>${escH(d.branch_name)}</strong></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-header bg-info text-white py-2 fw-semibold"><i class="bi bi-person-lines-fill me-1"></i>Referral &amp; Share</div>
+                                <div class="card-body py-2 px-3">
+                                    <div class="mb-1"><span class="text-muted">Referring Doctor:</span> <strong>${escH(d.referred_dr_name || 'Self')}</strong></div>
+                                    <div class="mb-1"><span class="text-muted">Non-Doctor:</span> <strong>${escH(d.referred_non_dr_name || '—')}</strong></div>
+                                    <div class="mb-2"><span class="text-muted">Give Share To:</span> <strong>${escH(d.give_share_to_name || '—')}</strong></div>
+                                    ${(d.referral_shares && d.referral_shares.length)
+                                        ? d.referral_shares.filter(s => s.is_paid || s.share_amount > 0).map(s => `<div class="border-top pt-1 mt-1"><span class="badge ${s.is_paid ? 'bg-success' : 'bg-warning text-dark'}">${s.is_paid ? 'Issued' : 'Assigned'} ${fmtRs(s.share_amount)}</span> to <strong>${escH(s.issued_to_name)}</strong> (${escH(s.branch_name)})</div>`).join('') || '<div class="text-muted fst-italic">No share issued yet.</div>'
+                                        : '<div class="text-muted fst-italic">No referral share issued.</div>'}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-success text-white py-2 fw-semibold"><i class="bi bi-cash-stack me-1"></i>Financial Summary &amp; Payment Timeline</div>
+                                <div class="card-body py-2 px-3">
+                                    <div class="row g-2 mb-2 text-center">
+                                        <div class="col"><div class="bg-light rounded p-2 border"><div class="text-muted" style="font-size:0.68rem;">TOTAL</div><div class="fw-bold">${fmtRs(d.total_amount)}</div></div></div>
+                                        <div class="col"><div class="bg-light rounded p-2 border"><div class="text-muted" style="font-size:0.68rem;">DISCOUNT</div><div class="fw-bold text-warning">${fmtRs(d.discount_value)}</div></div></div>
+                                        <div class="col"><div class="bg-light rounded p-2 border"><div class="text-muted" style="font-size:0.68rem;">NET</div><div class="fw-bold">${fmtRs(d.net_receivable)}</div></div></div>
+                                        <div class="col"><div class="bg-success-subtle rounded p-2 border border-success-subtle"><div class="text-success" style="font-size:0.68rem;">PAID</div><div class="fw-bold text-success">${fmtRs(d.paid_amount)}</div></div></div>
+                                        <div class="col"><div class="bg-light rounded p-2 border"><div class="text-muted" style="font-size:0.68rem;">DUE</div><div class="fw-bold ${d.due_amount > 0 ? 'text-danger' : 'text-dark'}">${fmtRs(d.due_amount)}</div></div></div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <div class="d-flex justify-content-between small text-muted mb-1">
+                                            <span><strong>Payment Progress</strong>${(d.is_transferred_out || d.is_transferred_in) ? ` &mdash; ${escH(d.origin_branch_short || 'Origin')}: <strong>${fmtRs(d.origin_cash_paid)}</strong>${d.dest_cash_paid > 0 ? ` + ${escH(d.dest_branch_short || 'Partner')}: <strong>${fmtRs(d.dest_cash_paid)}</strong>` : ''}${d.due_amount > 0 ? ` &bull; <span class="text-danger fw-semibold">Remaining Due: ${fmtRs(d.due_amount)}</span>` : ' &bull; <span class="text-success fw-semibold">Cleared in Full</span>'}` : ''}</span>
+                                            <span class="fw-semibold">${fmtRs(d.paid_amount)} / ${fmtRs(d.net_receivable)} (${d.net_receivable > 0 ? Math.min(100, Math.round((d.paid_amount / d.net_receivable) * 100)) : 100}%)</span>
+                                        </div>
+                                        <div class="progress" style="height:9px;">
+                                            <div class="progress-bar ${d.due_amount > 0 ? 'bg-warning' : 'bg-success'}" role="progressbar" style="width:${d.net_receivable > 0 ? Math.min(100, Math.round((d.paid_amount / d.net_receivable) * 100)) : 100}%"></div>
+                                        </div>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover mb-0">
+                                            <thead class="table-light"><tr><th>Type</th><th>Amount</th><th>Mode</th><th>Date &amp; Time</th><th>By</th><th>Branch</th></tr></thead>
+                                            <tbody>${txnsHtml}</tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-header bg-secondary text-white py-2 fw-semibold"><i class="bi bi-clipboard2-pulse me-1"></i>Tests</div>
+                                <div class="card-body p-0">
+                                    <table class="table table-sm mb-0"><thead class="table-light"><tr><th>Test</th><th class="text-end">Price</th><th class="text-center">Qty</th><th class="text-center">Films</th><th class="text-center">Status</th></tr></thead><tbody>${testsHtml}</tbody></table>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-header text-white py-2 fw-semibold" style="background:#6f42c1;"><i class="bi bi-file-medical-fill me-1"></i>Doctor Reporting</div>
+                                <div class="card-body p-2">${drHtml}</div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-dark text-white py-2 fw-semibold"><i class="bi bi-clock-history me-1"></i>Complete Activity Timeline (Both Branches)</div>
+                                <div class="card-body p-3">${timelineHtml}</div>
+                            </div>
+                        </div>
+                    </div>
+                `);
+            })
+            .catch(err => {
+                $("#afdPrintBtn").hide();
+                const msg = err.response?.status === 404
+                    ? "This booking was refunded & archived — check the Refund Approvals Audit tab for its refund record."
+                    : (err.response?.data?.error || "Failed to load case full details.");
+                $("#afdTitle").text(`Booking #${bookingId}`);
+                $("#afdBody").html(`<div class="alert alert-warning mb-0 small"><i class="bi bi-info-circle me-1"></i>${escH(msg)}</div>`);
+            });
+    }
+
+    // Approve & Settle Single Entry
+    $(document).on("click", ".btn-settle-single", function () {
+        const id = $(this).data("id");
+        const ref = $(this).data("ref");
+        const amt = Number($(this).data("amount") || 0);
+        const fromB = $(this).data("from");
+        const toB = $(this).data("to");
+
+        Swal.fire({
+            title: `<span class="text-success"><i class="bi bi-shield-check me-1"></i>Approve Settlement ${ref}</span>`,
+            html: `
+                <div class="text-start small">
+                    <div class="bg-light border rounded p-2 mb-3">
+                        <div class="d-flex justify-content-between mb-1"><span class="text-muted">Transfer:</span><strong>${fromB} &rarr; ${toB}</strong></div>
+                        <div class="d-flex justify-content-between"><span class="text-muted">Amount:</span><strong class="text-success fs-6">${fmtRs(amt)}</strong></div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-bold mb-1">Settlement Method</label>
+                        <select id="swalSettleMethod" class="form-select form-select-sm">
+                            <option value="Head Office Adjustment" selected>Head Office Adjustment</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Cash Transfer">Cash Transfer</option>
+                        </select>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label fw-bold mb-1">Approval Note (optional)</label>
+                        <input type="text" id="swalSettleNote" class="form-control form-control-sm" placeholder="e.g. Verified & reconciled at month-end">
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#198754",
+            confirmButtonText: '<i class="bi bi-check-lg me-1"></i>Mark Settled',
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                return axios.post(`/admin/api/approvals/settlements/${id}/settle`, {
+                    settlement_method: document.getElementById("swalSettleMethod").value,
+                    settlement_note: document.getElementById("swalSettleNote").value
+                }).then(r => r.data).catch(e => {
+                    Swal.showValidationMessage(e.response?.data?.error || e.message);
+                });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then(r => {
+            if (r.isConfirmed && r.value) {
+                if (typeof showToastMessage === "function") showToastMessage("success", r.value.message);
+                loadSettlements();
+            }
+        });
+    });
+
+    // Approve & Settle Entire Branch Pair
+    $(document).on("click", ".btn-settle-pair", function () {
+        const fromId = $(this).data("from-id");
+        const toId = $(this).data("to-id");
+        const fromName = $(this).data("from-name");
+        const toName = $(this).data("to-name");
+        const net = Number($(this).data("net") || 0);
+        const cnt = $(this).data("count");
+        const curType = $("#filterEntryType").val() || "all";
+
+        Swal.fire({
+            title: `<span class="text-success"><i class="bi bi-check2-all me-1"></i>Settle Inter-Branch Pair</span>`,
+            html: `
+                <div class="text-start small">
+                    <div class="alert alert-info py-2 px-3 small mb-3">
+                        This will approve &amp; mark all <strong>${cnt} pending item(s)</strong> between <strong>${fromName}</strong> and <strong>${toName}</strong> as Settled (Net: <strong>${fmtRs(net)}</strong>).
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-bold mb-1">Settlement Method</label>
+                        <select id="swalPairMethod" class="form-select form-select-sm">
+                            <option value="Head Office Adjustment" selected>Head Office Adjustment</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Cash Transfer">Cash Transfer</option>
+                        </select>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label fw-bold mb-1">Settlement Reference / Note</label>
+                        <input type="text" id="swalPairNote" class="form-control form-control-sm" placeholder="e.g. Settled via bank transfer ref #...">
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#198754",
+            confirmButtonText: '<i class="bi bi-check2-all me-1"></i>Confirm Pair Settlement',
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                return axios.post("/admin/api/approvals/settlements/settle-pair", {
+                    from_branch_id: fromId,
+                    to_branch_id: toId,
+                    entry_type: curType,
+                    settlement_method: document.getElementById("swalPairMethod").value,
+                    settlement_note: document.getElementById("swalPairNote").value
+                }).then(r => r.data).catch(e => {
+                    Swal.showValidationMessage(e.response?.data?.error || e.message);
+                });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then(r => {
+            if (r.isConfirmed && r.value) {
+                if (typeof showToastMessage === "function") showToastMessage("success", r.value.message);
+                loadSettlements();
+            }
+        });
+    });
+
+    // Reopen Settled Entry
+    $(document).on("click", ".btn-reopen-single", function () {
+        const id = $(this).data("id");
+        const ref = $(this).data("ref");
+        Swal.fire({
+            title: `Reopen ${ref}?`,
+            text: "This will mark the inter-branch settlement entry as Pending again.",
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonText: "Yes, Reopen"
+        }).then(r => {
+            if (r.isConfirmed) {
+                axios.post(`/admin/api/approvals/settlements/${id}/reopen`)
+                    .then(res => {
+                        if (typeof showToastMessage === "function") showToastMessage("success", res.data.message);
+                        loadSettlements();
+                    })
+                    .catch(err => {
+                        if (typeof showToastMessage === "function") showToastMessage("error", err.response?.data?.error || "Failed to reopen.");
+                    });
+            }
+        });
+    });
+
+    // Tab 2: Refund Approvals Audit
+    function loadRefundApprovals() {
+        const params = {
+            branch_id: $("#refFilterBranch").val() || "",
+            q: ($("#refFilterSearch").val() || "").trim()
+        };
+        axios.get("/admin/api/approvals/refunds", { params })
+            .then(res => {
+                const d = res.data || {};
+                const items = d.items || [];
+                $("#tabBadgeRefunds").text(d.count || 0);
+                $("#refTotalBadge").text("Total Refunded: " + fmtRs(d.total_refunded));
+
+                if (items.length === 0) {
+                    $("#refundApprovalsBody").html('<tr><td colspan="7" class="text-center py-4 text-muted fst-italic">No refund approvals recorded yet.</td></tr>');
+                    return;
+                }
+                $("#refundApprovalsBody").html(items.map(r => `
+                    <tr>
+                        <td>
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle font-monospace">${r.ref}</span>
+                            <div class="text-muted" style="font-size:0.72rem;">Booking #${r.display_booking_id || r.booking_id}</div>
+                        </td>
+                        <td class="font-monospace text-muted" style="font-size:0.75rem;">${r.datetime}</td>
+                        <td>
+                            <div class="fw-bold">${r.patient_name}</div>
+                            <div class="text-muted" style="font-size:0.72rem;">MR: ${r.mr_no}</div>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.65rem;">${r.branch_name}</span>
+                        </td>
+                        <td style="max-width:180px;">${r.tests_summary}</td>
+                        <td class="text-end fw-bold text-danger tabular-nums">- ${fmtRs(r.refund_amount)}</td>
+                        <td>
+                            <div style="font-size:0.74rem;"><strong class="text-danger">Initiated:</strong> ${r.initiated_by}</div>
+                            <div style="font-size:0.74rem;"><strong class="text-primary">Approved:</strong> ${r.approved_by}</div>
+                        </td>
+                        <td style="max-width:260px;" class="text-break">${r.reason}</td>
+                    </tr>
+                `).join(''));
+            })
+            .catch(err => {
+                console.error(err);
+                $("#refundApprovalsBody").html('<tr><td colspan="7" class="text-center py-4 text-danger">Failed to load refund approvals.</td></tr>');
+            });
+    }
+
+    // PDF Export for Inter-Branch Settlements
+    $("#btnExportSettlementPDF").on("click", function () {
+        if (!lastSettlementItems || lastSettlementItems.length === 0) {
+            if (typeof showToastMessage === "function") showToastMessage("warning", "No settlement rows to export.");
+            return;
+        }
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+        const pw = doc.internal.pageSize.getWidth();
+        const safe = v => String(v || "").replace(/→/g, "->").replace(/—/g, "-").replace(/•/g, "|");
+
+        doc.setFillColor(2, 26, 113);
+        doc.rect(0, 0, pw, 50, "F");
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(14);
+        doc.setFont("helvetica", "bold");
+        doc.text("TMC DIAGNOSTIC CENTER -- INTER-BRANCH SETTLEMENT LEDGER", 24, 24);
+        doc.setFontSize(8.5);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(219, 234, 254);
+        doc.text(`Status: ${currentStatusFilter.toUpperCase()}  |  Generated: ${new Date().toLocaleString()}`, 24, 40);
+
+        let grand = 0;
+        const body = lastSettlementItems.map((it, idx) => {
+            grand += Number(it.amount || 0);
+            return [
+                idx + 1,
+                `${safe(it.ref)}\n${safe(it.case_ref || ('#' + (it.booking_id || '-')))}`,
+                `Booked: ${safe(it.booked_at || '-')}\n${safe(it.event_label || 'Event')}: ${safe(it.event_at)}\nBy: ${safe(it.event_by)}`,
+                `${safe(it.patient_name)}\nMR: ${safe(it.mr_no)}\n${safe(it.tests_summary || '-')}`,
+                safe(it.entry_type_label),
+                `${safe(it.from_branch_name)} owes ${safe(it.to_branch_name)}`,
+                `Rs. ${Number(it.amount || 0).toLocaleString()}`,
+                it.status === "Settled" ? `Settled (${safe(it.settlement_method || '')})\nBy: ${safe(it.settled_by || '')}` : safe(it.status),
+                `${safe(it.why_story)}\nReason: ${safe(it.staff_reason)}`
+            ];
+        });
+
+        doc.autoTable({
+            startY: 62,
+            head: [["S.No", "Ref / Case", "Date", "Patient", "Type", "Owes -> Owed To", "Amount", "Status", "Details"]],
+            body: body,
+            foot: [[
+                { content: `TOTAL (${lastSettlementItems.length} entries)`, colSpan: 6, styles: { halign: "right", fontStyle: "bold" } },
+                `Rs. ${grand.toLocaleString()}`,
+                "",
+                ""
+            ]],
+            theme: "grid",
+            headStyles: { fillColor: [2, 26, 113], textColor: 255, fontSize: 8 },
+            bodyStyles: { fontSize: 7.2, textColor: 40 },
+            footStyles: { fillColor: [226, 232, 240], textColor: [15, 23, 42], fontStyle: "bold", fontSize: 8 },
+            margin: { left: 24, right: 24 }
+        });
+
+        doc.save(`TMC_InterBranch_Settlements_${new Date().toISOString().split('T')[0]}.pdf`);
+    });
+
+    // Tab 2: Remote Refund Requests
+    function loadRefundRequests() {
+        const params = {
+            status: currentReqStatusFilter,
+            branch_id: $("#reqFilterBranch").val() || "",
+            q: ($("#reqFilterSearch").val() || "").trim()
+        };
+        axios.get("/admin/api/approvals/refund-requests", { params })
+            .then(res => {
+                const d = res.data || {};
+                const items = d.items || [];
+                const c = d.counts || {};
+
+                $("#tabBadgeRefundRequests").text(c.pending || 0);
+                $("#reqCntPending").text(c.pending || 0);
+                $("#reqCntApproved").text(c.approved || 0);
+                $("#reqCntRejected").text(c.rejected || 0);
+                $("#reqCntAll").text(c.all || 0);
+                $("#reqPendingTotalBadge").text("Pending Total: " + fmtRs(d.pending_total_amount || 0));
+
+                if (items.length === 0) {
+                    $("#refundRequestsBody").html('<tr><td colspan="8" class="text-center py-4 text-muted fst-italic">No remote refund requests found for the selected filter.</td></tr>');
+                    return;
+                }
+
+                $("#refundRequestsBody").html(items.map(r => {
+                    let stHtml = "";
+                    if (r.status === "Pending") {
+                        stHtml = '<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-hourglass-split me-1"></i>Pending Approval</span>';
+                    } else if (r.status === "Approved") {
+                        stHtml = `<span class="badge bg-success px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i>Approved &amp; Refunded</span>
+                                  <div class="text-muted mt-1" style="font-size:0.68rem;">By: <strong>${r.reviewed_by || 'Admin'}</strong></div>
+                                  <div class="text-muted font-monospace" style="font-size:0.66rem;">${r.reviewed_at || ''}</div>`;
+                    } else if (r.status === "Rejected") {
+                        stHtml = `<span class="badge bg-danger px-2 py-1"><i class="bi bi-x-circle-fill me-1"></i>Rejected</span>
+                                  <div class="text-muted mt-1" style="font-size:0.68rem;">By: <strong>${r.reviewed_by || 'Admin'}</strong></div>
+                                  <div class="text-muted font-monospace" style="font-size:0.66rem;">${r.reviewed_at || ''}</div>`;
+                    } else {
+                        stHtml = `<span class="badge bg-secondary px-2 py-1">${r.status}</span>`;
+                    }
+
+                    let actHtml = '<span class="text-muted">—</span>';
+                    if (r.status === "Pending") {
+                        actHtml = `
+                            <div class="d-flex flex-column gap-1 align-items-center">
+                                <button type="button" class="btn btn-sm btn-success fw-semibold text-nowrap w-100 shadow-sm btn-approve-refund-req"
+                                        data-id="${r.id}" data-ref="${r.ref}" data-booking="${r.booking_id}"
+                                        data-patient="${(r.patient_name || '').replace(/"/g, '&quot;')}"
+                                        data-branch="${(r.branch_name || '').replace(/"/g, '&quot;')}"
+                                        data-amount="${r.refund_amount}"
+                                        data-reason="${(r.reason || '').replace(/"/g, '&quot;')}">
+                                    <i class="bi bi-check-lg me-1"></i>Approve &amp; Refund
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger text-nowrap w-100 btn-reject-refund-req"
+                                        data-id="${r.id}" data-ref="${r.ref}" data-booking="${r.booking_id}">
+                                    <i class="bi bi-x-lg me-1"></i>Reject
+                                </button>
+                            </div>`;
+                    }
+
+                    return `
+                        <tr>
+                            <td>
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle font-monospace">${r.ref}</span>
+                                <div class="text-muted mt-1" style="font-size:0.72rem;">Booking #${r.display_booking_id || r.booking_id}</div>
+                            </td>
+                            <td class="font-monospace text-muted" style="font-size:0.74rem;">
+                                ${r.requested_at}
+                                <div class="mt-1 font-sans text-dark"><i class="bi bi-person me-1"></i><strong>${r.requested_by}</strong></div>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark">${r.patient_name}</div>
+                                <div class="text-muted" style="font-size:0.71rem;">MR: ${r.mr_no}${r.contact_no && r.contact_no !== '-' ? ' | ' + r.contact_no : ''}</div>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle mt-1" style="font-size:0.67rem;">
+                                    <i class="bi bi-cash-coin me-1"></i>Drawer: ${r.branch_name}
+                                </span>
+                            </td>
+                            <td style="max-width:200px;">
+                                <div class="text-dark">${r.tests_summary}</div>
+                                ${r.cash_breakdown ? `<div class="text-warning-emphasis mt-1" style="font-size:0.70rem;"><i class="bi bi-arrow-left-right me-1"></i>${r.cash_breakdown}</div>` : ''}
+                            </td>
+                            <td class="text-end fw-bold text-danger fs-6 tabular-nums">${fmtRs(r.refund_amount)}</td>
+                            <td style="max-width:230px;" class="text-break">
+                                <div>${r.reason}</div>
+                                ${r.admin_note ? `<div class="text-primary mt-1" style="font-size:0.70rem;"><strong>Admin Note:</strong> ${r.admin_note}</div>` : ''}
+                            </td>
+                            <td class="text-center">${stHtml}</td>
+                            <td class="text-center">${actHtml}</td>
+                        </tr>
+                    `;
+                }).join(''));
+            })
+            .catch(err => {
+                console.error(err);
+                $("#refundRequestsBody").html('<tr><td colspan="8" class="text-center py-4 text-danger">Failed to load remote refund requests.</td></tr>');
+            });
+    }
+
+    // Remote Approve & Process Refund
+    $(document).on("click", ".btn-approve-refund-req", function () {
+        const id = $(this).data("id");
+        const ref = $(this).data("ref");
+        const bk = $(this).data("booking");
+        const patient = $(this).data("patient");
+        const branch = $(this).data("branch");
+        const amt = Number($(this).data("amount") || 0);
+        const reason = $(this).data("reason");
+
+        Swal.fire({
+            title: `<span class="text-success"><i class="bi bi-shield-check me-1"></i>Approve Refund ${ref}?</span>`,
+            html: `
+                <div class="text-start small">
+                    <div class="alert alert-warning py-2 px-3 small mb-3">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        Approving will <strong>immediately cancel Booking #${bk}</strong> and record a cash refund expense of <strong>${fmtRs(amt)}</strong> on <strong>${branch}'s cash drawer</strong>.
+                    </div>
+                    <div class="bg-light border rounded p-2 mb-3">
+                        <div class="d-flex justify-content-between mb-1"><span class="text-muted">Patient:</span><strong>${patient}</strong></div>
+                        <div class="d-flex justify-content-between mb-1"><span class="text-muted">Counter Branch:</span><strong class="text-primary">${branch}</strong></div>
+                        <div class="d-flex justify-content-between mb-1"><span class="text-muted">Refund Amount:</span><strong class="text-danger fs-6">${fmtRs(amt)}</strong></div>
+                        <div class="mt-2 pt-2 border-top"><span class="text-muted">Staff Reason:</span><div class="fw-semibold text-dark mt-1">${reason}</div></div>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label fw-bold mb-1">Admin Note (Optional)</label>
+                        <input type="text" id="swalRemoteApproveNote" class="form-control form-control-sm" placeholder="e.g. Approved remotely via phone verification">
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#198754",
+            confirmButtonText: '<i class="bi bi-check2-circle me-1"></i>Approve &amp; Process Refund',
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                return axios.post(`/admin/api/approvals/refund-requests/${id}/approve`, {
+                    admin_note: document.getElementById("swalRemoteApproveNote").value
+                }).then(r => r.data).catch(e => {
+                    Swal.showValidationMessage(e.response?.data?.error || e.message);
+                });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then(r => {
+            if (r.isConfirmed && r.value) {
+                Swal.fire({
+                    icon: "success",
+                    title: "Refund Approved & Processed",
+                    text: r.value.message,
+                    timer: 2800,
+                    showConfirmButton: false
+                });
+                loadRefundRequests();
+                loadSettlements();
+                loadRefundApprovals();
+            }
+        });
+    });
+
+    // Reject Remote Refund Request
+    $(document).on("click", ".btn-reject-refund-req", function () {
+        const id = $(this).data("id");
+        const ref = $(this).data("ref");
+        const bk = $(this).data("booking");
+
+        Swal.fire({
+            title: `<span class="text-danger"><i class="bi bi-x-circle me-1"></i>Reject ${ref}?</span>`,
+            html: `
+                <div class="text-start small">
+                    <p class="mb-2 text-muted">Booking <strong>#${bk}</strong> will remain active and no cash will be refunded.</p>
+                    <label class="form-label fw-bold mb-1">Rejection Reason / Note for Staff</label>
+                    <input type="text" id="swalRejectNote" class="form-control form-control-sm" placeholder="e.g. Scan already started / call Admin first">
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#dc3545",
+            confirmButtonText: "Confirm Reject",
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                return axios.post(`/admin/api/approvals/refund-requests/${id}/reject`, {
+                    admin_note: document.getElementById("swalRejectNote").value
+                }).then(r => r.data).catch(e => {
+                    Swal.showValidationMessage(e.response?.data?.error || e.message);
+                });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then(r => {
+            if (r.isConfirmed && r.value) {
+                if (typeof showToastMessage === "function") showToastMessage("info", r.value.message);
+                loadRefundRequests();
+            }
+        });
+    });
+
+    // Tab 3: Referring Doctor WhatsApp Approvals
+    let currentDmStatusFilter = "Pending";
+    let dmById = {};
+
+    $(".dm-status-chip").on("click", function () {
+        $(".dm-status-chip").removeClass("active btn-success").addClass("btn-outline-secondary");
+        $(this).removeClass("btn-outline-secondary").addClass("active btn-success");
+        currentDmStatusFilter = $(this).data("st");
+        loadDoctorMessages();
+    });
+    $("#dmFilterBranch").on("change", loadDoctorMessages);
+    $("#btnRefreshDoctorMsgs").on("click", loadDoctorMessages);
+    let dmSearchTimer = null;
+    $("#dmFilterSearch").on("input", function () {
+        clearTimeout(dmSearchTimer);
+        dmSearchTimer = setTimeout(loadDoctorMessages, 300);
+    });
+
+    function updateDmBulkBar() {
+        const checked = $(".dm-row-chk:checked").length;
+        if (checked > 0) {
+            $("#dmSelectedCnt").text(`${checked} selected`);
+            $("#dmBulkBar").removeClass("d-none");
+        } else {
+            $("#dmBulkBar").addClass("d-none");
+        }
+    }
+
+    $("#dmSelectAll").on("change", function () {
+        $(".dm-row-chk:not(:disabled)").prop("checked", $(this).is(":checked"));
+        updateDmBulkBar();
+    });
+    $(document).on("change", ".dm-row-chk", updateDmBulkBar);
+
+    function loadDoctorMessages() {
+        $("#dmSelectAll").prop("checked", false);
+        updateDmBulkBar();
+        const params = {
+            status: currentDmStatusFilter,
+            branch_id: $("#dmFilterBranch").val() || "",
+            q: ($("#dmFilterSearch").val() || "").trim()
+        };
+        axios.get("/admin/api/approvals/doctor-messages", { params })
+            .then(res => {
+                const d = res.data || {};
+                const items = d.items || [];
+                const c = d.counts || {};
+                dmById = {};
+                items.forEach(x => { dmById[x.id] = x; });
+
+                $("#tabBadgeDoctorMsgs").text(c.pending || 0);
+                $("#dmCntPending").text(c.pending || 0);
+                $("#dmCntSent").text(c.sent || 0);
+                $("#dmCntRejected").text(c.rejected || 0);
+                $("#dmCntFailed").text(c.failed || 0);
+                $("#dmCntAll").text(c.all || 0);
+
+                if (items.length === 0) {
+                    $("#doctorMessagesBody").html('<tr><td colspan="6" class="text-center py-4 text-muted fst-italic">No referring doctor WhatsApp messages in this filter.</td></tr>');
+                    return;
+                }
+
+                $("#doctorMessagesBody").html(items.map(m => {
+                    const canAct = (m.status === "Pending" || m.status === "Failed");
+                    let statusBadge = "";
+                    if (m.status === "Sent") {
+                        statusBadge = `<span class="badge bg-success mb-1"><i class="bi bi-check-all me-1"></i>Sent</span>
+                                       <div class="text-muted" style="font-size:0.70rem;">By: <strong>${escH(m.reviewed_by || 'Admin')}</strong></div>
+                                       <div class="text-muted font-monospace" style="font-size:0.68rem;">${escH(m.reviewed_at || '')}</div>`;
+                    } else if (m.status === "Rejected") {
+                        statusBadge = `<span class="badge bg-secondary mb-1"><i class="bi bi-slash-circle me-1"></i>Not Sent (Skipped)</span>
+                                       <div class="text-muted" style="font-size:0.70rem;">By: <strong>${escH(m.reviewed_by || 'Admin')}</strong></div>
+                                       <div class="text-muted font-monospace" style="font-size:0.68rem;">${escH(m.reviewed_at || '')}</div>`;
+                    } else if (m.status === "Failed") {
+                        statusBadge = `<span class="badge bg-danger mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Delivery Failed</span>
+                                       <div class="text-danger mb-1" style="font-size:0.69rem;">${escH(m.delivery_note || '')}</div>`;
+                    }
+
+                    const actBtns = canAct ? `
+                        <div class="d-flex gap-1 justify-content-center flex-wrap">
+                            <button type="button" class="btn btn-sm btn-success fw-semibold btn-dm-send" data-id="${m.id}" title="Send this WhatsApp message now">
+                                <i class="bi bi-send-fill me-1"></i>${m.status === 'Failed' ? 'Retry' : 'Send'}
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-dm-edit" data-id="${m.id}" title="Edit message text before sending">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-dm-skip" data-id="${m.id}" title="Do not send message to doctor">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>` : '';
+
+                    return `
+                        <tr>
+                            <td class="text-center">
+                                <input type="checkbox" class="dm-row-chk" value="${m.id}" ${canAct ? '' : 'disabled'}>
+                            </td>
+                            <td>
+                                ${(m.bundle_count || 1) > 1 ? `
+                                <div class="badge bg-success-subtle text-success border border-success-subtle mb-1" style="font-size:0.72rem;"><i class="bi bi-collection me-1"></i>${m.bundle_count} patients bundled into 1 message</div>
+                                ${m.bundle_patients.map(p => `
+                                <div class="border-start border-success ps-2 mb-1">
+                                    <div class="fw-bold text-dark" style="font-size:0.82rem;">${escH(p.patient_name)} <span class="badge bg-light text-dark border font-monospace" style="font-size:0.66rem;">#${p.display_booking_id}</span></div>
+                                    <div class="text-muted" style="font-size:0.70rem;">MR: ${escH(p.mr_no)} &bull; ${escH(p.branch_name)} &bull; ${escH(p.tests_summary)}</div>
+                                    <div class="text-muted font-monospace" style="font-size:0.66rem;">${escH(p.created_by)} &bull; ${escH(p.created_at)}</div>
+                                </div>`).join('')}` : `
+                                <div class="fw-bold text-dark">${escH(m.patient_name)} <span class="badge bg-light text-dark border font-monospace ms-1" style="font-size:0.70rem;">#${m.display_booking_id || m.booking_id}</span></div>
+                                <div class="text-muted" style="font-size:0.73rem;">MR: ${escH(m.mr_no)} &bull; <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.66rem;">${escH(m.branch_name)}</span></div>
+                                <div class="text-dark mt-1" style="font-size:0.75rem;">${escH(m.tests_summary)}</div>
+                                <span class="badge bg-light text-secondary border mt-1" style="font-size:0.65rem;">${escH(m.trigger_type)}</span>`}
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark">${escH(m.doctor_name)}</div>
+                                <div class="text-success font-monospace" style="font-size:0.76rem;"><i class="bi bi-whatsapp me-1"></i>${escH(m.doctor_phone)}</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark"><i class="bi bi-person me-1 text-muted"></i>${escH(m.created_by)}</div>
+                                <div class="text-muted font-monospace" style="font-size:0.72rem;">${escH(m.created_at)}</div>
+                            </td>
+                            <td>
+                                <div class="wa-preview-box">${escH(m.message_text)}</div>
+                            </td>
+                            <td class="text-center">
+                                ${statusBadge}
+                                ${actBtns}
+                            </td>
+                        </tr>
+                    `;
+                }).join(''));
+            })
+            .catch(err => {
+                console.error(err);
+                $("#doctorMessagesBody").html('<tr><td colspan="6" class="text-center py-4 text-danger">Failed to load doctor WhatsApp messages.</td></tr>');
+            });
+    }
+
+    // 1-Click Send Doctor WhatsApp Message
+    $(document).on("click", ".btn-dm-send", function () {
+        const $btn = $(this);
+        const id = $btn.data("id");
+        const m = dmById[id];
+        if (!m) return;
+        $btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm"></span>');
+        axios.post(`/admin/api/approvals/doctor-messages/${id}/approve`, {})
+            .then(res => {
+                if (typeof showToastMessage === "function") showToastMessage("success", res.data.message);
+                loadDoctorMessages();
+            })
+            .catch(err => {
+                const errMsg = err.response?.data?.error || err.message || "Failed to send WhatsApp message.";
+                Swal.fire({ icon: "error", title: "WhatsApp Send Failed", text: errMsg });
+                loadDoctorMessages();
+            });
+    });
+
+    // Edit Message & Send
+    $(document).on("click", ".btn-dm-edit", function () {
+        const id = $(this).data("id");
+        const m = dmById[id];
+        if (!m) return;
+
+        Swal.fire({
+            title: `<span class="text-success"><i class="bi bi-whatsapp me-1"></i>Edit &amp; Send to ${escH(m.doctor_name)}</span>`,
+            html: `
+                <div class="text-start small">
+                    <div class="text-muted mb-2">To: <strong>${escH(m.doctor_name)}</strong> (${escH(m.doctor_phone)}) &bull; Patient: <strong>${escH(m.patient_name)}</strong></div>
+                    <textarea id="swalEditWaText" class="form-control form-control-sm" rows="8" style="font-size:0.82rem;">${escH(m.message_text)}</textarea>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#16a34a",
+            confirmButtonText: '<i class="bi bi-send-fill me-1"></i>Send WhatsApp Now',
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                const txt = document.getElementById("swalEditWaText").value.trim();
+                if (!txt) {
+                    Swal.showValidationMessage("Message text cannot be empty.");
+                    return false;
+                }
+                return axios.post(`/admin/api/approvals/doctor-messages/${id}/approve`, { message_text: txt })
+                    .then(r => r.data)
+                    .catch(e => {
+                        Swal.showValidationMessage(e.response?.data?.error || e.message);
+                    });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then(r => {
+            if (r.isConfirmed && r.value) {
+                if (typeof showToastMessage === "function") showToastMessage("success", r.value.message);
+                loadDoctorMessages();
+            }
+        });
+    });
+
+    // Skip / Don't Send
+    $(document).on("click", ".btn-dm-skip", function () {
+        const id = $(this).data("id");
+        const m = dmById[id];
+        if (!m) return;
+        axios.post(`/admin/api/approvals/doctor-messages/${id}/reject`, { note: "Skipped by Admin" })
+            .then(res => {
+                if (typeof showToastMessage === "function") showToastMessage("info", res.data.message);
+                loadDoctorMessages();
+            })
+            .catch(err => {
+                if (typeof showToastMessage === "function") showToastMessage("error", err.response?.data?.error || "Failed to skip message.");
+            });
+    });
+
+    // Bulk Send / Bulk Skip
+    function runDmBulk(action) {
+        const ids = $(".dm-row-chk:checked").map(function () { return parseInt($(this).val()); }).get();
+        if (!ids.length) return;
+        const verb = action === "approve" ? `Send ${ids.length} WhatsApp message(s) now?` : `Skip ${ids.length} message(s) without sending?`;
+        Swal.fire({
+            title: verb,
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonColor: action === "approve" ? "#16a34a" : "#dc3545",
+            confirmButtonText: action === "approve" ? "Yes, Send All" : "Yes, Skip All",
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                return axios.post("/admin/api/approvals/doctor-messages/bulk", { ids, action })
+                    .then(r => r.data)
+                    .catch(e => Swal.showValidationMessage(e.response?.data?.error || e.message));
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then(r => {
+            if (r.isConfirmed && r.value) {
+                if (typeof showToastMessage === "function") showToastMessage("success", r.value.message);
+                loadDoctorMessages();
+            }
+        });
+    }
+    $("#btnDmBulkSend").on("click", () => runDmBulk("approve"));
+    $("#btnDmBulkSkip").on("click", () => runDmBulk("reject"));
+
+    // =====================================================
+    // OVER-LIMIT DISCOUNT REVIEWS TAB
+    // =====================================================
+    let currentDrStatusFilter = "Pending";
+    let drById = {};
+
+    $(".dr-status-chip").on("click", function () {
+        $(".dr-status-chip").removeClass("active btn-warning text-dark").addClass("btn-outline-secondary");
+        $(this).removeClass("btn-outline-secondary").addClass("active btn-warning text-dark");
+        currentDrStatusFilter = $(this).data("st");
+        loadDiscountReviews();
+    });
+    $("#drFilterBranch").on("change", loadDiscountReviews);
+    $("#btnRefreshDiscountReviews").on("click", loadDiscountReviews);
+    let drSearchTimer = null;
+    $("#drFilterSearch").on("input", function () {
+        clearTimeout(drSearchTimer);
+        drSearchTimer = setTimeout(loadDiscountReviews, 300);
+    });
+
+    function loadDiscountReviews() {
+        const params = {
+            status: currentDrStatusFilter,
+            branch_id: $("#drFilterBranch").val() || "",
+            q: ($("#drFilterSearch").val() || "").trim()
+        };
+        axios.get("/admin/api/approvals/discount-reviews", { params })
+            .then(res => {
+                const d = res.data || {};
+                const items = d.items || [];
+                const c = d.counts || {};
+                drById = {};
+                items.forEach(it => { drById[it.id] = it; });
+
+                $("#tabBadgeDiscountReviews").text(c.pending || 0);
+                $("#drCntPending").text(c.pending || 0);
+                $("#drCntReviewed").text(c.reviewed || 0);
+                $("#drCntFlagged").text(c.flagged || 0);
+                $("#drCntAll").text(c.all || 0);
+                $("#drPendingExcessBadge").text(`Pending Excess: ${fmtRs(d.total_excess_pending || 0)}`);
+
+                const $tb = $("#discountReviewsBody");
+                if (!items.length) {
+                    $tb.html('<tr><td colspan="5" class="text-center py-4 text-muted">No over-limit discount cases found for this filter.</td></tr>');
+                    return;
+                }
+
+                $tb.html(items.map(it => {
+                    const testsHtml = (it.tests_breakdown && it.tests_breakdown.length)
+                        ? it.tests_breakdown.map(tb => {
+                            const floorLabel = tb.max_discounted_price !== null && tb.max_discounted_price !== undefined
+                                ? `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.68rem;">Floor: ${fmtRs(tb.max_discounted_price)}</span>`
+                                : `<span class="badge bg-light text-muted border" style="font-size:0.68rem;">No Floor</span>`;
+                            return `<div class="mb-1">
+                                <span class="fw-semibold text-dark">${escH(tb.test_name)}</span>${tb.qty > 1 ? ` &times;${tb.qty}` : ''}
+                                <div class="text-muted" style="font-size:0.72rem;">Rate: ${fmtRs(tb.unit_charge)} ${floorLabel}</div>
+                            </div>`;
+                        }).join('')
+                        : `<div class="text-dark">${escH(it.tests_summary)}</div>`;
+
+                    let statusBadge = '';
+                    if (it.status === "Pending") {
+                        statusBadge = '<span class="badge bg-warning text-dark">Pending Review</span>';
+                    } else if (it.status === "Reviewed") {
+                        statusBadge = '<span class="badge bg-success">Reviewed / Approved</span>';
+                    } else {
+                        statusBadge = '<span class="badge bg-danger">Flagged</span>';
+                    }
+
+                    const reviewMeta = it.reviewed_by
+                        ? `<div class="text-muted mt-1" style="font-size:0.70rem;">By <strong>${escH(it.reviewed_by)}</strong><br>${escH(it.reviewed_at || '')}</div>`
+                        : '';
+                    const noteMeta = it.admin_note
+                        ? `<div class="reason-callout mt-1 text-start">${escH(it.admin_note)}</div>`
+                        : '';
+
+                    const actionBtns = `
+                        <div class="d-flex flex-column gap-1 mt-2">
+                            ${it.status !== "Reviewed" ? `<button type="button" class="btn btn-xs btn-success btn-sm py-1 btn-dr-resolve" data-id="${it.id}" data-status="Reviewed"><i class="bi bi-check-circle me-1"></i>Mark Reviewed</button>` : ''}
+                            ${it.status !== "Flagged" ? `<button type="button" class="btn btn-xs btn-outline-danger btn-sm py-1 btn-dr-resolve" data-id="${it.id}" data-status="Flagged"><i class="bi bi-flag me-1"></i>Flag Case</button>` : ''}
+                        </div>`;
+
+                    const discDetail = it.discount_type === "Percentage"
+                        ? `${it.discount_value}% (${fmtRs(it.actual_discount_amount)})`
+                        : fmtRs(it.actual_discount_amount);
+
+                    return `
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">${escH(it.patient_name)} <span class="badge bg-light text-dark border font-monospace ms-1" style="font-size:0.70rem;">#${it.display_booking_id || it.booking_id}</span></div>
+                                <div class="text-muted" style="font-size:0.73rem;">MR: ${escH(it.mr_no)} &bull; <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.66rem;">${escH(it.branch_name)}</span></div>
+                                <div class="text-muted font-monospace mt-1" style="font-size:0.68rem;">${escH(it.ref)}</div>
+                            </td>
+                            <td>${testsHtml}</td>
+                            <td>
+                                <div class="d-flex justify-content-between" style="font-size:0.76rem;"><span class="text-muted">Gross:</span><span class="fw-semibold">${fmtRs(it.total_amount)}</span></div>
+                                <div class="d-flex justify-content-between" style="font-size:0.76rem;"><span class="text-muted">Allowed Floor:</span><span class="fw-semibold text-primary">${fmtRs(it.allowed_floor_price)}</span></div>
+                                <div class="d-flex justify-content-between" style="font-size:0.76rem;"><span class="text-muted">Net Charged:</span><span class="fw-bold text-dark">${fmtRs(it.net_amount)}</span></div>
+                                <div class="d-flex justify-content-between" style="font-size:0.74rem;"><span class="text-muted">Discount Given:</span><span>${discDetail}</span></div>
+                                <div class="mt-1">
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold" style="font-size:0.74rem;">
+                                        <i class="bi bi-arrow-down-circle-fill me-1"></i>${fmtRs(it.excess_discount_amount)} Over Limit
+                                    </span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark"><i class="bi bi-person me-1 text-muted"></i>${escH(it.booked_by)}</div>
+                                <div class="text-muted font-monospace" style="font-size:0.72rem;">${escH(it.created_at)}</div>
+                            </td>
+                            <td class="text-center">
+                                ${statusBadge}
+                                ${reviewMeta}
+                                ${noteMeta}
+                                ${actionBtns}
+                            </td>
+                        </tr>
+                    `;
+                }).join(''));
+            })
+            .catch(err => {
+                console.error(err);
+                $("#discountReviewsBody").html('<tr><td colspan="5" class="text-center py-4 text-danger">Failed to load discount review cases.</td></tr>');
+            });
+    }
+
+    $(document).on("click", ".btn-dr-resolve", function () {
+        const id = $(this).data("id");
+        const targetStatus = $(this).data("status");
+        const it = drById[id];
+        if (!it) return;
+
+        const isApprove = targetStatus === "Reviewed";
+        Swal.fire({
+            title: isApprove ? `Mark Booking #${it.display_booking_id || it.booking_id} as Reviewed?` : `Flag Booking #${it.display_booking_id || it.booking_id} for Follow-up?`,
+            html: `
+                <div class="text-start small">
+                    <div class="mb-2 text-muted">
+                        Patient: <strong>${escH(it.patient_name)}</strong> &bull; Booked by: <strong>${escH(it.booked_by)}</strong><br>
+                        Net Charged: <strong>${fmtRs(it.net_amount)}</strong> vs Floor: <strong>${fmtRs(it.allowed_floor_price)}</strong> (<span class="text-danger fw-bold">${fmtRs(it.excess_discount_amount)} over limit</span>)
+                    </div>
+                    <label class="form-label fw-semibold mb-1">Admin Note ${isApprove ? '(optional)' : '(recommended)'}:</label>
+                    <textarea id="swalDrNote" class="form-control form-control-sm" rows="3" placeholder="${isApprove ? 'e.g. Approved verbal exception / needy patient...' : 'e.g. Follow up with counter staff about excess discount...'}">${escH(it.admin_note || '')}</textarea>
+                </div>
+            `,
+            icon: isApprove ? "question" : "warning",
+            showCancelButton: true,
+            confirmButtonColor: isApprove ? "#16a34a" : "#dc2626",
+            confirmButtonText: isApprove ? "Confirm Reviewed" : "Confirm Flag",
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                const note = document.getElementById("swalDrNote").value.trim();
+                return axios.post(`/admin/api/approvals/discount-reviews/${id}/resolve`, {
+                    status: targetStatus,
+                    admin_note: note
+                })
+                .then(r => r.data)
+                .catch(e => Swal.showValidationMessage(e.response?.data?.error || e.message));
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then(r => {
+            if (r.isConfirmed && r.value) {
+                if (typeof showToastMessage === "function") showToastMessage("success", r.value.message);
+                loadDiscountReviews();
+            }
+        });
+    });
+
+    // =====================================================
+    // SYSTEM RESET / DANGER ZONE HANDLERS (Password + Final Reconfirm)
+    // =====================================================
+    $("#btnResetBranchData").on("click", async function () {
+        const branchId = $("#resetBranchSelect").val() || "";
+        const branchName = $("#resetBranchSelect option:selected").text() || "All Branches";
+
+        // Step 1: Ask Admin Password
+        const step1 = await Swal.fire({
+            icon: "warning",
+            title: `Reset Branch Data: ${branchName}`,
+            html: `
+                <div class="text-start small">
+                    <div class="alert alert-warning py-2 px-2 mb-3">
+                        This will permanently delete all operational data (bookings, payments, expenses, films, reports, financials, payroll payouts, shifts) for <strong>${escH(branchName)}</strong>, while keeping your Admin ID, users, branches, and master catalog.
+                    </div>
+                    <label class="form-label fw-bold mb-1" for="swalResetBranchPwd">Enter Your Admin Password <span class="text-danger">*</span></label>
+                    <input type="password" id="swalResetBranchPwd" class="form-control form-control-sm" placeholder="Admin login password" autocomplete="current-password">
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#d97706",
+            cancelButtonColor: "#64748b",
+            confirmButtonText: "Continue &rarr;",
+            focusConfirm: false,
+            preConfirm: () => {
+                const pwd = (document.getElementById("swalResetBranchPwd")?.value || "").trim();
+                if (!pwd) {
+                    Swal.showValidationMessage("Admin password is required.");
+                    return false;
+                }
+                return { password: pwd };
+            }
+        });
+        if (!step1.isConfirmed || !step1.value) return;
+
+        // Step 2: Final Reconfirmation
+        const step2 = await Swal.fire({
+            icon: "error",
+            title: "Final Confirmation — Reset Branch Data",
+            html: `Are you <strong>100% sure</strong> you want to permanently wipe all operational data for <strong>${escH(branchName)}</strong>?<br><br><span class="text-danger fw-bold small">This cannot be undone.</span>`,
+            showCancelButton: true,
+            confirmButtonColor: "#dc2626",
+            cancelButtonColor: "#64748b",
+            confirmButtonText: '<i class="bi bi-trash3-fill me-1"></i>Yes, Reset Branch Data',
+            cancelButtonText: "No, Cancel"
+        });
+        if (!step2.isConfirmed) return;
+
+        try {
+            const res = await axios.post("/admin/api/system-reset/branch", {
+                password: step1.value.password,
+                branch_id: branchId || null
+            });
+            await Swal.fire({
+                icon: "success",
+                title: "Branch Data Reset Complete",
+                text: res.data?.message || "Branch data has been reset.",
+                confirmButtonColor: "#059669"
+            });
+            window.location.reload();
+        } catch (err) {
+            Swal.fire({
+                icon: "error",
+                title: "Reset Failed",
+                text: err.response?.data?.error || err.message || "Failed to reset branch data.",
+                confirmButtonColor: "#dc2626"
+            });
+        }
+    });
+
+    $("#btnResetEntirePortal").on("click", async function () {
+        // Step 1: Ask Admin Password
+        const step1 = await Swal.fire({
+            icon: "error",
+            title: "Reset ENTIRE Portal",
+            html: `
+                <div class="text-start small">
+                    <div class="alert alert-danger py-2 px-2 mb-3">
+                        <strong>DANGER:</strong> This will wipe <strong>EVERYTHING</strong> in the entire portal (all bookings, payments, expenses, films, reports, financials, payroll, employees, test catalog, referred doctors, all other branches, and all other users) and keep <strong>ONLY your Admin ID</strong>.
+                    </div>
+                    <label class="form-label fw-bold mb-1" for="swalResetPortalPwd">Enter Your Admin Password <span class="text-danger">*</span></label>
+                    <input type="password" id="swalResetPortalPwd" class="form-control form-control-sm" placeholder="Admin login password" autocomplete="current-password">
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#dc2626",
+            cancelButtonColor: "#64748b",
+            confirmButtonText: "Continue &rarr;",
+            focusConfirm: false,
+            preConfirm: () => {
+                const pwd = (document.getElementById("swalResetPortalPwd")?.value || "").trim();
+                if (!pwd) {
+                    Swal.showValidationMessage("Admin password is required.");
+                    return false;
+                }
+                return { password: pwd };
+            }
+        });
+        if (!step1.isConfirmed || !step1.value) return;
+
+        // Step 2: Explicit Final Reconfirmation (type RESET + click Yes)
+        const step2 = await Swal.fire({
+            icon: "error",
+            title: "FINAL CONFIRMATION — Factory Reset Portal",
+            html: `
+                <div class="text-start small">
+                    <p class="mb-2">Type <strong>RESET PORTAL</strong> below to confirm you want to permanently wipe the entire portal and keep <strong>ONLY your Admin ID</strong>.</p>
+                    <input type="text" id="swalResetPortalPhrase" class="form-control form-control-sm fw-bold text-danger" placeholder="Type RESET PORTAL">
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#991b1b",
+            cancelButtonColor: "#64748b",
+            confirmButtonText: '<i class="bi bi-exclamation-octagon-fill me-1"></i>Yes, Reset Entire Portal',
+            cancelButtonText: "No, Cancel",
+            focusConfirm: false,
+            preConfirm: () => {
+                const phrase = (document.getElementById("swalResetPortalPhrase")?.value || "").trim().toUpperCase();
+                if (phrase !== "RESET PORTAL") {
+                    Swal.showValidationMessage('Please type "RESET PORTAL" exactly to proceed.');
+                    return false;
+                }
+                return true;
+            }
+        });
+        if (!step2.isConfirmed) return;
+
+        try {
+            const res = await axios.post("/admin/api/system-reset/portal", {
+                password: step1.value.password
+            });
+            await Swal.fire({
+                icon: "success",
+                title: "Portal Reset Complete",
+                text: res.data?.message || "Entire portal has been reset.",
+                confirmButtonColor: "#059669"
+            });
+            window.location.reload();
+        } catch (err) {
+            Swal.fire({
+                icon: "error",
+                title: "Portal Reset Failed",
+                text: err.response?.data?.error || err.message || "Failed to reset portal.",
+                confirmButtonColor: "#dc2626"
+            });
+        }
+    });
+
+    // =====================================================
+    // INVENTORY OUT APPROVALS (MRI FILMS, X-RAY, CONTRAST)
+    // =====================================================
+    let currentInvStatusFilter = "Pending";
+
+    $(".inv-status-chip").on("click", function () {
+        $(".inv-status-chip").removeClass("active btn-primary").addClass("btn-outline-secondary");
+        $(this).removeClass("btn-outline-secondary").addClass("active btn-primary");
+        currentInvStatusFilter = $(this).data("st");
+        loadInventoryOutRequests();
+    });
+    $("#invFilterBranch, #invFilterItemType").on("change", loadInventoryOutRequests);
+    $("#btnRefreshInventoryOut").on("click", loadInventoryOutRequests);
+    let invSearchTimer = null;
+    $("#invFilterSearch").on("input", function () {
+        clearTimeout(invSearchTimer);
+        invSearchTimer = setTimeout(loadInventoryOutRequests, 280);
+    });
+
+    function invItemTypeBadge(itemType, label) {
+        if (itemType === "MRI_FILM") return `<span class="badge" style="background:#021a71;">${escH(label)}</span>`;
+        if (itemType === "XRAY_FILM") return `<span class="badge bg-info text-dark">${escH(label)}</span>`;
+        if (itemType === "MRI_CONTRAST") return `<span class="badge" style="background:#7c3aed;">${escH(label)}</span>`;
+        return `<span class="badge bg-dark"><i class="bi bi-tag-fill me-1"></i>${escH(label)}</span>`;
+    }
+
+    function loadInventoryOutRequests() {
+        const params = {
+            status: currentInvStatusFilter,
+            branch_id: $("#invFilterBranch").val() || "",
+            item_type: $("#invFilterItemType").val() || "",
+            search: ($("#invFilterSearch").val() || "").trim()
+        };
+        axios.get("/inventory/api/out-requests", { params })
+            .then(res => {
+                const d = res.data || {};
+                const items = d.items || [];
+                const c = d.counts || {};
+                $("#tabBadgeInventoryOut").text(c.pending || 0);
+                $("#invCntPending").text(c.pending || 0);
+                $("#invCntApproved").text(c.approved || 0);
+                $("#invCntRejected").text(c.rejected || 0);
+                $("#invCntAll").text(c.all || 0);
+
+                if (!items.length) {
+                    $("#inventoryOutBody").html('<tr><td colspan="7" class="text-center py-4 text-muted fst-italic">No inventory out requests found for this filter.</td></tr>');
+                    return;
+                }
+
+                $("#inventoryOutBody").html(items.map(it => {
+                    let impactHtml = "";
+                    if (it.credits_mri_printer) {
+                        if (it.status === "Pending") {
+                            impactHtml = `<div class="mt-1"><span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.71rem;"><i class="bi bi-lightning-charge-fill me-1"></i>+${it.units_per_pack} MRI Films already added to printer</span></div>`;
+                        } else if (it.status === "Approved") {
+                            impactHtml = `<div class="mt-1"><span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.71rem;">+${it.units_per_pack} MRI Films confirmed</span></div>`;
+                        } else if (it.status === "Rejected") {
+                            impactHtml = `<div class="mt-1"><span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size:0.71rem;">-${it.units_per_pack} MRI Films reversed</span></div>`;
+                        }
+                    } else {
+                        impactHtml = `<div class="text-muted" style="font-size:0.72rem;">Tracked in inventory (${it.units_per_pack} ${escH(it.sub_unit)})</div>`;
+                    }
+
+                    let stHtml = '<span class="badge bg-warning text-dark">Pending</span>';
+                    if (it.status === "Approved") stHtml = '<span class="badge bg-success">Approved &amp; Issued</span>';
+                    if (it.status === "Rejected") stHtml = '<span class="badge bg-danger">Rejected</span>';
+
+                    const reviewMeta = it.reviewed_by
+                        ? `<div class="text-muted mt-1" style="font-size:0.71rem;">By <strong>${escH(it.reviewed_by)}</strong><br>${escH(it.reviewed_at || "")}</div>`
+                        : "";
+                    const adminNoteHtml = it.admin_note
+                        ? `<div class="text-secondary fst-italic mt-1" style="font-size:0.72rem;">"${escH(it.admin_note)}"</div>`
+                        : "";
+
+                    const actionsHtml = it.status === "Pending"
+                        ? `<div class="d-flex justify-content-center gap-1 flex-wrap">
+                               <button type="button" class="btn btn-sm btn-success fw-semibold btn-inv-approve"
+                                       data-id="${it.id}" data-code="${escH(it.unit_code)}"
+                                       data-label="${escH(it.item_label)}" data-branch="${escH(it.branch_name)}">
+                                   <i class="bi bi-check2-circle me-1"></i>Approve &amp; Issue
+                               </button>
+                               <button type="button" class="btn btn-sm btn-outline-danger fw-semibold btn-inv-reject"
+                                       data-id="${it.id}" data-code="${escH(it.unit_code)}"
+                                       data-label="${escH(it.item_label)}" data-branch="${escH(it.branch_name)}"
+                                       data-mri="${it.credits_mri_printer ? '1' : '0'}" data-pack="${it.units_per_pack || 100}">
+                                   <i class="bi bi-x-circle me-1"></i>Reject
+                               </button>
+                           </div>`
+                        : '<span class="text-muted small">—</span>';
+
+                    return `
+                    <tr>
+                        <td>
+                            <div class="fw-bold text-primary">${escH(it.ref)}</div>
+                            <span class="badge bg-light text-dark border font-monospace">#${escH(it.unit_code)}</span>
+                        </td>
+                        <td>
+                            ${invItemTypeBadge(it.item_type, it.item_label)}
+                            <div class="text-muted mt-1" style="font-size:0.73rem;">
+                                ${it.units_per_pack} ${escH(it.sub_unit)} &middot; Lot: ${escH(it.lot_number)}
+                            </div>
+                            ${it.expiry_date && it.expiry_date !== "—" ? `<div class="text-muted" style="font-size:0.71rem;">Exp: ${escH(it.expiry_date)}</div>` : ""}
+                        </td>
+                        <td>
+                            <div class="fw-semibold text-dark">${escH(it.branch_name)}</div>
+                            <div class="text-muted" style="font-size:0.75rem;"><i class="bi bi-person me-1"></i>${escH(it.requested_by)}</div>
+                        </td>
+                        <td class="text-nowrap">${escH(it.requested_at)}</td>
+                        <td>
+                            ${it.technician_note ? `<div class="small text-dark">${escH(it.technician_note)}</div>` : '<span class="text-muted small">No technician note</span>'}
+                            ${impactHtml}
+                        </td>
+                        <td class="text-center">
+                            ${stHtml}
+                            ${reviewMeta}
+                            ${adminNoteHtml}
+                        </td>
+                        <td class="text-center">${actionsHtml}</td>
+                    </tr>`;
+                }).join(""));
+            })
+            .catch(err => {
+                console.error("Failed to load inventory out requests:", err);
+                $("#inventoryOutBody").html('<tr><td colspan="7" class="text-center py-4 text-danger">Failed to load inventory out requests.</td></tr>');
+            });
+    }
+
+    $(document).on("click", ".btn-inv-approve", function () {
+        const id = $(this).data("id");
+        const code = $(this).data("code");
+        const label = $(this).data("label");
+        const branch = $(this).data("branch");
+
+        Swal.fire({
+            icon: "question",
+            title: `Approve & Issue #${code}?`,
+            html: `
+                <div class="text-start small">
+                    <div class="mb-2">Approve <strong>${escH(label)}</strong> (<code>#${escH(code)}</code>) for <strong>${escH(branch)}</strong>?</div>
+                    <label class="form-label fw-semibold mb-1" for="swalInvApproveNote">Optional Admin Note</label>
+                    <input type="text" id="swalInvApproveNote" class="form-control form-control-sm" placeholder="e.g. Verified and issued">
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#059669",
+            confirmButtonText: '<i class="bi bi-check2-circle me-1"></i>Approve &amp; Issue',
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                const note = (document.getElementById("swalInvApproveNote")?.value || "").trim();
+                return axios.post(`/inventory/api/out-requests/${id}/approve`, { admin_note: note })
+                    .then(r => r.data)
+                    .catch(e => Swal.showValidationMessage(e.response?.data?.error || e.message));
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then(r => {
+            if (r.isConfirmed && r.value) {
+                if (typeof showToastMessage === "function") showToastMessage("success", r.value.message);
+                loadInventoryOutRequests();
+            }
+        });
+    });
+
+    $(document).on("click", ".btn-inv-reject", function () {
+        const id = $(this).data("id");
+        const code = $(this).data("code");
+        const label = $(this).data("label");
+        const branch = $(this).data("branch");
+        const isMri = String($(this).data("mri")) === "1";
+        const pack = $(this).data("pack") || 100;
+
+        const mriWarning = isMri
+            ? `<div class="alert alert-warning py-2 px-2 mb-2">
+                   <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                   <strong>Printer Reversal:</strong> Rejecting this MRI Film packet will automatically deduct <strong>-${pack} films</strong> from <strong>${escH(branch)}</strong>'s printer balance and return packet <code>#${escH(code)}</code> to Central Store.
+               </div>`
+            : `<div class="mb-2">Item <code>#${escH(code)}</code> will be returned to <strong>Central Store</strong> so any branch can scan it again.</div>`;
+
+        Swal.fire({
+            icon: "warning",
+            title: `Reject #${code}?`,
+            html: `
+                <div class="text-start small">
+                    <div class="mb-2">Reject <strong>${escH(label)}</strong> (<code>#${escH(code)}</code>)?</div>
+                    ${mriWarning}
+                    <label class="form-label fw-semibold mb-1" for="swalInvRejectNote">Reason / Admin Note</label>
+                    <input type="text" id="swalInvRejectNote" class="form-control form-control-sm" placeholder="e.g. Wrong packet scanned">
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#dc2626",
+            confirmButtonText: '<i class="bi bi-x-circle me-1"></i>Reject &amp; Return Stock',
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                const note = (document.getElementById("swalInvRejectNote")?.value || "").trim();
+                return axios.post(`/inventory/api/out-requests/${id}/reject`, { admin_note: note })
+                    .then(r => r.data)
+                    .catch(e => Swal.showValidationMessage(e.response?.data?.error || e.message));
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then(r => {
+            if (r.isConfirmed && r.value) {
+                if (typeof showToastMessage === "function") showToastMessage("success", r.value.message);
+                loadInventoryOutRequests();
+            }
+        });
+    });
+
+    // =====================================================
+    // OVERTIME REQUESTS & ON-SPOT CASH REVIEWALS
+    // =====================================================
+    let currentOtRevStatus = "PENDING";
+    let otRevSearchTimer = null;
+
+    function fmtOtDur(hrsFloat) {
+        const mins = Math.round((Number(hrsFloat) || 0) * 60);
+        if (mins <= 0) return "Flat";
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        if (h > 0 && m > 0) return `${h}h ${m}m`;
+        if (h > 0) return `${h} hr${h === 1 ? "" : "s"}`;
+        return `${m} mins`;
+    }
+
+    $(".ot-rev-status-chip").on("click", function () {
+        $(".ot-rev-status-chip").removeClass("active btn-primary").addClass("btn-outline-secondary");
+        $(this).removeClass("btn-outline-secondary").addClass("active btn-primary");
+        currentOtRevStatus = $(this).data("st");
+        loadOvertimeReviews();
+    });
+    $("#otRevFilterBranch").on("change", loadOvertimeReviews);
+    $("#btnRefreshOvertimeReviews").on("click", loadOvertimeReviews);
+    $("#otRevFilterSearch").on("input", function () {
+        clearTimeout(otRevSearchTimer);
+        otRevSearchTimer = setTimeout(loadOvertimeReviews, 300);
+    });
+
+    function loadOvertimeReviews() {
+        axios.get("/admin/api/approvals/overtime", {
+            params: {
+                status: currentOtRevStatus,
+                branch_id: $("#otRevFilterBranch").val() || "",
+                q: ($("#otRevFilterSearch").val() || "").trim()
+            }
+        }).then(res => {
+            const items = (res.data && res.data.items) || [];
+            const pendCnt = Number((res.data && res.data.pending_count) || 0);
+            $("#tabBadgeOvertimeReviews").text(pendCnt);
+
+            const $tb = $("#overtimeReviewsBody");
+            if (!items.length) {
+                $tb.html(`<tr><td colspan="6" class="text-center py-4 text-muted">No ${currentOtRevStatus.toLowerCase()} overtime review items found.</td></tr>`);
+                return;
+            }
+
+            $tb.html(items.map(it => {
+                const isCash = it.payout_mode === "CASH_EXPENSE";
+                const typeBadge = isCash
+                    ? '<span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-cash-coin me-1"></i>On-Spot Cash Paid</span>'
+                    : '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-calendar-plus me-1"></i>Month-End Salary Request</span>';
+
+                const varianceWarn = (isCash && it.calculated_amount > 0 && Math.abs(it.amount - it.calculated_amount) > 1)
+                    ? `<div class="text-warning-emphasis fw-semibold mt-1" style="font-size:0.71rem;"><i class="bi bi-exclamation-triangle-fill me-1"></i>Staff paid ${fmtRs(it.amount)} vs 1.5&times; auto ${fmtRs(it.calculated_amount)}</div>`
+                    : "";
+
+                let actionCol = "";
+                if (it.approval_status === "PENDING") {
+                    if (isCash) {
+                        actionCol = `
+                            <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                <button type="button" class="btn btn-sm btn-success py-1 px-2 fw-semibold btn-ot-approve"
+                                    data-id="${it.id}" data-mode="CASH_EXPENSE" data-emp="${escH(it.employee_name)}" data-amt="${it.amount}" data-calc="${it.calculated_amount}">
+                                    <i class="bi bi-check2-circle me-1"></i>Mark Reviewed
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 btn-ot-reject"
+                                    data-id="${it.id}" data-mode="CASH_EXPENSE" data-emp="${escH(it.employee_name)}" data-amt="${it.amount}">
+                                    <i class="bi bi-x-circle me-1"></i>Void Cash
+                                </button>
+                            </div>`;
+                    } else {
+                        actionCol = `
+                            <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                <button type="button" class="btn btn-sm btn-success py-1 px-2 fw-semibold btn-ot-approve"
+                                    data-id="${it.id}" data-mode="PAYROLL_ACCRUED" data-emp="${escH(it.employee_name)}" data-amt="${it.amount}" data-calc="${it.calculated_amount}">
+                                    <i class="bi bi-check2-circle me-1"></i>Approve / Edit Rs.
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 btn-ot-reject"
+                                    data-id="${it.id}" data-mode="PAYROLL_ACCRUED" data-emp="${escH(it.employee_name)}" data-amt="${it.amount}">
+                                    <i class="bi bi-x-circle"></i>
+                                </button>
+                            </div>`;
+                    }
+                } else if (it.approval_status === "APPROVED") {
+                    actionCol = `
+                        <span class="badge bg-success"><i class="bi bi-check2 me-1"></i>Approved</span>
+                        <div class="text-muted" style="font-size:0.68rem;">${escH(it.reviewed_by || "Admin")} ${escH(it.reviewed_at || "")}</div>
+                    `;
+                } else {
+                    actionCol = `
+                        <span class="badge bg-danger"><i class="bi bi-x-lg me-1"></i>Rejected</span>
+                        <div class="text-muted" style="font-size:0.68rem;">${escH(it.review_note || "")}</div>
+                    `;
+                }
+
+                return `
+                    <tr>
+                        <td>
+                            <div class="fw-bold d-flex align-items-center gap-1 flex-wrap">
+                                <i class="bi bi-person-badge text-primary"></i>
+                                <span>${escH(it.employee_name)}</span>
+                            </div>
+                            <div class="text-muted mt-1" style="font-size:0.72rem;">
+                                ${it.designation ? `<span>${escH(it.designation)}</span> &bull; ` : ""}
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">${escH(it.branch_name)}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">${escH(it.work_date)}</div>
+                            <div class="text-muted" style="font-size:0.72rem;">Logged by <strong>${escH(it.submitted_by)}</strong></div>
+                            <div class="text-muted" style="font-size:0.69rem;">${escH(it.created_at)}</div>
+                        </td>
+                        <td>${typeBadge}</td>
+                        <td style="max-width:340px;">
+                            <div class="fw-semibold">${fmtOtDur(it.hours)}</div>
+                            <div class="text-muted font-monospace" style="font-size:0.70rem;">${escH(it.formula || "—")}</div>
+                            ${it.reason ? `<div class="mt-1">${escH(it.reason)}</div>` : ""}
+                            ${varianceWarn}
+                        </td>
+                        <td class="text-end fw-bold fs-6 text-primary tabular-nums">${fmtRs(it.amount)}</td>
+                        <td class="text-center">${actionCol}</td>
+                    </tr>
+                `;
+            }).join(""));
+        }).catch(err => {
+            console.error("Error loading overtime reviews:", err);
+        });
+    }
+
+    $(document).on("click", ".btn-ot-approve", function () {
+        const id = $(this).data("id");
+        const mode = $(this).data("mode");
+        const emp = $(this).data("emp");
+        const amt = Number($(this).data("amt") || 0);
+        const calc = Number($(this).data("calc") || 0);
+
+        if (mode === "CASH_EXPENSE") {
+            Swal.fire({
+                title: `Mark Cash Overtime Reviewed?`,
+                html: `<div class="small">Employee: <strong>${escH(emp)}</strong><br>Cash Already Paid: <strong>${fmtRs(amt)}</strong></div>`,
+                input: "text",
+                inputPlaceholder: "Optional review note...",
+                icon: "question",
+                showCancelButton: true,
+                confirmButtonColor: "#059669",
+                confirmButtonText: "Yes, Mark Reviewed"
+            }).then(r => {
+                if (!r.isConfirmed) return;
+                axios.post(`/admin/api/approvals/overtime/${id}/review`, {
+                    action: "APPROVE",
+                    review_note: r.value || ""
+                }).then(res => {
+                    if (typeof showToastMessage === "function") showToastMessage("success", res.data.message);
+                    loadOvertimeReviews();
+                }).catch(e => {
+                    if (typeof showToastMessage === "function") showToastMessage("error", e.response?.data?.error || "Failed.");
+                });
+            });
+        } else {
+            Swal.fire({
+                title: `Approve Month-End Overtime`,
+                html: `
+                    <div class="small text-start mb-2">
+                        Employee: <strong>${escH(emp)}</strong><br>
+                        1.5&times; Auto-Calculated Amount: <strong class="text-primary">${fmtRs(calc || amt)}</strong>
+                    </div>
+                    <label class="form-label small fw-bold d-block text-start mb-1">Final Approved Amount to Add to Salary (Rs.)</label>
+                    <input type="number" id="swalOtAmt" class="form-control fw-bold mb-2" value="${Math.round(amt)}" min="1">
+                    <input type="text" id="swalOtNote" class="form-control form-control-sm" placeholder="Optional admin note...">
+                `,
+                showCancelButton: true,
+                confirmButtonColor: "#059669",
+                confirmButtonText: "Approve & Add to Payroll",
+                preConfirm: () => {
+                    const v = parseFloat($("#swalOtAmt").val());
+                    if (isNaN(v) || v <= 0) {
+                        Swal.showValidationMessage("Enter a valid amount (> Rs. 0)");
+                        return false;
+                    }
+                    return { override_amount: v, review_note: $("#swalOtNote").val().trim() };
+                }
+            }).then(r => {
+                if (!r.isConfirmed || !r.value) return;
+                axios.post(`/admin/api/approvals/overtime/${id}/review`, {
+                    action: "APPROVE",
+                    override_amount: r.value.override_amount,
+                    review_note: r.value.review_note
+                }).then(res => {
+                    if (typeof showToastMessage === "function") showToastMessage("success", res.data.message);
+                    loadOvertimeReviews();
+                }).catch(e => {
+                    if (typeof showToastMessage === "function") showToastMessage("error", e.response?.data?.error || "Failed.");
+                });
+            });
+        }
+    });
+
+    $(document).on("click", ".btn-ot-reject", function () {
+        const id = $(this).data("id");
+        const mode = $(this).data("mode");
+        const emp = $(this).data("emp");
+        const amt = Number($(this).data("amt") || 0);
+        const isCash = mode === "CASH_EXPENSE";
+
+        Swal.fire({
+            title: isCash ? `Void Cash Overtime for ${emp}?` : `Reject Overtime Request for ${emp}?`,
+            text: isCash
+                ? `This will void the ${fmtRs(amt)} cash expense and restore branch cash balance.`
+                : `This month-end overtime request (${fmtRs(amt)}) will NOT be added to payroll.`,
+            input: "text",
+            inputPlaceholder: "Reason for rejecting...",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#dc2626",
+            confirmButtonText: isCash ? "Yes, Void Expense" : "Yes, Reject Request"
+        }).then(r => {
+            if (!r.isConfirmed) return;
+            axios.post(`/admin/api/approvals/overtime/${id}/review`, {
+                action: "REJECT",
+                void_expense: isCash,
+                review_note: r.value || ""
+            }).then(res => {
+                if (typeof showToastMessage === "function") showToastMessage("success", res.data.message);
+                loadOvertimeReviews();
+            }).catch(e => {
+                if (typeof showToastMessage === "function") showToastMessage("error", e.response?.data?.error || "Failed.");
+            });
+        });
+    });
+
+    // Initial Load
+    loadSettlements();
+    loadRefundRequests();
+    loadDoctorMessages();
+    loadDiscountReviews();
+    loadOvertimeReviews();
+    loadInventoryOutRequests();
+    loadRefundApprovals();
+
+    // Support direct hash navigation (e.g. /admin/approvals#tab-inventory-out)
+    if (window.location.hash === "#tab-inventory-out") {
+        $("#tabInventoryOut").trigger("click");
+    } else if (window.location.hash === "#tab-overtime-reviews") {
+        $("#tabOvertimeReviews").trigger("click");
+    }
+});
+</script>
+{% endblock %}

@@ -78,13 +78,12 @@
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script>
 $(document).ready(function () {
-    // Set default dates (last 30 days)
-    const today = new Date();
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(today.getDate() - 30);
+    // Set default dates (last 30 lab days)
+    const labToday = typeof getGlobalLabDate === "function" ? getGlobalLabDate(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+    const lab30 = typeof getGlobalLabDate === "function" ? getGlobalLabDate(-30) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); d.setDate(d.getDate() - 30); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
     
-    $("#from_date").val(thirtyDaysAgo.toISOString().split('T')[0]);
-    $("#to_date").val(today.toISOString().split('T')[0]);
+    $("#from_date").val(lab30);
+    $("#to_date").val(labToday);
 
     let dtable = $("#transferTable").DataTable({
         destroy: true,
@@ -114,9 +113,10 @@ $(document).ready(function () {
                 let rows = [];
 
                 res.data.forEach(function (r) {
-                    let newBookingLink = r.new_booking_id
-                        ? `<a href="${baseUrl}/booking/view/view-booking" class="btn btn-sm btn-outline-primary py-0 px-2" title="View Booking #${r.new_booking_id}">
-                               <i class="bi bi-box-arrow-up-right"></i> #${r.new_booking_id}
+                    let dispId = r.old_booking_id || r.new_booking_id;
+                    let newBookingLink = dispId
+                        ? `<a href="${baseUrl}/booking/view/view-booking" class="btn btn-sm btn-outline-primary py-0 px-2" title="View Booking #${dispId}">
+                               <i class="bi bi-box-arrow-up-right"></i> #${dispId}
                            </a>`
                         : `<span class="text-muted small">—</span>`;
 

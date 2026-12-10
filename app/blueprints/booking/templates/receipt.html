@@ -95,12 +95,12 @@ h2,p{margin:0;padding:0}
       <div class="letterhead-space"></div>
 
       <div class="booking-strip">
-        <span><span class="lbl">Booking ID</span><span class="val">{{ booking.booking_id }}</span>
+        <span><span class="lbl">Booking ID</span><span class="val">{{ booking.display_booking_id or booking.booking_id }}</span>
           {% if booking.is_appointment %}
           <span style="background:#7a1f2b;color:#fff;font-size:7.5px;padding:1px 4px;border-radius:2px;margin-left:6px;vertical-align:middle;">APPOINTMENT</span>
           {% endif %}
         </span>
-        <span style="text-align:right"><span class="lbl">Bill Date</span><span class="val" id="billDate"></span></span>
+        <span style="text-align:right"><span class="lbl">Bill Date &amp; Time</span><span class="val" id="billDate" style="font-family:monospace;letter-spacing:0.3px;"></span></span>
       </div>
 
       <div class="sec-label">Patient Information</div>
@@ -171,10 +171,25 @@ h2,p{margin:0;padding:0}
 
   <script>
     (function () {
-      var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-      var d = new Date();
-      var formatted = String(d.getDate()).padStart(2,"0") + "-" + months[d.getMonth()] + "-" + d.getFullYear();
-      document.getElementById("billDate").textContent = formatted;
+      function updateBillTime() {
+        var d = new Date();
+        var day = String(d.getDate()).padStart(2, "0");
+        var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+        var month = months[d.getMonth()];
+        var year = d.getFullYear();
+        var hours = d.getHours();
+        var minutes = String(d.getMinutes()).padStart(2, "0");
+        var seconds = String(d.getSeconds()).padStart(2, "0");
+        var ampm = hours >= 12 ? "PM" : "AM";
+        hours = hours % 12;
+        hours = hours ? hours : 12;
+        var hoursStr = String(hours).padStart(2, "0");
+        var formatted = day + "-" + month + "-" + year + " " + hoursStr + ":" + minutes + ":" + seconds + " " + ampm;
+        var el = document.getElementById("billDate");
+        if (el) el.textContent = formatted;
+      }
+      updateBillTime();
+      setInterval(updateBillTime, 1000);
 
       // Auto-compact layout when there are 4 or more booked tests,
       // so the worst case (5 bookings) still fits on one page.

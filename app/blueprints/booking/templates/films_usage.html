@@ -92,6 +92,81 @@
       align-items: center;
       margin-bottom: 1rem;
   }
+
+  .badge-tech-edit {
+      background-color: #f3e8ff;
+      color: #6b21a8;
+      border: 1px solid #d8b4fe;
+      font-size: 0.70rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 12px;
+      display: inline-block;
+      margin-top: 2px;
+  }
+  .badge-tech-attended {
+      background-color: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+  }
+  .badge-tech-pending {
+      background-color: #f8fafc;
+      color: #64748b;
+      border: 1px solid #e2e8f0;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+  }
+  [data-bs-theme="dark"] .badge-tech-attended {
+      background-color: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.4);
+  }
+  [data-bs-theme="dark"] .badge-tech-pending {
+      background-color: rgba(148, 163, 184, 0.12);
+      color: #94a3b8;
+      border-color: rgba(148, 163, 184, 0.25);
+  }
+  .dataTables_scrollBody {
+      border-bottom: 1px solid #dee2e6 !important;
+  }
+
+  /* Fix DataTables scrollY duplicate ghost header & sort arrows */
+  #testReg_table_wrapper .dataTables_scrollBody thead,
+  #testReg_table_wrapper .dataTables_scrollBody thead tr {
+      visibility: collapse !important;
+      height: 0 !important;
+      line-height: 0 !important;
+      border: 0 !important;
+  }
+  #testReg_table_wrapper .dataTables_scrollBody thead th,
+  #testReg_table_wrapper .dataTables_scrollBody thead td {
+      height: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      border-top: 0 !important;
+      border-bottom: 0 !important;
+      font-size: 0 !important;
+      line-height: 0 !important;
+      background-image: none !important;
+      overflow: hidden !important;
+  }
+  #testReg_table_wrapper table.dataTable thead th.sorting_disabled {
+      background-image: none !important;
+      cursor: default !important;
+  }
 </style>
 {% endblock stylesheets %}
 
@@ -139,12 +214,14 @@
             <thead>
                 <tr>
                     <th>Booking ID</th>
+                    <th>Booked By</th>
                     <th>Films Required</th>
                     <th>Films Used</th>
                     <th>Usage Type</th>
                     <th>Reason</th>
                     <th>Used By</th>
                     <th>Used At</th>
+                    <th>Attended by Technician</th>
                 </tr>
             </thead>
             <tbody id="table_body"></tbody>
@@ -168,5 +245,5 @@
 <script src="https://cdn.datatables.net/buttons/1.6.5/js/buttons.print.min.js"></script>
 
 <!-- Your page script -->
-<script src="{{ url_for('booking.static', filename='js/films_usage.js') }}"></script>
+<script src="{{ url_for('booking.static', filename='js/films_usage.js') }}?v=4.1"></script>
 {% endblock %}

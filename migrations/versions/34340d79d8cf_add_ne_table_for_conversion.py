@@ -33,7 +33,7 @@ def upgrade():
     sa.ForeignKeyConstraint(['converted_by_user_id'], ['user.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
-    op.drop_table('mr_no_counter')
+    op.execute("DROP TABLE IF EXISTS mr_no_counter")
     # ### end Alembic commands ###
 
 

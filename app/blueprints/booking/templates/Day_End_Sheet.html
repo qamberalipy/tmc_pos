@@ -617,6 +617,25 @@ table.grid tr.unassigned td {
         background: transparent !important;
     }
 }
+
+/* Compact Cash Reconciliation (Extra / Short Cash) & Month-End Memo */
+.day-recon { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+.day-recon td { padding: 2.5px 4px; border-bottom: 1px dashed var(--rule); }
+.day-recon td.num { text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+.day-recon tr.total td { border-top: 1.5px solid var(--navy); border-bottom: 1.5px solid var(--navy); background: var(--navy-soft); font-weight: 800; color: var(--navy); }
+.day-recon tr.shortfall td { background: var(--red-bg); color: var(--red); }
+.day-recon tr.variance.ok td { background: var(--green-bg); color: var(--green); font-weight: 800; }
+.day-recon tr.variance.extra td { background: #eff6ff; color: #1d4ed8; font-weight: 800; }
+.day-recon tr.variance.short td { background: var(--red-bg); color: var(--red); font-weight: 800; }
+.day-counted-input {
+    width: 82px; text-align: right; font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px; font-weight: 800; border: 1px solid var(--navy-line);
+    border-radius: 3px; padding: 1px 4px; background: #fff; color: var(--ink);
+}
+.ib-memo-strip {
+    margin-top: 4px; padding: 3px 6px; border-radius: 4px;
+    background: var(--amber-bg); border: 1px solid #fde68a; font-size: 8.2px; color: var(--amber);
+}
 </style>
 </head>
 <body>
@@ -692,30 +711,39 @@ table.grid tr.unassigned td {
                 </table>
             </div>
 
-            <!-- ═══ BOX 02: BRANCH TRANSFERS (IN & OUT) ═══ -->
+            <!-- ═══ BOX 02: BRANCH TRANSFERS & MONTH-END OWED/RECEIVABLE ═══ -->
             <div class="sec">
                 <div class="sec-hd">
                     <span class="num">02</span>
-                    <h2>Branch Transfers</h2>
+                    <h2>Branch Transfers &amp; Month-End Balance</h2>
                     <span class="rule"></span>
                 </div>
                 <table class="kv">
                     <tr>
-                        <td class="k" style="color:var(--red);">Transferred Out (Cases)</td>
-                        <td class="v">{{ num(d.transfers.transferred_out_cases) }}</td>
+                        <td class="k" style="color:var(--amber);">Sent Out ({{ num(d.transfers.transferred_out_cases) }} cases) · Cash Held Here <span style="font-size:7.5px;color:var(--muted);">(in drawer, owed at month-end)</span></td>
+                        <td class="v" style="color:var(--amber);">{{ num(d.transfers.transferred_out_cash) }}</td>
                     </tr>
                     <tr>
-                        <td class="k" style="color:var(--red);">Transferred Out (Cash)</td>
-                        <td class="v">{{ num(d.transfers.transferred_out_cash) }}</td>
+                        <td class="k" style="color:var(--green);">Received In ({{ num(d.transfers.transferred_in_cases) }} cases) · Dues Collected Here <span style="font-size:7.5px;color:var(--muted);">(in drawer)</span></td>
+                        <td class="v" style="color:var(--green);">{{ num(d.transfers.transferred_in_cash) }}</td>
                     </tr>
+                    {% if d.transfers.transferred_in_origin_held > 0 %}
                     <tr>
-                        <td class="k" style="color:var(--green);">Transferred In (Cases)</td>
-                        <td class="v">{{ num(d.transfers.transferred_in_cases) }}</td>
+                        <td class="k" style="color:var(--navy);">Held at Origin Branch <span style="font-size:7.5px;color:var(--muted);">(owed to us at month-end)</span></td>
+                        <td class="v" style="color:var(--navy);">{{ num(d.transfers.transferred_in_origin_held) }}</td>
                     </tr>
+                    {% endif %}
+                    {% for pb in d.inter_branch.by_partner %}
                     <tr>
-                        <td class="k" style="color:var(--green);">Transferred In (Cash)</td>
-                        <td class="v">{{ num(d.transfers.transferred_in_cash) }}</td>
+                        {% if pb.net < 0 %}
+                        <td class="k" style="color:var(--red);font-weight:700;">Month-End: Owe {{ pb.branch_name }}</td>
+                        <td class="v" style="color:var(--red);">{{ num(pb.net | abs) }}</td>
+                        {% elif pb.net > 0 %}
+                        <td class="k" style="color:var(--green);font-weight:700;">Month-End: Receivable from {{ pb.branch_name }}</td>
+                        <td class="v" style="color:var(--green);">{{ num(pb.net) }}</td>
+                        {% endif %}
                     </tr>
+                    {% endfor %}
                 </table>
             </div>
         </div>
@@ -807,9 +835,16 @@ table.grid tr.unassigned td {
                         {% endfor %}
                         <tr class="total">
                             <td></td>
-                            <td>Day Total Expenses</td>
+                            <td>Day Total Expenses{% if d.expenses.non_cash_amount > 0 %} <span style="font-weight:500;font-size:8px;">(Cash {{ num(d.expenses.cash_amount) }} · Bank/Card {{ num(d.expenses.non_cash_amount) }})</span>{% endif %}</td>
                             <td class="amt">{{ num(d.expenses.total_amount) }}</td>
                         </tr>
+                        {% if d.expenses.patient_discounts > 0 %}
+                        <tr>
+                            <td></td>
+                            <td style="color:var(--muted);font-style:italic;font-size:8.5px;">Patient Discounts Granted (Non-Cash)</td>
+                            <td class="amt" style="color:var(--muted);font-size:8.5px;">{{ num(d.expenses.patient_discounts) }}</td>
+                        </tr>
+                        {% endif %}
                     </tbody>
                 </table>
             </div>
@@ -845,16 +880,53 @@ table.grid tr.unassigned td {
             </table>
         </div>
 
-        <div class="sec">
-            <div class="sec-hd">
-                <span class="num">05b</span>
-                <h2>Refunds Today</h2>
-                <span class="rule"></span>
+        <div class="cols-2">
+            <div class="sec">
+                <div class="sec-hd">
+                    <span class="num">05b</span>
+                    <h2>Refunds &amp; Month-End Memo</h2>
+                    <span class="rule"></span>
+                </div>
+                <table class="kv">
+                    <tr><td class="k">Number of Refunds</td><td class="v">{{ num(d.expenses.refund_count) }}</td></tr>
+                    <tr><td class="k">Total Refund Amount</td><td class="v" style="color: var(--red);">{{ num(d.expenses.refund_amount) }}</td></tr>
+                    {% if d.inter_branch and d.inter_branch.cross_refund_receivable > 0 %}
+                    <tr><td class="k" style="color:var(--green);">Cross-Branch Refund Receivable (Month-End)</td><td class="v" style="color:var(--green);">{{ num(d.inter_branch.cross_refund_receivable) }}</td></tr>
+                    {% endif %}
+                </table>
+                <div class="ib-memo-strip">
+                    <strong>Drawer Rule:</strong> Cash held here for transferred-out cases stays inside today's drawer handover. All inter-branch amounts (see Box 02) are settled separately at month-end via Admin Approvals.
+                </div>
             </div>
-            <table class="kv">
-                <tr><td class="k">Number of Refunds</td><td class="v">{{ num(d.expenses.refund_count) }}</td></tr>
-                <tr><td class="k">Total Refund Amount</td><td class="v" style="color: var(--red);">{{ num(d.expenses.refund_amount) }}</td></tr>
-            </table>
+
+            <div class="sec">
+                <div class="sec-hd">
+                    <span class="num gold">06b</span>
+                    <h2>Cash Reconciliation (Extra / Short)</h2>
+                    <span class="rule"></span>
+                </div>
+                <table class="day-recon">
+                    <tbody>
+                        <tr><td>+ Cash Collections</td><td class="num">{{ num(d.reconciliation.cash_collections) }}</td></tr>
+                        <tr><td>&minus; Cash Expenses (excl. Refunds)</td><td class="num">{{ num(d.reconciliation.cash_expenses) }}</td></tr>
+                        <tr><td>&minus; Cash Refunds Paid Out</td><td class="num">{{ num(d.reconciliation.cash_refunds) }}</td></tr>
+                        <tr class="total {% if d.reconciliation.expected_drawer < 0 %}shortfall{% endif %}">
+                            <td>Expected Cash in Drawer{% if d.reconciliation.expected_drawer < 0 %} (Shortfall){% endif %}</td>
+                            <td class="num">{{ num(d.reconciliation.expected_drawer) }}</td>
+                        </tr>
+                        <tr>
+                            <td>Physical Cash Counted</td>
+                            <td class="num">
+                                <input type="text" id="dayCountedCash" class="day-counted-input" value="{{ num(d.reconciliation.expected_drawer) }}" oninput="calcDayVariance()">
+                            </td>
+                        </tr>
+                        <tr class="variance ok" id="dayVarianceRow">
+                            <td>Extra / Short Cash</td>
+                            <td class="num" id="dayVarianceText">0 (Exact)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <div class="notes-area">
@@ -1157,5 +1229,32 @@ table.grid tr.unassigned td {
 })();
 </script>
 
+
+<script>
+const dayExpectedDrawer = {{ d.reconciliation.expected_drawer | round | int }};
+function calcDayVariance() {
+    const inp = document.getElementById('dayCountedCash');
+    const row = document.getElementById('dayVarianceRow');
+    const txt = document.getElementById('dayVarianceText');
+    if (!inp || !row || !txt) return;
+    const counted = parseFloat(inp.value.replace(/,/g, ''));
+    if (isNaN(counted)) {
+        txt.textContent = '—';
+        row.className = 'variance';
+        return;
+    }
+    const diff = Math.round(counted - dayExpectedDrawer);
+    if (diff === 0) {
+        txt.textContent = '0 (Exact)';
+        row.className = 'variance ok';
+    } else if (diff > 0) {
+        txt.textContent = '+' + diff.toLocaleString('en-US') + ' (Extra Cash)';
+        row.className = 'variance extra';
+    } else {
+        txt.textContent = diff.toLocaleString('en-US') + ' (Short Cash)';
+        row.className = 'variance short';
+    }
+}
+</script>
 </body>
 </html>

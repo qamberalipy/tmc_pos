@@ -10,12 +10,12 @@ $(document).ready(function () {
     // --- 1. Load Doctors ---
     loadDoctors();
 
-    // --- 2. Initialize Dates ---
+    // --- 2. Initialize Dates (Lab Day Aware) ---
     (function initDates() {
         const fromEl = $("#from_date");
         const toEl = $("#to_date");
         if (!fromEl.val() || !toEl.val()) {
-            let today = new Date();
+            let today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
             let firstDay = new Date(today.getFullYear(), today.getMonth(), 1); 
             fromEl.val(formatDate(firstDay));
             toEl.val(formatDate(today));
@@ -25,13 +25,13 @@ $(document).ready(function () {
     // --- 3. Event Listeners ---
     $(".range-btn").on("click", function () {
         const range = $(this).data("range");
-        const today = new Date();
+        const today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
         let fromDate, toDate = formatDate(today);
         
         if (range === "today") {
             fromDate = toDate;
         } else {
-            let d = new Date();
+            let d = new Date(today);
             d.setDate(today.getDate() - parseInt(range));
             fromDate = formatDate(d);
         }

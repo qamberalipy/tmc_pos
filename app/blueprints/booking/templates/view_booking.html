@@ -13,8 +13,16 @@
         background: #ffffff;
     }
 
-    .test-title { font-size: 10px; letter-spacing: 0.5px; color: #4a5568; }
-    .status-indicator { font-size: 9px; letter-spacing: 1px; }
+    /* Enhanced text sizes and readability */
+    #testReg_table, #testReg_table th, #testReg_table td {
+        font-size: 0.95rem !important;
+    }
+    #testReg_table td {
+        vertical-align: middle;
+        padding: 10px 8px !important;
+    }
+    .test-title { font-size: 13px !important; font-weight: 600; letter-spacing: 0.3px; color: #334155; }
+    .status-indicator { font-size: 11px !important; font-weight: 700; letter-spacing: 0.5px; }
 
     /* Pending State */
     .status-pending { background-color: #fffaf0 !important; border-left: 4px solid #ed8936 !important; }
@@ -34,7 +42,7 @@
         font-weight: bold;
     }
 
-    .text-xs { font-size: 0.75rem; }
+    .text-xs { font-size: 0.88rem !important; }
     
     .modern-switch {
         width: 2.2em !important;
@@ -65,16 +73,802 @@
     .fd-stat-tile .fd-stat-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.5px; color:#6c757d; }
     .fd-stat-tile .fd-stat-value { font-size:1.1rem; font-weight:700; }
     .timeline-dot { width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+
+    /* Dark mode overrides for Test Status and Table */
+    [data-bs-theme="dark"] .test-status-card {
+        border-color: #262626 !important;
+        background: #141414 !important;
+    }
+    [data-bs-theme="dark"] .test-title { color: #d1d5db !important; }
+    [data-bs-theme="dark"] .status-pending { background-color: #2b1704 !important; border-left: 4px solid #f59e0b !important; }
+    [data-bs-theme="dark"] .status-pending .status-indicator { color: #fbbf24 !important; }
+    [data-bs-theme="dark"] .status-issued { background-color: #062b1b !important; border-left: 4px solid #10b981 !important; }
+    [data-bs-theme="dark"] .status-issued .status-indicator { color: #6ee7b7 !important; }
+    [data-bs-theme="dark"] .col-finance { background-color: #111827 !important; border-left: 1px solid #242424 !important; color: #f3f4f6 !important; }
+    [data-bs-theme="dark"] .col-due { background-color: #2b0b0b !important; border-left: 1px solid #4a1515 !important; color: #fca5a5 !important; }
+    [data-bs-theme="dark"] .btn-action { background: #1a1a1a !important; border-color: #2e2e2e !important; }
+    [data-bs-theme="dark"] thead.table-light, [data-bs-theme="dark"] thead.table-light th {
+        background-color: #161616 !important;
+        color: #f3f4f6 !important;
+        border-color: #262626 !important;
+    }
+    #testReg_table th.text-end { text-align: right !important; }
+    #testReg_table th.text-center { text-align: center !important; }
+
+
+    /* === Sober Transferred Case & Neutral Film Card UI System === */
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Box 2: Keep test status box completely NEUTRAL; ONLY the toggle switch is green (ON) or red (OFF) */
+    .test-status-card,
+    .test-status-card.status-issued,
+    .test-status-card.status-pending {
+        background-color: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
+        border-left: 1px solid #e2e8f0 !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .status-issued .status-indicator { color: #059669 !important; }
+    .status-pending .status-indicator { color: #b45309 !important; }
+
+    /* Toggle Switch: Vibrant Green when ON (Issued), Soft Light Amber when OFF (Not Issued) */
+    .film-issue-toggle {
+        transition: background-color 0.2s ease, border-color 0.2s ease !important;
+    }
+    .film-issue-toggle:checked {
+        background-color: #10b981 !important;
+        border-color: #059669 !important;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23ffffff'/%3e%3c/svg%3e") !important;
+    }
+    .film-issue-toggle:not(:checked) {
+        background-color: #fdba74 !important;
+        border-color: #f59e0b !important;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23ffffff'/%3e%3c/svg%3e") !important;
+    }
+
+    /* Distinct Color-Coded Rows & Left Rails: Amber/Orange = Transfer Out, Soft Blue = Transfer In */
+    #testReg_table tbody tr.row-transfer-rail,
+    #testReg_table tbody tr.row-transfer-rail > td:first-child,
+    #testReg_table tbody tr.row-transfer-out-rail,
+    #testReg_table tbody tr.row-transfer-out-rail > td:first-child {
+        box-shadow: inset 4px 0 0 0 #f59e0b !important;
+    }
+    #testReg_table tbody tr.row-transfer-out-rail,
+    #testReg_table tbody tr.row-transfer-out-rail > td {
+        background-color: #fffbeb !important;
+        --bs-table-bg: #fffbeb !important;
+        --bs-table-accent-bg: transparent !important;
+    }
+    #testReg_table tbody tr.row-transfer-out-rail:hover,
+    #testReg_table tbody tr.row-transfer-out-rail:hover > td {
+        background-color: #fef3c7 !important;
+        --bs-table-bg: #fef3c7 !important;
+    }
+    #testReg_table tbody tr.row-transfer-in-rail,
+    #testReg_table tbody tr.row-transfer-in-rail > td:first-child {
+        box-shadow: inset 4px 0 0 0 #06b6d4 !important;
+    }
+    #testReg_table tbody tr.row-transfer-in-rail,
+    #testReg_table tbody tr.row-transfer-in-rail > td {
+        background-color: #f0f9ff !important;
+        --bs-table-bg: #f0f9ff !important;
+        --bs-table-accent-bg: transparent !important;
+    }
+    #testReg_table tbody tr.row-transfer-in-rail:hover,
+    #testReg_table tbody tr.row-transfer-in-rail:hover > td {
+        background-color: #e0f2fe !important;
+        --bs-table-bg: #e0f2fe !important;
+    }
+
+    /* Dark Mode Subtle Full-Row Tints for Transfer Out (Orange) & Transfer In (Blue) */
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-transfer-out-rail,
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-transfer-out-rail > td {
+        background-color: #1c1508 !important;
+        --bs-table-bg: #1c1508 !important;
+    }
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-transfer-out-rail:hover,
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-transfer-out-rail:hover > td {
+        background-color: #271d0b !important;
+        --bs-table-bg: #271d0b !important;
+    }
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-transfer-in-rail,
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-transfer-in-rail > td {
+        background-color: #081822 !important;
+        --bs-table-bg: #081822 !important;
+    }
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-transfer-in-rail:hover,
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-transfer-in-rail:hover > td {
+        background-color: #0d2331 !important;
+        --bs-table-bg: #0d2331 !important;
+    }
+
+    /* Refunded Row Visual Marking: clean white when collapsed; soft red only on hover or when opened */
+    #testReg_table tbody tr.row-refunded-rail > td:first-child {
+        box-shadow: inset 4.5px 0 0 0 #dc2626 !important;
+    }
+    #testReg_table tbody tr.row-refunded-rail > td {
+        transition: background-color 0.18s ease;
+    }
+    #testReg_table tbody tr.row-refunded-rail.refund-row-open,
+    #testReg_table tbody tr.row-refunded-rail.refund-row-open > td {
+        background-color: #fef2f2 !important;
+        --bs-table-bg: #fef2f2 !important;
+        --bs-table-accent-bg: transparent !important;
+    }
+    #testReg_table tbody tr.row-refunded-rail:hover,
+    #testReg_table tbody tr.row-refunded-rail:hover > td {
+        background-color: #fee2e2 !important;
+        --bs-table-bg: #fee2e2 !important;
+    }
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-refunded-rail.refund-row-open,
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-refunded-rail.refund-row-open > td {
+        background-color: #21090b !important;
+        --bs-table-bg: #21090b !important;
+    }
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-refunded-rail:hover,
+    [data-bs-theme="dark"] #testReg_table tbody tr.row-refunded-rail:hover > td {
+        background-color: #2d0e11 !important;
+        --bs-table-bg: #2d0e11 !important;
+    }
+    .patient-name-link {
+        cursor: pointer;
+    }
+    .patient-name-link:hover {
+        text-decoration: underline;
+    }
+
+    .refund-audit-card {
+        background: #ffffff;
+        border: 1px solid #fecaca;
+        border-left: 4px solid #dc2626;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 0.76rem;
+        line-height: 1.3;
+        color: #1f2937;
+    }
+    .refund-audit-card .ref-meta-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3px 10px;
+        margin-top: 5px;
+        padding-top: 5px;
+        border-top: 1px dashed #fecaca;
+        font-size: 0.72rem;
+    }
+    [data-bs-theme="dark"] .refund-audit-card {
+        background: #170a0c;
+        border-color: #7f1d1d;
+        border-left-color: #ef4444;
+        color: #f3f4f6;
+    }
+    [data-bs-theme="dark"] .refund-audit-card .ref-meta-grid {
+        border-top-color: #4c1117;
+    }
+    .action-grid-locked .btn-action {
+        pointer-events: none !important;
+        opacity: 0.32 !important;
+        color: #9ca3af !important;
+        cursor: not-allowed !important;
+        box-shadow: none !important;
+    }
+
+    /* Distinct Transfer Badges: Amber (Transfer Out) vs Cyan-Teal (Transfer In) */
+    .badge-transfer-out {
+        background-color: #fef3c7 !important;
+        color: #92400e !important;
+        border: 1px solid #f59e0b !important;
+    }
+    .badge-transfer-in {
+        background-color: #cffafe !important;
+        color: #0e7490 !important;
+        border: 1px solid #06b6d4 !important;
+    }
+    [data-bs-theme="dark"] .badge-transfer-out {
+        background-color: rgba(245, 158, 11, 0.16) !important;
+        color: #fbbf24 !important;
+        border: 1px solid rgba(245, 158, 11, 0.45) !important;
+    }
+    [data-bs-theme="dark"] .badge-transfer-in {
+        background-color: rgba(6, 182, 212, 0.16) !important;
+        color: #22d3ee !important;
+        border: 1px solid rgba(6, 182, 212, 0.48) !important;
+    }
+
+    /* Box 1: Split Two-Zone Branch Handoff Card (Amber for Transfer Out, Cyan-Teal for Transfer In) */
+    .handoff-card {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-radius: 6px;
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        border-top: 2.5px solid #f59e0b;
+        background: #ffffff;
+        margin-bottom: 4px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .handoff-card.handoff-out {
+        border-color: #fde68a;
+        border-top: 2.5px solid #f59e0b;
+        background: #fffdf7;
+    }
+    .handoff-card.handoff-in {
+        border-color: #a5f3fc;
+        border-top: 2.5px solid #06b6d4;
+        background: #f4fdff;
+    }
+    .handoff-half {
+        padding: 4px 7px;
+        min-width: 0;
+        overflow: hidden;
+    }
+    .handoff-half + .handoff-half {
+        border-left: 1px solid #e2e8f0;
+    }
+    .handoff-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 3px;
+    }
+    .handoff-q-badge {
+        font-size: 0.56rem !important;
+        padding: 1px 5px !important;
+        line-height: 1.25 !important;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .handoff-eyebrow {
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        color: #64748b;
+        white-space: nowrap;
+    }
+    .handoff-id-tag {
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: #475569;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        padding: 0px 5px;
+        border-radius: 4px;
+    }
+    .handoff-branch-local {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #1e40af;
+        line-height: 1.25;
+        margin-top: 2px;
+        white-space: normal;
+        word-break: break-word;
+    }
+    .handoff-branch-partner {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #6d28d9;
+        line-height: 1.25;
+        margin-top: 2px;
+        white-space: normal;
+        word-break: break-word;
+    }
+    .handoff-status {
+        font-size: 0.71rem;
+        margin-top: 4px;
+        line-height: 1.3;
+        white-space: normal;
+    }
+    .cash-split-ledger {
+        border-top: 1px dashed #e2e8f0;
+        margin-top: 4px;
+        padding-top: 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .cash-split-row {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 5px;
+        font-size: 0.69rem;
+        line-height: 1.25;
+        white-space: nowrap;
+    }
+    [data-bs-theme="dark"] .cash-split-ledger { border-top-color: #2e2e2e; }
+
+    /* Referral 2-Line Branch Micro-Ledger (Non-Wrapping Amounts) */
+    .share-micro-ledger {
+        border-top: 1px solid #e2e8f0;
+        margin-top: 6px;
+        padding-top: 5px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .share-ledger-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.74rem;
+        line-height: 1.25;
+    }
+    .share-ledger-branch {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: #475569;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 120px;
+    }
+    .share-ledger-amt {
+        white-space: nowrap;
+        flex-shrink: 0;
+        font-weight: 700;
+    }
+    .branch-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+    .branch-dot-blue { background-color: #2563eb; }
+    .branch-dot-purple { background-color: #7c3aed; }
+
+    /* Long & Colorful Action Buttons (Single Horizontal Row) */
+    .btn-action {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 8px 13px;
+        font-size: 1rem;
+        line-height: 1;
+        transition: all 0.15s ease;
+    }
+    .btn-action i { font-size: 1.08rem; }
+    .btn-action:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.12);
+    }
+    .btn-action.btn-action-locked {
+        opacity: 0.42;
+        color: #94a3b8 !important;
+        cursor: not-allowed;
+    }
+    .btn-action.btn-action-locked:hover {
+        transform: none;
+        box-shadow: none;
+    }
+
+    /* === Dark Mode Overrides === */
+    [data-bs-theme="dark"] .test-status-card,
+    [data-bs-theme="dark"] .test-status-card.status-issued,
+    [data-bs-theme="dark"] .test-status-card.status-pending {
+        background-color: #161616 !important;
+        border-color: #2a2a2a !important;
+        border-left-color: #2a2a2a !important;
+    }
+    [data-bs-theme="dark"] .status-issued .status-indicator { color: #34d399 !important; }
+    [data-bs-theme="dark"] .status-pending .status-indicator { color: #fbbf24 !important; }
+    [data-bs-theme="dark"] .handoff-card {
+        background: #161616;
+        border-color: #2a2a2a;
+        border-top-color: #f59e0b;
+    }
+    [data-bs-theme="dark"] .handoff-card.handoff-out {
+        background: #1a150b;
+        border-color: #45310f;
+        border-top-color: #f59e0b;
+    }
+    [data-bs-theme="dark"] .handoff-card.handoff-in {
+        background: #0a1b20;
+        border-color: #164e63;
+        border-top-color: #06b6d4;
+    }
+    [data-bs-theme="dark"] .handoff-card.handoff-out .handoff-half + .handoff-half { border-left-color: #3d2c0e; }
+    [data-bs-theme="dark"] .handoff-card.handoff-in .handoff-half + .handoff-half { border-left-color: #164e63; }
+
+    /* Persistent Incoming Transfer Banner at top of View Bookings */
+    .incoming-transfer-banner {
+        background: linear-gradient(135deg, #ecfeff 0%, #f0f9ff 100%);
+        border: 1.5px solid #22d3ee;
+        border-left: 5px solid #0891b2;
+        border-radius: 10px;
+        padding: 12px 16px;
+        color: #0f172a;
+        box-shadow: 0 3px 12px rgba(8, 145, 178, 0.12);
+    }
+    [data-bs-theme="dark"] .incoming-transfer-banner {
+        background: linear-gradient(135deg, #082028 0%, #0b1b29 100%);
+        border-color: #0891b2;
+        border-left-color: #22d3ee;
+        color: #f1f5f9;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+    [data-bs-theme="dark"] .handoff-half + .handoff-half { border-left-color: #2a2a2a; }
+    [data-bs-theme="dark"] .handoff-eyebrow { color: #94a3b8; }
+    [data-bs-theme="dark"] .handoff-id-tag { color: #cbd5e1; background: #262626; border-color: #3a3a3a; }
+    [data-bs-theme="dark"] .handoff-branch-local { color: #60a5fa; }
+    [data-bs-theme="dark"] .handoff-branch-partner { color: #c084fc; }
+    [data-bs-theme="dark"] .share-micro-ledger { border-top-color: #2a2a2a; }
+    [data-bs-theme="dark"] .share-ledger-branch { color: #94a3b8; }
+    [data-bs-theme="dark"] .btn-action {
+        background: #18181b !important;
+        border-color: #2e2e34 !important;
+    }
+    [data-bs-theme="dark"] .btn-action:hover {
+        background: #222228 !important;
+        border-color: #3f3f46 !important;
+    }
+    /* Crisp colorful action icons in Dark Mode */
+    [data-bs-theme="dark"] .btn-action.text-info,
+    [data-bs-theme="dark"] .btn-action.text-info i { color: #38bdf8 !important; }
+    [data-bs-theme="dark"] .btn-action.text-success,
+    [data-bs-theme="dark"] .btn-action.text-success i { color: #34d399 !important; }
+    [data-bs-theme="dark"] .btn-action.text-secondary,
+    [data-bs-theme="dark"] .btn-action.text-secondary i { color: #cbd5e1 !important; }
+    [data-bs-theme="dark"] .btn-action.text-primary,
+    [data-bs-theme="dark"] .btn-action.text-primary i { color: #60a5fa !important; }
+    [data-bs-theme="dark"] .btn-action.text-warning,
+    [data-bs-theme="dark"] .btn-action.text-warning i { color: #fbbf24 !important; }
+    [data-bs-theme="dark"] .btn-action.text-danger,
+    [data-bs-theme="dark"] .btn-action.text-danger i { color: #f87171 !important; }
+    [data-bs-theme="dark"] .btn-action.text-dark,
+    [data-bs-theme="dark"] .btn-action.text-dark i { color: #e2e8f0 !important; }
+    [data-bs-theme="dark"] .btn-action.film-history-btn,
+    [data-bs-theme="dark"] .btn-action.film-history-btn i { color: #c084fc !important; }
+    [data-bs-theme="dark"] .btn-action.btn-action-locked,
+    [data-bs-theme="dark"] .btn-action.btn-action-locked i { color: #71717a !important; }
+
+    /* Assigned Doctor Status Capsule Badge (Blue when Sent & Pending, Green when Report Received) */
+    .doc-assign-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.64rem !important;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        line-height: 1.2;
+        margin-top: 3px;
+        white-space: nowrap;
+        max-width: 100%;
+    }
+    .doc-assign-badge .doc-short-name {
+        font-size: 0.60rem !important;
+        font-weight: 500;
+        opacity: 0.9;
+    }
+    .doc-assign-pending {
+        background-color: #eff6ff;
+        color: #1d4ed8;
+        border: 1px solid #93c5fd;
+    }
+    .doc-assign-reported {
+        background-color: #ecfdf5;
+        color: #047857;
+        border: 1px solid #86efac;
+    }
+    [data-bs-theme="dark"] .doc-assign-pending {
+        background-color: rgba(59, 130, 246, 0.16);
+        color: #93c5fd;
+        border-color: rgba(59, 130, 246, 0.42);
+    }
+    [data-bs-theme="dark"] .doc-assign-reported {
+        background-color: rgba(16, 185, 129, 0.15);
+        color: #6ee7b7;
+        border-color: rgba(16, 185, 129, 0.38);
+    }
+
+    /* Compact MR Number & Clickable Technician Status Capsule (Attended / Waiting) */
+    .booking-mr-compact {
+        font-size: 0.66rem;
+        color: #64748b;
+        line-height: 1.2;
+        margin-top: 2px;
+    }
+    [data-bs-theme="dark"] .booking-mr-compact {
+        color: #94a3b8;
+    }
+    .tech-status-capsule {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.65rem;
+        font-weight: 700;
+        padding: 2px 9px;
+        border-radius: 999px;
+        text-decoration: none !important;
+        margin-top: 4px;
+        line-height: 1.25;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .tech-status-capsule.is-attended {
+        background-color: #ecfdf5;
+        color: #047857;
+        border: 1px solid #86efac;
+    }
+    .tech-status-capsule.is-attended:hover {
+        background-color: #d1fae5;
+        color: #065f46;
+    }
+    .tech-status-capsule.is-waiting {
+        background-color: #fff7ed;
+        color: #c2410c;
+        border: 1px solid #fdba74;
+    }
+    .tech-status-capsule.is-waiting:hover {
+        background-color: #ffedd5;
+        color: #9a3412;
+    }
+    [data-bs-theme="dark"] .tech-status-capsule.is-attended {
+        background-color: rgba(16, 185, 129, 0.16);
+        color: #6ee7b7;
+        border-color: rgba(16, 185, 129, 0.42);
+    }
+    [data-bs-theme="dark"] .tech-status-capsule.is-attended:hover {
+        background-color: rgba(16, 185, 129, 0.25);
+        color: #a7f3d0;
+    }
+    [data-bs-theme="dark"] .tech-status-capsule.is-waiting {
+        background-color: rgba(249, 115, 22, 0.16);
+        color: #fdba74;
+        border-color: rgba(249, 115, 22, 0.42);
+    }
+    [data-bs-theme="dark"] .tech-status-capsule.is-waiting:hover {
+        background-color: rgba(249, 115, 22, 0.26);
+        color: #fed7aa;
+    }
+
+    /* Share Recipient Indicator Pill (when share goes to Non-Dr or different recipient) */
+    .share-recipient-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.70rem;
+        font-weight: 600;
+        padding: 2px 7px;
+        border-radius: 5px;
+        margin-top: 4px;
+        line-height: 1.25;
+    }
+    .share-recipient-nondr {
+        background-color: #f5f3ff;
+        color: #6d28d9;
+        border: 1px solid #ddd6fe;
+    }
+    .share-recipient-dr {
+        background-color: #eff6ff;
+        color: #1d4ed8;
+        border: 1px solid #bfdbfe;
+    }
+    [data-bs-theme="dark"] .share-recipient-nondr {
+        background-color: rgba(139, 92, 246, 0.16);
+        color: #c4b5fd;
+        border-color: rgba(139, 92, 246, 0.4);
+    }
+    [data-bs-theme="dark"] .share-recipient-dr {
+        background-color: rgba(59, 130, 246, 0.16);
+        color: #93c5fd;
+        border-color: rgba(59, 130, 246, 0.4);
+    }
+
+    /* === LEGIBILITY & EASE-OF-USE PASS === */
+
+    /* 1. Action buttons: big, easy-to-tap, 2 tidy rows of 6 */
+    .action-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 38px);
+        gap: 6px;
+        justify-content: center;
+    }
+    .action-grid .btn-action {
+        width: 38px;
+        height: 36px;
+        padding: 0 !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9px;
+        border: 1px solid #dbe2ea;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    .action-grid .btn-action i { font-size: 1.12rem !important; }
+    .action-grid .btn-action:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(15, 23, 42, 0.12); }
+    #testReg_table th:last-child,
+    #testReg_table td:last-child { width: 270px; min-width: 270px; }
+
+    /* 2. Bigger, clearer base text */
+    #testReg_table td { padding: 10px 8px !important; font-size: 0.95rem !important; }
+    #testReg_table thead th { font-size: 0.92rem !important; font-weight: 700; color: #1e293b; }
+    #testReg_table td .fw-bold.text-primary { font-size: 1rem; }
+
+    /* 3. Lift every tiny inline font (0.6x / 0.7x rem) to a readable minimum */
+    #testReg_table td [style*="font-size:0.6"],
+    #testReg_table td [style*="font-size: 0.6"],
+    #testReg_table td [style*="font-size:0.7"],
+    #testReg_table td [style*="font-size: 0.7"] {
+        font-size: 0.8rem !important;
+    }
+    #testReg_table td .text-xs { font-size: 0.88rem !important; }
+
+    /* 4. Branch handoff card + cash split + referral ledger: readable */
+    .handoff-eyebrow { font-size: 0.58rem !important; letter-spacing: 0.35px; }
+    .handoff-id-tag { font-size: 0.66rem !important; }
+    .handoff-branch-local,
+    .handoff-branch-partner { font-size: 0.74rem !important; line-height: 1.18 !important; margin-top: 1px !important; }
+    .handoff-status { font-size: 0.67rem !important; margin-top: 2px !important; line-height: 1.2 !important; }
+    .cash-split-row { font-size: 0.8rem !important; }
+    .share-ledger-row { font-size: 0.82rem !important; }
+    .share-ledger-branch { max-width: 160px !important; }
+    .test-title { font-size: 0.86rem !important; }
+    .status-indicator { font-size: 0.74rem !important; }
+
+    /* 5. Light color hue on the test name / toggle box */
+    .test-status-card.status-pending {
+        background-color: #fff7ed !important;          /* soft amber */
+        border: 1px solid #fed7aa !important;
+        border-left: 4px solid #f97316 !important;
+    }
+    .test-status-card.status-issued {
+        background-color: #ecfdf5 !important;          /* soft mint */
+        border: 1px solid #a7f3d0 !important;
+        border-left: 4px solid #10b981 !important;
+    }
+    .test-status-card:not(.status-pending):not(.status-issued) {
+        background-color: #f0f7ff !important;          /* soft blue fallback */
+        border: 1px solid #cfe2ff !important;
+        border-left: 4px solid #3b82f6 !important;
+    }
+    [data-bs-theme="dark"] .test-status-card.status-pending {
+        background-color: #2a1a0a !important;
+        border-color: #4a2e12 !important;
+        border-left-color: #f97316 !important;
+    }
+    [data-bs-theme="dark"] .test-status-card.status-issued {
+        background-color: #0a2a1f !important;
+        border-color: #134e3a !important;
+        border-left-color: #10b981 !important;
+    }
+    [data-bs-theme="dark"] .test-status-card:not(.status-pending):not(.status-issued) {
+        background-color: #0f1b2e !important;
+        border-color: #1e3a5f !important;
+        border-left-color: #3b82f6 !important;
+    }
+    [data-bs-theme="dark"] .action-grid .btn-action { border-color: #333 !important; }
+    [data-bs-theme="dark"] .btn-action.admin-delete-booking,
+    [data-bs-theme="dark"] .btn-action.admin-delete-booking i {
+        color: #f87171 !important;
+        border-color: rgba(239, 68, 68, 0.5) !important;
+        background: rgba(185, 28, 28, 0.14) !important;
+    }
+    .btn-action.admin-delete-booking:hover {
+        background: #fef2f2 !important;
+        border-color: #dc2626 !important;
+    }
+    [data-bs-theme="dark"] .btn-action.admin-delete-booking:hover {
+        background: rgba(220, 38, 38, 0.28) !important;
+    }
+
+    /* === Mobile Responsiveness for View Bookings === */
+    .table-responsive,
+    .dataTables_wrapper {
+        -webkit-overflow-scrolling: touch;
+    }
+    @media (max-width: 767.98px) {
+        .main-div {
+            overflow-x: hidden;
+        }
+        .main-div > .jumbotron {
+            padding: 12px 10px !important;
+        }
+        .vb-header-row {
+            flex-direction: column;
+            align-items: stretch !important;
+            gap: 10px !important;
+        }
+        .vb-header-actions {
+            width: 100%;
+            gap: 6px !important;
+        }
+        .vb-header-actions .btn {
+            font-size: 0.76rem !important;
+            padding: 5px 9px !important;
+            flex: 1 1 auto;
+            text-align: center;
+        }
+        .date-quick-btn {
+            font-size: 0.75rem !important;
+            padding: 4px 10px !important;
+        }
+        .dataTables_wrapper .dataTables_length,
+        .dataTables_wrapper .dataTables_filter {
+            float: none !important;
+            text-align: left !important;
+            width: 100%;
+            margin-bottom: 8px;
+        }
+        .dataTables_wrapper .dataTables_filter input {
+            width: 100% !important;
+            margin-left: 0 !important;
+            margin-top: 4px;
+        }
+        .dataTables_wrapper .dataTables_info,
+        .dataTables_wrapper .dataTables_paginate {
+            float: none !important;
+            text-align: center !important;
+            margin-top: 6px;
+        }
+        #testReg_table,
+        #testReg_table th,
+        #testReg_table td {
+            font-size: 0.82rem !important;
+        }
+        #testReg_table td {
+            padding: 8px 6px !important;
+        }
+        #testReg_table th:last-child,
+        #testReg_table td:last-child {
+            width: 168px !important;
+            min-width: 168px !important;
+        }
+        .action-grid {
+            grid-template-columns: repeat(4, 34px) !important;
+            gap: 5px !important;
+        }
+        .action-grid .btn-action {
+            width: 34px !important;
+            height: 33px !important;
+        }
+        .action-grid .btn-action i {
+            font-size: 0.98rem !important;
+        }
+        .handoff-card {
+            grid-template-columns: 1fr !important;
+        }
+        .handoff-half + .handoff-half {
+            border-left: none !important;
+            border-top: 1px solid #e2e8f0;
+        }
+        .refund-audit-card .ref-meta-grid {
+            grid-template-columns: 1fr !important;
+        }
+    }
+
 </style>
 {% endblock stylesheets %}
 
 {% block user_page %}
 <div class="main-div">
-    <div class="jumbotron jumbotron-fluid rounded bg-white border-0 shadow-sm py-3 px-4">
+    <div class="jumbotron jumbotron-fluid rounded border-0 shadow-sm py-3 px-4">
         
-        <div class="d-flex justify-content-between mb-3 align-items-center">
+        <div class="d-flex flex-wrap justify-content-between mb-3 align-items-center gap-2 vb-header-row">
             <h5 class="text-pos mb-0">Test Booking Management</h5>
-            <div class="d-flex gap-2 align-items-center">
+            <div class="d-flex gap-2 align-items-center flex-wrap vb-header-actions">
+                <button type="button" class="btn btn-outline-success btn-sm shadow-sm" id="btnExportExcel" title="Export to Excel">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Excel
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm shadow-sm" id="btnExportPDF" title="Export to PDF">
+                    <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                </button>
+                <button type="button" class="btn btn-sm shadow-sm fw-semibold" id="btnRefundHistory" style="border: 1px solid #dc2626; color: #dc2626; background: transparent;" title="View Refund History &amp; Remote Approval Requests">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Refund History
+                    <span class="badge bg-warning text-dark ms-1 d-none" id="refundHistoryPendingBadge">0</span>
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-sm shadow-sm" id="btnPrintDayFullDetails" title="Print All Full Details for Selected Date">
+                    <i class="bi bi-printer me-1"></i>Print All Details (Day)
+                </button>
+                                <button type="button" class="btn btn-sm shadow-sm fw-semibold" id="btnAllFilmActivityLog" style="border: 1px solid #6f42c1; color: #6f42c1; background: transparent;" title="View all film issue/received changes & reporting status across all cases">
+                    <i class="bi bi-film me-1"></i>Film &amp; Case Activity Log
+                </button>
                 <a href="/booking/transfers" class="btn btn-outline-info btn-sm shadow-sm">
                     <i class="bi bi-clock-history me-1"></i>Transfer History
                 </a>
@@ -85,20 +879,35 @@
         </div>
 
 
+        <!-- Persistent Incoming Transfer Alert Banners (must press "Got it" to dismiss) -->
+        <div id="incomingTransferBannerContainer" class="mb-3" style="display:none;"></div>
+
+        <!-- Live Remote Refund Status & Approval Confirmation Banners -->
+        <div id="remoteRefundBannerContainer" class="mb-3" style="display:none;"></div>
+
+        <!-- Quick Date Range Filters -->
+        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+            <span class="text-muted small fw-bold me-1"><i class="bi bi-calendar3 me-1"></i>Quick Filter:</span>
+            <button type="button" class="btn btn-sm btn-outline-primary date-quick-btn active" data-range="today">Today</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="yesterday">Yesterday</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="7days">Last 7 Days</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="month">This Month</button>
+        </div>
+
         <div class="row g-3 mb-4 align-items-end">
-            <div class="col-md-3">
+            <div class="col-6 col-md-3">
                 <label class="form-label small fw-bold">From Date</label>
                 <input type="date" class="form-control" id="from_date">
             </div>
-            <div class="col-md-3">
+            <div class="col-6 col-md-3">
                 <label class="form-label small fw-bold">To Date</label>
                 <input type="date" class="form-control" id="to_date">
             </div>
-            <div class="col-md-4">
+            <div class="col-12 col-md-4">
                 <label class="form-label small fw-bold">Booking Type</label>
                 <div class="dropdown">
                     <button class="btn btn-outline-secondary dropdown-toggle w-100 d-flex justify-content-between align-items-center" type="button" id="bookingTypeDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
-                        <span id="bookingTypeLabel"><i class="bi bi-funnel me-1"></i>All Types (3)</span>
+                        <span id="bookingTypeLabel"><i class="bi bi-funnel me-1"></i>All Types (5)</span>
                     </button>
                     <ul class="dropdown-menu p-2 shadow-sm w-100" aria-labelledby="bookingTypeDropdown">
                         <li>
@@ -126,15 +935,56 @@
                                 <label class="form-check-label small" for="typeTransferred">Transferred In</label>
                             </div>
                         </li>
+                        <li>
+                            <div class="form-check">
+                                <input class="form-check-input booking-type-chk" type="checkbox" value="transferred_out" id="typeTransferredOut" checked>
+                                <label class="form-check-label small" for="typeTransferredOut">Transferred Out</label>
+                            </div>
+                        </li>
+                        <li>
+                            <div class="form-check">
+                                <input class="form-check-input booking-type-chk" type="checkbox" value="refunded" id="typeRefunded" checked>
+                                <label class="form-check-label small text-danger fw-semibold" for="typeRefunded">Refunded</label>
+                            </div>
+                        </li>
                     </ul>
                 </div>
             </div>
-            <div class="col-md-2">
+            <div class="col-12 col-md-2">
                 <button class="btn btn-dark w-100" id="searchBtn">
                     <i class="bi bi-search me-2"></i>Filter
                 </button>
             </div>
         </div>
+
+        {% if session.get('user_role') == 'admin' %}
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom" id="adminTableControls">
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <div class="d-inline-flex align-items-center gap-2">
+                    <label for="adminPerPageSelect" class="form-label mb-0 small fw-semibold text-muted text-nowrap">
+                        <i class="bi bi-list-ol me-1"></i>Per Page:
+                    </label>
+                    <select id="adminPerPageSelect" class="form-select form-select-sm" style="width: auto; min-width: 88px;">
+                        <option value="10">10</option>
+                        <option value="15" selected>15</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="-1">All</option>
+                    </select>
+                </div>
+                <div class="d-inline-flex align-items-center gap-2">
+                    <label for="adminSortOrderSelect" class="form-label mb-0 small fw-semibold text-muted text-nowrap">
+                        <i class="bi bi-arrow-down-up me-1"></i>Order:
+                    </label>
+                    <select id="adminSortOrderSelect" class="form-select form-select-sm" style="width: auto; min-width: 195px;">
+                        <option value="desc" selected>Descending (Newest First)</option>
+                        <option value="asc">Ascending (Oldest First)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        {% endif %}
 
         <div class="table-responsive">
             <table id="testReg_table" class="table table-hover align-middle" style="width:100%">
@@ -145,7 +995,7 @@
                         </th>
                         <th>ID / Date</th>
                         <th>Patient Details</th>
-                        <th style="min-width: 250px;">Tests &amp; Status</th>
+                        <th style="min-width: 315px;">Tests &amp; Status</th>
                         <th>Referral</th>
                         <th class="text-end col-finance">Total</th>
                         <th class="text-end col-finance">Discount</th>
@@ -267,7 +1117,7 @@
                 
                 <div class="alert alert-info small py-2 mb-3">
                     <i class="bi bi-info-circle me-1"></i> 
-                    Changing this will update the <strong>Give Share To</strong> field.
+                    Updates who receives the commission share (<strong>Doctor</strong> or <strong>Non-Doctor</strong>) without altering the patient's Referring Doctor.
                 </div>
 
                 <div class="form-group mb-3">
@@ -281,6 +1131,61 @@
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary px-4" id="btnSaveShareUpdate">
                     Update Provider
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Issue Referral Share -->
+<div class="modal fade" id="issueShareModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content shadow border-0">
+            <div class="modal-header bg-success text-white py-2 px-3">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-cash-stack me-1"></i> Issue Referral Share
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <input type="hidden" id="issueShareBookingId">
+                <div class="bg-light p-2 rounded border mb-3 small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Booking:</span>
+                        <strong id="issueShareBookingTitle">—</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Patient:</span>
+                        <strong id="issueSharePatientName">—</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">Issuing Branch:</span>
+                        <span class="badge bg-primary text-white" id="issueShareBranchLabel">—</span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-dark">Referral Provider <span class="text-danger">*</span></label>
+                    <select id="issueShareProviderSelect" class="form-select form-select-sm">
+                        <option value="">-- Select Provider --</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-dark">Share Amount (Rs.) <span class="text-danger">*</span></label>
+                    <input type="number" id="issueShareAmountInput" class="form-control form-control-sm fw-bold" placeholder="Enter share amount" min="1" step="50">
+                    <div class="form-text text-muted" style="font-size:0.75rem;">This amount will be recorded as an Expense under Referral Commission at this branch.</div>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label small fw-bold text-dark">Notes / Description (Optional)</label>
+                    <input type="text" id="issueShareNotesInput" class="form-control form-control-sm" placeholder="e.g. Origin branch referral share payment">
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3 bg-light">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-sm btn-success fw-bold shadow-sm" id="btnConfirmIssueShare">
+                    <i class="bi bi-check2-circle me-1"></i>Issue Share &amp; Record Expense
                 </button>
             </div>
         </div>
@@ -506,10 +1411,222 @@
         </div>
     </div>
 </div>
+
+<!-- Film Issue / Untick History Modal (Synced Across Both Branches) -->
+<div class="modal fade" id="filmHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-2" style="background: #6f42c1; color: #ffffff;">
+                <h5 class="modal-title fs-6 fw-bold">
+                    <i class="bi bi-film me-2"></i>Film Issue &amp; Received History
+                    <span class="badge bg-light text-dark ms-2 font-monospace" id="fhBookingBadge">#—</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center bg-light border rounded p-2 mb-3 small">
+                    <div>
+                        <span class="text-muted">Patient:</span>
+                        <strong id="fhPatientName" class="ms-1">—</strong>
+                        <span class="text-muted ms-3">MR No:</span>
+                        <strong id="fhMrNo" class="ms-1 font-monospace">—</strong>
+                    </div>
+                    <div id="fhLinkedNote" class="text-muted small"></div>
+                </div>
+                <div id="fhLoading" class="text-center py-4 d-none">
+                    <div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading film history...
+                </div>
+                <div id="fhEmpty" class="text-center text-muted py-4 d-none">
+                    <i class="bi bi-clock-history fs-3 d-block mb-1 opacity-50"></i>
+                    No film issue or received actions recorded yet for this case.
+                </div>
+                <div class="table-responsive" id="fhTableWrap">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Test Name</th>
+                                <th class="text-center">Action</th>
+                                <th>By Whom</th>
+                                <th>Branch</th>
+                                <th class="text-end">Date &amp; Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fhTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Global All-Cases Film Issue/Untick & Reporting Status Log Modal -->
+<div class="modal fade" id="allFilmActivityModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-2" style="background: #4c1d95; color: #ffffff;">
+                <h5 class="modal-title fs-6 fw-bold">
+                    <i class="bi bi-activity me-2"></i>All Cases — Film Issue / Received &amp; Reporting Status Log
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="small text-muted fw-semibold">Filter Action:</span>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-dark all-film-filter-btn active" data-action="all">All</button>
+                            <button type="button" class="btn btn-outline-success all-film-filter-btn" data-action="Issued">Issued</button>
+                            <button type="button" class="btn btn-outline-danger all-film-filter-btn" data-action="Unticked">Films Received</button>
+                        </div>
+                        <span class="badge bg-light text-dark border ms-1" id="allFilmLogPeriodBadge">Selected Period</span>
+                    </div>
+                    <div style="min-width: 240px;">
+                        <input type="text" id="allFilmLogSearch" class="form-control form-control-sm" placeholder="Search patient, MR, test, user, doctor...">
+                    </div>
+                </div>
+
+                <div id="allFilmLoading" class="text-center py-4 d-none">
+                    <div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading activity log across all cases...
+                </div>
+                <div id="allFilmEmpty" class="text-center text-muted py-4 d-none">
+                    <i class="bi bi-film fs-3 d-block mb-1 opacity-50"></i>
+                    No film issue or received activity recorded for this period.
+                </div>
+                <div class="table-responsive" id="allFilmTableWrap">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Case &amp; Patient</th>
+                                <th>Test Name</th>
+                                <th class="text-center">Film Action</th>
+                                <th>By Whom &amp; Branch</th>
+                                <th>Reporting / Assignment Status</th>
+                                <th class="text-end">Date &amp; Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="allFilmTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <span class="me-auto small text-muted" id="allFilmCountSummary">0 records</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Refund History & Remote Refund Approval Requests Modal -->
+<div class="modal fade" id="refundHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header py-2 px-3 text-white" style="background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);">
+                <h5 class="modal-title fs-6 fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                    <span>Refund History &amp; Remote Approval Requests</span>
+                    <span class="badge bg-light text-danger ms-1" id="rhBranchBadge" style="font-size:0.72rem;">Branch</span>
+                </h5>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-light text-danger fw-semibold" id="btnExportRefundHistoryPDF" title="Download Refund History PDF">
+                        <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
+                    </button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-secondary rh-tab-btn" data-tab="requests">
+                            <i class="bi bi-hourglass-split me-1"></i>Pending Requests (<span id="rhCntRequests">0</span>)
+                        </button>
+                        <button type="button" class="btn btn-danger rh-tab-btn active" data-tab="refunds">
+                            <i class="bi bi-check2-circle me-1"></i>Completed Requests (<span id="rhCntRefunds">0</span>)
+                        </button>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <select id="rhDateScope" class="form-select form-select-sm" style="width:auto;">
+                            <option value="all" selected>All Dates</option>
+                            <option value="selected">Selected Filter Period</option>
+                        </select>
+                        <select id="rhBranchScope" class="form-select form-select-sm d-none" style="width:auto;">
+                            <option value="branch" selected>Current Branch</option>
+                            <option value="all">All Branches</option>
+                        </select>
+                        <input type="text" id="rhSearchInput" class="form-control form-control-sm" style="min-width:220px;" placeholder="Search patient, MR#, Ref#, staff, reason...">
+                    </div>
+                </div>
+
+                <div id="rhLoading" class="text-center py-4 d-none">
+                    <div class="spinner-border spinner-border-sm text-danger me-2"></div>Loading refund history...
+                </div>
+
+                <!-- Sub-Tab 1: Completed Refunds -->
+                <div id="rhPaneRefunds">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Ref / Booking</th>
+                                    <th>Date &amp; Time</th>
+                                    <th>Patient &amp; Contact</th>
+                                    <th>Branch</th>
+                                    <th>Tests Refunded</th>
+                                    <th class="text-end">Amount</th>
+                                    <th>Authorization</th>
+                                    <th>Reason for Request &amp; Breakdown</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rhRefundsBody">
+                                <tr><td colspan="8" class="text-center py-4 text-muted">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Sub-Tab 2: Remote Approval Requests -->
+                <div id="rhPaneRequests" style="display:none;">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Req / Case</th>
+                                    <th>Requested At &amp; By</th>
+                                    <th>Patient &amp; Branch</th>
+                                    <th>Tests &amp; Cash Split</th>
+                                    <th class="text-end">Amount</th>
+                                    <th>Reason for Request &amp; Admin Note</th>
+                                    <th class="text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rhRequestsBody">
+                                <tr><td colspan="7" class="text-center py-4 text-muted">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3 bg-light">
+                <div class="me-auto small">
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 d-none" id="rhTotalRefundedBadge">Total Refunded: Rs. 0</span>
+                    <span class="badge bg-warning text-dark px-2 py-1 ms-1 d-none" id="rhPendingReqFooterBadge">0 Pending Remote Request(s)</span>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block javascript %}
 <script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/responsive/2.2.6/js/dataTables.responsive.min.js"></script>
-<script src="{{ url_for('booking.static', filename='js/view_booking.js') }}"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script src="{{ url_for('booking.static', filename='js/view_booking.js') }}?v=5.7"></script>
 {% endblock %}

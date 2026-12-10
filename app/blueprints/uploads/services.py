@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 
 # Your R2 Dev URL or Custom Domain
 PUBLIC_DOMAIN = os.environ.get('R2_PUBLIC_DOMAIN', '')
+MAX_UPLOAD_BYTES = int(os.environ.get('MAX_UPLOAD_BYTES', str(5 * 1024 * 1024 * 1024)))
 
 # Comprehensive MIME-Type Whitelist
 ALLOWED_MIME_TYPES = {
@@ -47,20 +48,22 @@ def get_r2_client():
         )
     )
 
-def start_multipart_upload(filename, content_type, target_folder=None):
+def start_multipart_upload(filename, content_type, target_folder=None, file_size_bytes=None):
     """Initiates a secure multipart upload session with Cloudflare R2."""
     if not content_type or content_type not in ALLOWED_MIME_TYPES:
         raise ValueError(f"Security: Unsupported or missing file format ({content_type}).")
 
+    if file_size_bytes is not None:
+        try:
+            size_int = int(file_size_bytes)
+        except (TypeError, ValueError):
+            raise ValueError("Invalid file size.")
+        if size_int <= 0 or size_int > MAX_UPLOAD_BYTES:
+            raise ValueError(f"File size must be between 1 byte and {MAX_UPLOAD_BYTES} bytes.")
+
     safe_filename = secure_filename(filename)
     file_extension = os.path.splitext(safe_filename)[1].lower() if '.' in safe_filename else ''
-    is_archive = ALLOWED_MIME_TYPES.get(content_type) == 'zips'
-
-    if is_archive and safe_filename:
-        base_name = os.path.splitext(safe_filename)[0][:80]  # cap length, avoid absurd keys
-        unique_filename = f"{base_name}-{uuid.uuid4().hex[:8]}{file_extension}"
-    else:
-        unique_filename = f"{uuid.uuid4().hex}{file_extension}"
+    unique_filename = f"{uuid.uuid4().hex}{file_extension}"
     
     category_folder = ALLOWED_MIME_TYPES.get(content_type, 'others')
     safe_target = secure_filename(target_folder) if target_folder else 'misc'
@@ -87,7 +90,7 @@ def generate_part_urls(file_key, upload_id, part_number=None, total_parts=None):
             url = s3.generate_presigned_url(
                 ClientMethod='upload_part',
                 Params={'Bucket': bucket, 'Key': file_key, 'UploadId': upload_id, 'PartNumber': part_number},
-                ExpiresIn=86400  # 24 Hours
+                ExpiresIn=900  # 15 Minutes
             )
             return [{"part_number": part_number, "url": url}]
             
@@ -98,7 +101,7 @@ def generate_part_urls(file_key, upload_id, part_number=None, total_parts=None):
                 url = s3.generate_presigned_url(
                     ClientMethod='upload_part',
                     Params={'Bucket': bucket, 'Key': file_key, 'UploadId': upload_id, 'PartNumber': part_num},
-                    ExpiresIn=86400
+                    ExpiresIn=900
                 )
                 urls.append({"part_number": part_num, "url": url})
             return urls
@@ -143,3 +146,31 @@ def finish_multipart_upload(file_key, upload_id, parts):
     except ClientError as e:
         print(f"[R2 Assembly Error]: {e.response['Error']['Message']}")
         raise Exception("Storage integration failed during chunk assembly.")
+
+
+def generate_presigned_download_url(file_key_or_url, expires_in=600):
+    """Return a short-lived presigned GET URL for a stored R2 object."""
+    raw = str(file_key_or_url or '').strip()
+    if not raw:
+        raise ValueError("Missing file key or URL.")
+
+    base_url = PUBLIC_DOMAIN.rstrip('/')
+    if base_url and raw.startswith(base_url + '/'):
+        clean_key = raw[len(base_url) + 1:]
+    elif raw.startswith('http://') or raw.startswith('https://'):
+        from urllib.parse import urlparse
+        clean_key = urlparse(raw).path.lstrip('/')
+    else:
+        clean_key = raw.lstrip('/')
+
+    if not clean_key or '..' in clean_key.split('/'):
+        raise ValueError("Invalid file key.")
+
+    ttl = max(60, min(int(expires_in or 600), 900))
+    s3 = get_r2_client()
+    bucket = os.environ.get('R2_BUCKET_NAME')
+    return s3.generate_presigned_url(
+        ClientMethod='get_object',
+        Params={'Bucket': bucket, 'Key': clean_key},
+        ExpiresIn=ttl,
+    )

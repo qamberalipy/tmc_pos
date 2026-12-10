@@ -7,6 +7,8 @@ from app.decorators import login_required
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from app.models.branch import Branch
+from app.models.user import User
+from werkzeug.security import check_password_hash
 
 
 @users_bp.route('/view')
@@ -153,9 +155,17 @@ def api_start_shift():
     try:
         user_id = session.get("user_id")
         branch_id = session.get("branch_id")
+        data = request.get_json(silent=True) or {}
+        password = data.get("password") or ""
+
+        user = User.query.get(user_id)
+        if not user or not user.is_active or not password or not check_password_hash(user.password, password):
+            return jsonify({"error": "Invalid password. Please enter your account password to start shift."}), 401
+
         shift = users_services.start_user_shift(user_id, branch_id)
         
         session["active_shift_id"] = shift.id 
+        session["had_active_shift"] = True
         return jsonify({
             "message": "Shift started",
             "shift_id": shift.id,
@@ -220,8 +230,8 @@ def get_user_shifts(user_id):
         local_start = s.start_time.astimezone(local_tz)
         local_end = s.end_time.astimezone(local_tz) if s.end_time else None
         
-        start_str = local_start.strftime('%I:%M %p')
-        end_str = local_end.strftime('%I:%M %p') if local_end else 'Active'
+        start_str = local_start.strftime('%I:%M:%S %p')
+        end_str = local_end.strftime('%I:%M:%S %p') if local_end else 'Active'
         
         response_data.append({
             "id": s.id, 

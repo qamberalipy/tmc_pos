@@ -106,13 +106,16 @@ $(document).ready(function () {
     // Auto-Select Gender based on Title
     // ============================================
     $("#patient_title").on("change", function () {
-        let title = $(this).val();
+        const title = ($(this).val() || "").toLowerCase();
+        const $gender = $("#gender");
 
-        if (title === "mr") {
-            $("#gender").val("male");
-        } 
-        else if (["mrs", "ms", "miss"].includes(title)) {
-            $("#gender").val("female");
+        if (["mr", "master"].includes(title)) {
+            $gender.val("male").removeClass("input-error").trigger("change");
+        } else if (["mrs", "ms", "miss", "baby"].includes(title)) {
+            $gender.val("female").removeClass("input-error").trigger("change");
+        } else {
+            // Gender-neutral titles (Baby of, Dr., Capt., Prof.): clear so staff picks Male/Female intentionally
+            $gender.val("").trigger("change").focus();
         }
     });
 
@@ -247,47 +250,91 @@ $(document).ready(function () {
         openReferredModal(false); // false = not doctor
     });
 
-    // 3. Remove error class when user types
-    $("#new_ref_name, #new_ref_contact").on("input", function () {
+    // 3. Contact No Formatting for Referred Dr. & Non-Dr. (03 + max 9 digits -> 03XX XXXXXXX)
+    $("#new_ref_contact").on("focus", function () {
+        if ($(this).val().trim() === "") {
+            $(this).val("03");
+        }
+    });
+
+    $("#new_ref_contact").on("input", function () {
+        let digits = $(this).val().replace(/\D/g, "");
+        if (!digits.startsWith("03")) {
+            if (digits.startsWith("3")) {
+                digits = "0" + digits;
+            } else {
+                digits = "03" + digits.replace(/^0+/, "");
+            }
+        }
+        // Strictly 03 + max 9 digits = 11 total digits
+        if (digits.length > 11) {
+            digits = digits.substring(0, 11);
+        }
+        let formatted = digits.length > 4 ? (digits.substring(0, 4) + " " + digits.substring(4)) : digits;
+        $(this).val(formatted);
+        if (digits.length === 11) {
+            $(this).removeClass("input-error is-invalid");
+            $("#new_ref_contact_err").addClass("d-none");
+        }
+    });
+
+    $("#new_ref_contact").on("keydown", function (e) {
+        // Prevent backspacing away the default '03' prefix
+        if ((e.key === "Backspace" || e.key === "Delete") && this.selectionStart <= 2 && this.selectionEnd <= 2) {
+            e.preventDefault();
+        }
+    });
+
+    // Remove error class when user types name
+    $("#new_ref_name").on("input", function () {
         if ($(this).val().trim() !== "") {
-            $(this).removeClass("input-error");
+            $(this).removeClass("input-error is-invalid");
+            $("#new_ref_name_err").addClass("d-none");
         }
     });
 
     // 4. Save New Referred
     $("#save_referred_btn").on("click", async function () {
-        let name = $("#new_ref_name").val().trim();
-        let contact = $("#new_ref_contact").val().trim();
         let isDoctor = $("#new_ref_is_doctor").val() === "true";
+        let rawName = $("#new_ref_name").val().trim();
+        let contact = $("#new_ref_contact").val().trim();
+        let contactDigits = contact.replace(/\D/g, "");
+        let locationVal = $("#new_ref_location").val().trim();
+
+        // Strip accidental duplicate "Dr." prefix if typed for doctor
+        let cleanName = isDoctor ? rawName.replace(/^dr\.?\s*/i, "").trim() : rawName;
 
         // UX: Validation
-        if (!name) {
-            $("#new_ref_name").addClass("input-error");
-            $("#new_ref_name").focus();
+        if (!cleanName) {
+            $("#new_ref_name").addClass("input-error is-invalid").focus();
+            $("#new_ref_name_err").removeClass("d-none");
             return;
         }
-        if (!contact) {
-            $("#new_ref_contact").addClass("input-error");
-            $("#new_ref_contact").focus();
+        if (contactDigits.length !== 11 || !contactDigits.startsWith("03")) {
+            $("#new_ref_contact").addClass("input-error is-invalid").focus();
+            $("#new_ref_contact_err").removeClass("d-none");
             return;
         }
+
+        let finalName = isDoctor ? `Dr. ${cleanName}` : cleanName;
+        let formattedContact = contactDigits.substring(0, 4) + " " + contactDigits.substring(4);
 
         try {
             myshowLoader();
 
             let payload = {
-                name: name,
+                name: finalName,
                 is_doctor: isDoctor,
-                location: "Main Branch",
+                location: locationVal || "Not Specified",
                 specialization: "General",
-                contact_no: contact
+                contact_no: formattedContact
             };
 
             let res = await axios.post(baseUrl + "/registrations/referred", payload);
 
             if (res.status === 201 || res.status === 200) {
                 let newId = res.data.id;
-                let newLabel = `${name} - ${contact}`;
+                let newLabel = `${finalName} - ${formattedContact}`;
 
                 showToastMessage("success", "Added successfully!");
                 $("#addReferredModal").modal("hide");
@@ -308,14 +355,25 @@ $(document).ready(function () {
 
 // Helper to open modal and set state
 function openReferredModal(isDoctor) {
-    $("#new_ref_name, #new_ref_contact").val("").removeClass("input-error");
+    $("#new_ref_name, #new_ref_location").val("").removeClass("input-error is-invalid");
+    $("#new_ref_contact").val("03").removeClass("input-error is-invalid");
+    $("#new_ref_name_err, #new_ref_contact_err").addClass("d-none");
     $("#new_ref_is_doctor").val(isDoctor);
 
-    let title = isDoctor ? "Add New Doctor" : "Add New Referrer";
-    $("#referredModalLabel").text(title);
+    if (isDoctor) {
+        $("#referredModalLabel").text("Add New Doctor");
+        $("#new_ref_dr_prefix").removeClass("d-none");
+        $("#new_ref_dr_hint").removeClass("d-none");
+        $("#new_ref_name").attr("placeholder", "Enter doctor's name only");
+    } else {
+        $("#referredModalLabel").text("Add New Non-Doctor Referrer");
+        $("#new_ref_dr_prefix").addClass("d-none");
+        $("#new_ref_dr_hint").addClass("d-none");
+        $("#new_ref_name").attr("placeholder", "Enter full name");
+    }
 
     $("#addReferredModal").modal("show");
-    setTimeout(() => $("#new_ref_name").focus(), 500);
+    setTimeout(() => $("#new_ref_name").focus(), 400);
 }
 
 // -------------------------------
@@ -429,6 +487,8 @@ async function addTestToState(testId) {
         let existing = bookingState.tests.find(t => t.id == testId);
         if (existing) {
             showToastMessage("warning", `${existing.name} already added!`);
+            $("#select_test").val("").trigger("change");
+            return;
         } else {
             let res = await axios.get(baseUrl + "/registrations/test-registration/" + testId);
             let test = res.data;
@@ -446,6 +506,7 @@ async function addTestToState(testId) {
 
         recalcState();
         renderBooking();
+        $("#select_test").val("").trigger("change");
         showToastMessage("success", "Test added successfully!");
     } catch (err) {
         console.error("❌ Error fetching test:", err);
@@ -745,6 +806,47 @@ $(document).on("click", "#submit_booking", async function () {
 
                 resetBookingForm();
                 $btn.prop("disabled", false);
+
+                if (responseData.discount_review_triggered) {
+                    const info = responseData.discount_review_info || {};
+                    const fmtNum = v => "Rs. " + Number(v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+                    if (typeof Swal !== "undefined") {
+                        Swal.fire({
+                            icon: "warning",
+                            title: "Discount Limit Exceeded",
+                            html: `
+                                <div class="text-center">
+                                    <div style="background:#fef2f2; border:1.5px solid #f87171; border-radius:8px; padding:10px 14px; color:#991b1b; font-weight:700; font-size:0.96rem; margin-bottom:12px;">
+                                        <i class="bi bi-shield-exclamation me-1"></i>
+                                        Booking #${responseData.booking_id} has been sent to Admin for review
+                                    </div>
+                                    <p class="mb-3 text-dark" style="font-size:0.92rem;">
+                                        You gave a discount above the allowed limit.
+                                        <span class="d-block text-muted small mt-1">Booking is saved — you may still print the receipt.</span>
+                                    </p>
+                                    <div class="border rounded p-2 px-3 bg-light text-start" style="font-size:0.9rem;">
+                                        <div class="d-flex justify-content-between py-1 border-bottom">
+                                            <span class="text-muted">Allowed Lowest Price</span>
+                                            <span class="fw-semibold text-dark">${fmtNum(info.allowed_floor_price)}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between py-1 border-bottom">
+                                            <span class="text-muted">Price Charged</span>
+                                            <span class="fw-semibold text-dark">${fmtNum(info.net_amount)}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between pt-2">
+                                            <span class="fw-bold text-danger">Extra Discount Given</span>
+                                            <span class="fw-bold text-danger">${fmtNum(info.excess_discount)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            `,
+                            confirmButtonColor: "#dc2626",
+                            confirmButtonText: "OK, Understood"
+                        });
+                    } else {
+                        alert(`Warning: Discount limit exceeded! Booking #${responseData.booking_id} has been sent to Admin for review.`);
+                    }
+                }
             } else {
                 showToastMessage("error", "Unexpected response from server!");
                 $btn.prop("disabled", false);
@@ -801,19 +903,6 @@ function validateDiscountValue() {
 }
 
 function resetBookingForm() {
-    // Clear MR No so backend generates a new one for next patient
-    $("#mr_ref_no").val(""); 
-    
-    $("#patient_name, #age, #contact_no, #discount_value, #net_receivable, #dues").val("");
-    $("#gender").val("male");
-    $("#discount_type").val("Amount");
-    $("#payment_type").val("Cash");
-    $("input[name='shareType'][value='nobody']").prop("checked", true);
-
-    bookingState.tests = [];
-    recalcState();
-    renderBooking();
-}function resetBookingForm() {
     // 1. Text Fields
     $("#mr_ref_no").val(""); 
     $("#patient_name, #age, #contact_no, #discount_value, #net_receivable, #dues, #txt_patient_search").val("");
@@ -846,3 +935,108 @@ function resetBookingForm() {
     recalcState();
     renderBooking();
 }
+
+// -------------------------------
+// Smart Auto-Capitalize (Title Case) with Willful Lowercase Override
+// -------------------------------
+function attachSmartTitleCase(selector) {
+    $(selector).each(function () {
+        const el = this;
+        let lastDeletedUpper = null; // { pos: number, lower: string }
+
+        el.addEventListener("beforeinput", function (e) {
+            const val = el.value;
+            const start = el.selectionStart !== null ? el.selectionStart : val.length;
+            const end = el.selectionEnd !== null ? el.selectionEnd : val.length;
+
+            // Backspace over a single uppercase character
+            if (e.inputType === "deleteContentBackward" && start === end && start > 0) {
+                const delPos = start - 1;
+                const ch = val[delPos];
+                if (ch && ch >= "A" && ch <= "Z") {
+                    lastDeletedUpper = { pos: delPos, lower: ch.toLowerCase() };
+                } else {
+                    lastDeletedUpper = null;
+                }
+                return;
+            }
+            // Forward delete over a single uppercase character
+            if (e.inputType === "deleteContentForward" && start === end && start < val.length) {
+                const ch = val[start];
+                if (ch && ch >= "A" && ch <= "Z") {
+                    lastDeletedUpper = { pos: start, lower: ch.toLowerCase() };
+                } else {
+                    lastDeletedUpper = null;
+                }
+                return;
+            }
+            // Selecting a single uppercase character and typing a lowercase character directly over it
+            if (e.inputType === "insertText" && end === start + 1 && e.data && e.data.length === 1) {
+                const selectedCh = val[start];
+                if (selectedCh && selectedCh >= "A" && selectedCh <= "Z" && e.data >= "a" && e.data <= "z") {
+                    lastDeletedUpper = { pos: start, lower: e.data };
+                    return;
+                }
+            }
+            if (e.inputType !== "insertText") {
+                lastDeletedUpper = null;
+            }
+        });
+
+        el.addEventListener("input", function (e) {
+            const val = el.value;
+            const cursor = el.selectionStart !== null ? el.selectionStart : val.length;
+            const inputType = (e && e.inputType) || "";
+
+            // Paste / autofill / multi-character replacement: capitalize first letter & after every space
+            if (inputType === "insertFromPaste" || inputType === "insertReplacementText" || !inputType) {
+                lastDeletedUpper = null;
+                const formatted = val.replace(/(^|\s)([a-z])/g, function (_, sep, ch) {
+                    return sep + ch.toUpperCase();
+                });
+                if (formatted !== val) {
+                    el.value = formatted;
+                    try { el.setSelectionRange(cursor, cursor); } catch (_) {}
+                }
+                return;
+            }
+
+            // Typing (single character or mobile composition): capitalize first character or first character after space
+            if ((inputType === "insertText" || inputType === "insertCompositionText") && cursor > 0) {
+                const insertedPos = cursor - 1;
+                const ch = val[insertedPos];
+                const isWordStart = insertedPos === 0 || /\s/.test(val[insertedPos - 1]);
+
+                if (isWordStart && ch >= "a" && ch <= "z") {
+                    // Allow willful lowercase if user just deleted or replaced an uppercase letter here
+                    if (lastDeletedUpper && lastDeletedUpper.pos === insertedPos && lastDeletedUpper.lower === ch) {
+                        lastDeletedUpper = null;
+                        return;
+                    }
+                    el.value = val.slice(0, insertedPos) + ch.toUpperCase() + val.slice(insertedPos + 1);
+                    try { el.setSelectionRange(cursor, cursor); } catch (_) {}
+                } else if (e.data && e.data.length > 1) {
+                    const formatted = val.replace(/(^|\s)([a-z])/g, function (_, sep, c) {
+                        return sep + c.toUpperCase();
+                    });
+                    if (formatted !== val) {
+                        el.value = formatted;
+                        try { el.setSelectionRange(cursor, cursor); } catch (_) {}
+                    }
+                }
+                lastDeletedUpper = null;
+            }
+        });
+    });
+}
+
+$(document).ready(function () {
+    attachSmartTitleCase("#patient_name, #new_ref_name, #new_ref_location");
+
+    // Prevent mousewheel from accidentally incrementing/decrementing focused number fields
+    $(document).on("wheel", "input[type='number']", function (e) {
+        if (document.activeElement === this) {
+            e.preventDefault();
+        }
+    });
+});

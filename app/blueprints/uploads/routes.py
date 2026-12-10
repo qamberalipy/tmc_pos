@@ -1,6 +1,20 @@
-from flask import request, jsonify
+from flask import request, jsonify, session
 from . import uploads_bp
-from .services import start_multipart_upload, generate_part_urls, finish_multipart_upload
+from .services import (
+    start_multipart_upload,
+    generate_part_urls,
+    finish_multipart_upload,
+    generate_presigned_download_url,
+)
+from app.security_audit import log_security_event
+
+
+@uploads_bp.before_request
+def require_authenticated_upload():
+    """Require an active logged-in session for all upload and presign endpoints."""
+    if 'user_id' not in session:
+        log_security_event("unauthenticated_upload_attempt")
+        return jsonify({"error": "authentication_required", "message": "Please sign in."}), 401
 
 @uploads_bp.route('/api/upload/init', methods=['POST'])
 def init_upload():
@@ -19,7 +33,8 @@ def init_upload():
         upload_id, file_key = start_multipart_upload(
             filename=filename, 
             content_type=content_type,
-            target_folder=data.get('target_folder') 
+            target_folder=data.get('target_folder'),
+            file_size_bytes=data.get('file_size_bytes'),
         )
         return jsonify({"upload_id": upload_id, "file_key": file_key}), 200
         
@@ -94,3 +109,19 @@ def complete_upload():
     except Exception as e:
         print(f"[Uploads-API] Fatal Assembly Error: {str(e)}")
         return jsonify({"error": "Failed to finalize file assembly on storage server."}), 500
+
+
+@uploads_bp.route('/api/file/presign', methods=['GET'])
+def get_presigned_file_url():
+    """Return a short-lived (10m) presigned R2 URL for an authenticated user."""
+    target = request.args.get('key') or request.args.get('url')
+    if not target:
+        return jsonify({"error": "Missing required parameter: 'key' or 'url'."}), 400
+    try:
+        signed_url = generate_presigned_download_url(target, expires_in=600)
+        return jsonify({"url": signed_url, "expires_in": 600}), 200
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 400
+    except Exception as e:
+        print(f"[Uploads-API] Presign Download Error: {str(e)}")
+        return jsonify({"error": "Failed to generate file access URL."}), 500

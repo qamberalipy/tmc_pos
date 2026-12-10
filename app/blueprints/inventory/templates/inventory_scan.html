@@ -1,0 +1,392 @@
+{% extends "base.html" %}
+
+{% block stylesheets %}
+<style>
+    .scan-shell {
+        padding: 12px 10px 24px;
+    }
+    @media (min-width: 768px) {
+        .scan-shell {
+            padding: 18px 22px 28px;
+        }
+    }
+    .scan-kpi-card {
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        padding: 12px 14px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        height: 100%;
+    }
+    .scan-kpi-label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.35px;
+        color: #64748b;
+        line-height: 1.25;
+    }
+    .scan-kpi-value {
+        font-size: 1.55rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.1;
+    }
+    .scan-kpi-sub {
+        font-size: 0.72rem;
+        color: #64748b;
+    }
+    @media (max-width: 575.98px) {
+        .scan-kpi-card {
+            padding: 10px 8px;
+            text-align: center;
+        }
+        .scan-kpi-label {
+            font-size: 0.62rem;
+        }
+        .scan-kpi-value {
+            font-size: 1.35rem;
+        }
+        .scan-kpi-sub {
+            font-size: 0.66rem;
+        }
+    }
+
+    .scan-hero-card {
+        border-radius: 14px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+        padding: 14px;
+    }
+    @media (min-width: 768px) {
+        .scan-hero-card {
+            padding: 20px 22px;
+        }
+    }
+    .scan-input-lg {
+        font-family: 'Consolas', 'Courier New', monospace;
+        font-size: 1.15rem;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+        min-height: 48px;
+    }
+    .scan-touch-btn {
+        min-height: 48px;
+        font-weight: 600;
+    }
+    #qrReaderContainer {
+        width: 100%;
+        max-width: 400px;
+        margin: 0 auto;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 2px solid #2563eb;
+        background: #0f172a;
+    }
+    #qrReaderContainer video {
+        width: 100% !important;
+        height: auto !important;
+        border-radius: 10px;
+    }
+
+    .unit-preview-card {
+        border-radius: 12px;
+        border: 1.5px solid #cbd5e1;
+        background: #f8fafc;
+        padding: 14px 16px;
+    }
+    .unit-preview-card.ready {
+        border-color: #10b981;
+        background: #ecfdf5;
+    }
+    .unit-preview-card.blocked {
+        border-color: #ef4444;
+        background: #fef2f2;
+    }
+    .unit-code-pill {
+        font-family: 'Consolas', 'Courier New', monospace;
+        font-weight: 800;
+        letter-spacing: 0.8px;
+        background: #eef2ff;
+        color: #1e3a8a;
+        border: 1px solid #c7d2fe;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 0.84rem;
+        display: inline-block;
+    }
+    .scan-history-card {
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        overflow: hidden;
+    }
+    .scan-history-header {
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 10px 14px;
+    }
+    .scan-mobile-item {
+        border-bottom: 1px solid #e2e8f0;
+        padding: 12px 14px;
+    }
+    .scan-mobile-item:last-child {
+        border-bottom: none;
+    }
+
+    /* Dark Mode Support */
+    [data-bs-theme="dark"] .scan-kpi-card,
+    [data-bs-theme="dark"] .scan-hero-card,
+    [data-bs-theme="dark"] .scan-history-card {
+        background: #14171f;
+        border-color: #262b38;
+        color: #e5e7eb;
+    }
+    [data-bs-theme="dark"] .scan-kpi-label,
+    [data-bs-theme="dark"] .scan-kpi-sub {
+        color: #94a3b8;
+    }
+    [data-bs-theme="dark"] .scan-history-header {
+        background: #1a1f2b;
+        border-color: #262b38;
+    }
+    [data-bs-theme="dark"] .scan-mobile-item {
+        border-color: #262b38;
+    }
+    [data-bs-theme="dark"] .unit-code-pill {
+        background: #1e293b;
+        color: #93c5fd;
+        border-color: #334155;
+    }
+    [data-bs-theme="dark"] .unit-preview-card {
+        background: #1b2230;
+        border-color: #334155;
+        color: #e5e7eb;
+    }
+    [data-bs-theme="dark"] .unit-preview-card.ready {
+        background: #06281e;
+        border-color: #10b981;
+    }
+    [data-bs-theme="dark"] .unit-preview-card.blocked {
+        background: #2f0d12;
+        border-color: #ef4444;
+    }
+    [data-bs-theme="dark"] .scan-input-prefix {
+        background: #1a1f2b;
+        border-color: #2d3548;
+        color: #94a3b8;
+    }
+</style>
+{% endblock stylesheets %}
+
+{% block user_page %}
+<div class="main-div">
+    <div class="scan-shell">
+
+        <!-- Header -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-3">
+            <div>
+                <h4 class="mb-0 fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-qr-code-scan text-primary"></i>
+                    <span>Inventory Scan &amp; Take Stock</span>
+                </h4>
+                <div class="text-muted small mt-1">
+                    Scan any Central Store QR code or enter its 4-digit ID — stock is automatically logged to <strong id="scanBranchNameLabel">{{ branch_name }}</strong>.
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center w-100 w-md-auto justify-content-md-end">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2" style="font-size:0.78rem;">
+                    <i class="bi bi-building me-1"></i><span id="scanBranchBadge">{{ branch_name }}</span>
+                </span>
+                {% if session_user_role == 'admin' %}
+                <a href="{{ url_for('inventory.view_admin_inventory') }}" class="btn btn-outline-primary btn-sm fw-semibold">
+                    <i class="bi bi-box-seam me-1"></i>Central Inventory
+                </a>
+                {% endif %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefreshScanSummary">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                </button>
+            </div>
+        </div>
+
+        <!-- Branch Usage Summary KPIs (4-across compact so scanner stays above fold) -->
+        <div class="row g-2 g-md-3 mb-3">
+            <div class="col-6 col-md-3">
+                <div class="scan-kpi-card" style="border-left: 4px solid #2563eb;">
+                    <div class="scan-kpi-label"><i class="bi bi-film me-1 text-primary d-none d-sm-inline"></i>MRI Films</div>
+                    <div class="d-flex align-items-baseline justify-content-center justify-content-sm-start gap-1 mt-1">
+                        <div class="scan-kpi-value text-primary" id="kpiBranchMri">0</div>
+                        <span class="scan-kpi-sub">used</span>
+                    </div>
+                    <div class="scan-kpi-sub mt-1" id="kpiBranchMriSub">Adds +100 films to printer</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="scan-kpi-card" style="border-left: 4px solid #0284c7;">
+                    <div class="scan-kpi-label"><i class="bi bi-file-earmark-medical me-1 text-info d-none d-sm-inline"></i>X-Ray Films</div>
+                    <div class="d-flex align-items-baseline justify-content-center justify-content-sm-start gap-1 mt-1">
+                        <div class="scan-kpi-value text-info" id="kpiBranchXray">0</div>
+                        <span class="scan-kpi-sub">used</span>
+                    </div>
+                    <div class="scan-kpi-sub mt-1" id="kpiBranchXraySub">Logged to your branch</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="scan-kpi-card" style="border-left: 4px solid #7c3aed;">
+                    <div class="scan-kpi-label"><i class="bi bi-eyedropper me-1 d-none d-sm-inline" style="color:#a855f7;"></i>Contrast 20ml</div>
+                    <div class="d-flex align-items-baseline justify-content-center justify-content-sm-start gap-1 mt-1">
+                        <div class="scan-kpi-value" style="color:#a855f7;" id="kpiBranchContrast">0</div>
+                        <span class="scan-kpi-sub">used</span>
+                    </div>
+                    <div class="scan-kpi-sub mt-1" id="kpiBranchContrastSub">20ml vials tracked</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="scan-kpi-card" style="border-left: 4px solid #334155;">
+                    <div class="scan-kpi-label"><i class="bi bi-tags-fill me-1 d-none d-sm-inline text-secondary"></i>Misc Items</div>
+                    <div class="d-flex align-items-baseline justify-content-center justify-content-sm-start gap-1 mt-1">
+                        <div class="scan-kpi-value text-dark" id="kpiBranchMisc">0</div>
+                        <span class="scan-kpi-sub">used</span>
+                    </div>
+                    <div class="scan-kpi-sub mt-1" id="kpiBranchMiscSub">Custom tagged supplies</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Scanner & Manual Lookup Card -->
+        <div class="scan-hero-card mb-3 mb-md-4">
+            <div class="row g-2 g-md-3 align-items-end">
+                <div class="col-12 col-lg-8">
+                    <label for="scanCodeInput" class="form-label fw-bold mb-1 small">
+                        <i class="bi bi-upc-scan me-1 text-primary"></i>Scan QR Code (USB Scanner / Camera) or Enter 4-Digit ID
+                    </label>
+                    <div class="input-group">
+                        <span class="input-group-text scan-input-prefix fw-bold">#</span>
+                        <input type="text" id="scanCodeInput" class="form-control scan-input-lg"
+                               placeholder="e.g. 1001"
+                               enterkeyhint="search"
+                               autocomplete="off" autofocus>
+                        <button type="button" class="btn btn-primary px-3 px-md-4 scan-touch-btn" id="btnLookupUnit">
+                            <i class="bi bi-search me-1"></i><span>Look Up</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-4 d-grid">
+                    <button type="button" class="btn btn-outline-primary scan-touch-btn" id="btnToggleCamera">
+                        <i class="bi bi-camera-video me-2"></i>Start Camera QR Scanner
+                    </button>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 gap-2">
+                <div class="text-muted" style="font-size:0.75rem;">
+                    USB scanner guns work directly in this box (scan + Enter), or tap Camera on phone/tablet.
+                </div>
+                <button type="button" class="btn btn-sm btn-link text-muted text-decoration-none p-0 d-none" id="btnClearLookup">
+                    <i class="bi bi-x-circle me-1"></i>Clear Item
+                </button>
+            </div>
+
+            <!-- Live Camera QR Viewfinder -->
+            <div id="cameraWrapper" class="mt-3 d-none text-center">
+                <div id="qrReaderContainer"></div>
+                <div id="cameraStatusMsg" class="small text-muted mt-2">Point camera at the QR sticker on the packet, vial, or item...</div>
+            </div>
+
+            <!-- Lookup Error Box -->
+            <div id="scanErrorAlert" class="alert alert-danger mt-3 mb-0 d-none small fw-semibold"></div>
+
+            <!-- Lookup Success Box -->
+            <div id="scanSuccessAlert" class="alert alert-success mt-3 mb-0 d-none small fw-semibold"></div>
+
+            <!-- Live Unit Preview Card -->
+            <div id="scanPreviewCard" class="unit-preview-card mt-3 d-none">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span id="prevItemBadge" class="badge bg-primary">MRI Films</span>
+                            <span id="prevUnitCode" class="unit-code-pill">#1001</span>
+                            <span id="prevStatusBadge" class="badge bg-secondary">Central Store</span>
+                        </div>
+                        <div class="fw-bold fs-6 fs-md-5 mt-2" id="prevTitle">MRI Films — 100 Sheets</div>
+                    </div>
+                    <div class="text-md-end small text-muted">
+                        <div><strong>Logging to Branch:</strong> <span id="prevBranch" class="fw-bold text-primary">—</span></div>
+                        <div><strong>Lot #:</strong> <span id="prevLot">—</span> &nbsp;|&nbsp; <strong>Exp:</strong> <span id="prevExpiry">—</span></div>
+                    </div>
+                </div>
+
+                <!-- Blocked Reason -->
+                <div id="prevBlockedBox" class="alert alert-danger py-2 px-3 small mb-0 d-none">
+                    <i class="bi bi-slash-circle-fill me-1"></i><span id="prevBlockedReason"></span>
+                </div>
+
+                <!-- Ready To Submit Section -->
+                <div id="prevReadyBox" class="d-none mt-3">
+                    <div id="prevMriCreditNotice" class="alert alert-primary py-2 px-3 small mb-3 d-none">
+                        <i class="bi bi-lightning-charge-fill me-1 text-warning"></i>
+                        <strong>Instant Branch Printer Credit:</strong> Submitting this MRI Film packet will <strong>immediately add +<span id="prevMriCount">100</span> films</strong> to your branch printer — even while Admin approval is pending.
+                    </div>
+
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-7">
+                            <label for="scanTechNote" class="form-label small fw-semibold mb-1">
+                                Optional Note (Room / Printer / Patient MR#)
+                            </label>
+                            <input type="text" id="scanTechNote" class="form-control"
+                                   style="min-height:44px;"
+                                   placeholder="e.g. Loaded in MRI Printer #1 or MR# 2612-0011">
+                        </div>
+                        <div class="col-12 col-md-5 d-grid">
+                            <button type="button" class="btn btn-success scan-touch-btn shadow-sm" id="btnSubmitScanOut">
+                                <i class="bi bi-check2-circle me-1"></i>Take Item &amp; Send for Approval
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Branch Scan-Out Requests -->
+        <div class="scan-history-card">
+            <div class="scan-history-header d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 small text-uppercase">
+                    <i class="bi bi-clock-history me-1 text-primary"></i>Recent Branch Scan-Out Requests (Latest 30)
+                </h6>
+                <span class="badge bg-secondary" id="scanHistoryCount">0</span>
+            </div>
+
+            <!-- Desktop Table View -->
+            <div class="table-responsive d-none d-md-block">
+                <table class="table table-hover align-middle small mb-0">
+                    <thead>
+                        <tr>
+                            <th>Ref</th>
+                            <th>Digit ID</th>
+                            <th>Item</th>
+                            <th>Submitted At</th>
+                            <th>Note</th>
+                            <th>Status &amp; Printer</th>
+                            <th>Admin Review</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scanHistoryBody">
+                        <tr><td colspan="7" class="text-center py-4 text-muted">Loading scan history...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Card List View -->
+            <div class="d-md-none" id="scanHistoryMobileList">
+                <div class="text-center py-4 text-muted small">Loading scan history...</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock user_page %}
+
+{% block javascript %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('inventory.static', filename='js/inventory_scan.js') }}?v=2.0"></script>
+{% endblock %}

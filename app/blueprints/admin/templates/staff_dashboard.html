@@ -120,13 +120,13 @@
   }
   .qa-btn-md i { font-size: 1.3rem; }
 
-  /* colour variants */
-  .qa-blue   { background: linear-gradient(135deg, #4e73df 0%, #2c52c7 100%); }
-  .qa-green  { background: linear-gradient(135deg, #1cc88a 0%, #13855c 100%); }
-  .qa-orange { background: linear-gradient(135deg, #f6c23e 0%, #d4920a 100%); }
-  .qa-teal   { background: linear-gradient(135deg, #36b9cc 0%, #1a6e79 100%); }
-  .qa-indigo { background: linear-gradient(135deg, #6f42c1 0%, #4b2a87 100%); }
-  .qa-red    { background: linear-gradient(135deg, #e74a3b 0%, #a81f13 100%); }
+  /* colour variants - refined, modern medical POS palette */
+  .qa-blue   { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22); }
+  .qa-green  { background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 14px rgba(16, 185, 129, 0.22); }
+  .qa-orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); box-shadow: 0 4px 14px rgba(245, 158, 11, 0.22); }
+  .qa-teal   { background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%); box-shadow: 0 4px 14px rgba(13, 148, 136, 0.22); }
+  .qa-indigo { background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); box-shadow: 0 4px 14px rgba(139, 92, 246, 0.22); }
+  .qa-red    { background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); box-shadow: 0 4px 14px rgba(239, 68, 68, 0.22); }
 
   /* ── Films card ── */
   .films-num { font-size: 2.4rem; font-weight: 800; color: #4e73df; line-height: 1; }
@@ -143,12 +143,107 @@
   .sd-empty { text-align: center; color: #adb5bd; font-size: .82rem; padding: 1.2rem 0; }
   .sd-empty i { display: block; font-size: 1.6rem; margin-bottom: .35rem; }
 
+  /* ── Compact Dues & Split Transfers Card ── */
+  .sd-list-compact li {
+    padding: .42rem .25rem !important;
+    font-size: .88rem !important;
+  }
+  .sd-dues-scroll {
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .sd-tr-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .sd-tr-col {
+    min-width: 0;
+    padding: 0 .65rem;
+  }
+  .sd-tr-col:first-child {
+    padding-left: 0;
+    border-right: 1px solid #e9ecef;
+  }
+  .sd-tr-col:last-child {
+    padding-right: 0;
+  }
+  .sd-tr-subhead {
+    font-size: .76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: .4rem;
+    padding-bottom: .28rem;
+    border-bottom: 1px dashed #dee2e6;
+  }
+  .sd-tr-list {
+    max-height: 335px;
+    overflow-y: auto;
+  }
+  @keyframes sdFlashIncoming {
+    0%, 100% {
+      background-color: #ffffff;
+      box-shadow: inset 3.5px 0 0 #ea580c;
+    }
+    50% {
+      background-color: #fed7aa;
+      box-shadow: inset 4px 0 0 #ea580c;
+    }
+  }
+  @keyframes sdFlashIncomingDark {
+    0%, 100% {
+      background-color: #1e2027;
+      box-shadow: inset 3.5px 0 0 #f97316;
+    }
+    50% {
+      background-color: #4a2409;
+      box-shadow: inset 4px 0 0 #f97316;
+    }
+  }
+  .sd-tr-item-flash {
+    animation: sdFlashIncoming 1.1s ease-in-out infinite;
+    border-radius: 6px;
+    padding: .35rem .45rem !important;
+    margin-bottom: 2px;
+  }
+  @media (max-width: 767px) {
+    .sd-tr-split { grid-template-columns: 1fr; gap: .75rem; }
+    .sd-tr-col { padding: 0 !important; border-right: none !important; }
+  }
+
   /* ── Responsive tweaks ── */
   @media (max-width: 576px) {
     .sd-big-num { font-size: 1.6rem; }
     .qa-btn-lg { padding: 1.1rem .6rem; }
     .films-num { font-size: 1.8rem; }
   }
+
+  /* ── Dark Mode Overrides for Staff Dashboard ── */
+  [data-bs-theme="dark"] body { background: #121316 !important; }
+  [data-bs-theme="dark"] .sd-card { background: #1e2027 !important; border: 1px solid #2b2e38 !important; }
+  [data-bs-theme="dark"] .sd-card-title,
+  [data-bs-theme="dark"] .sd-section-title { color: #f8fafc !important; }
+  [data-bs-theme="dark"] .sd-card-link { color: #60a5fa !important; }
+  [data-bs-theme="dark"] .sd-big-num { color: #ffffff !important; }
+  [data-bs-theme="dark"] .sd-big-sub,
+  [data-bs-theme="dark"] .films-label,
+  [data-bs-theme="dark"] .films-packet { color: #cbd5e1 !important; }
+  [data-bs-theme="dark"] .sd-list li { border-bottom: 1px solid #2b2e38 !important; }
+  [data-bs-theme="dark"] .sd-list li:hover { background-color: rgba(255, 255, 255, 0.04) !important; }
+  [data-bs-theme="dark"] .sd-list .patient { color: #ffffff !important; font-weight: 600 !important; }
+  [data-bs-theme="dark"] .sd-list .text-dark { color: #f8fafc !important; }
+  [data-bs-theme="dark"] .sd-list .text-secondary { color: #94a3b8 !important; }
+  [data-bs-theme="dark"] .sd-list .meta { color: #94a3b8 !important; }
+  [data-bs-theme="dark"] .badge.bg-light { background: #282a33 !important; border-color: #3b3e4f !important; }
+  [data-bs-theme="dark"] .skeleton { background: linear-gradient(90deg, #282a33 25%, #353844 50%, #282a33 75%) !important; }
+  [data-bs-theme="dark"] .sd-tr-col:first-child { border-right-color: #2b2e38 !important; }
+  [data-bs-theme="dark"] .sd-tr-subhead { border-bottom-color: #2b2e38 !important; }
+  [data-bs-theme="dark"] .sd-tr-item-flash { animation: sdFlashIncomingDark 1.1s ease-in-out infinite !important; }
 </style>
 {% endblock stylesheets %}
 
@@ -158,19 +253,19 @@
 <div class="container-fluid px-3 px-md-4 py-3">
 
   <!-- ══════════════════════════════════════════
-       ROW 1: Outstanding Dues  |  Today's Expenses
+       ROW 1: Outstanding Dues (Latest 10) | Transfers (In / Out Latest 5) | Today's Expenses
   ═══════════════════════════════════════════ -->
   <div class="row g-3 mb-3">
 
-    <!-- Outstanding Dues -->
-    <div class="col-12 col-lg-7">
-      <div class="sd-card">
-        <div class="sd-card-header">
-          <span class="sd-card-title"><i class="bi bi-cash-stack me-1 text-danger"></i> Outstanding Dues</span>
+    <!-- Outstanding Dues (Compact, Latest 10) -->
+    <div class="col-12 col-xl-4">
+      <div class="sd-card p-3">
+        <div class="sd-card-header mb-2">
+          <span class="sd-card-title"><i class="bi bi-cash-stack me-1 text-danger"></i> Outstanding Dues <span class="text-muted fw-normal" style="font-size:0.68rem;">(Latest 10)</span></span>
           <a href="{{ url_for('booking.view_dues') }}" class="sd-card-link">View All →</a>
         </div>
         <div id="duesAccent" class="sd-accent-bar" style="background:#e74a3b;"></div>
-        <ul class="sd-list" id="duesList">
+        <ul class="sd-list sd-list-compact sd-dues-scroll" id="duesList">
           {% for _ in range(4) %}
           <li><div class="skeleton skel-line" style="width:100%"></div></li>
           {% endfor %}
@@ -178,16 +273,66 @@
       </div>
     </div>
 
+    <!-- Transfers: Transferred In (Left) | Transferred Out (Right) -->
+    <div class="col-12 col-xl-5">
+      <div class="sd-card p-3">
+        <div class="sd-card-header mb-2">
+          <span class="sd-card-title d-flex align-items-center gap-2">
+            <span><i class="bi bi-arrow-left-right me-1 text-info"></i> Transfers</span>
+            <span id="pendingTransfersBadge" class="badge bg-warning text-dark d-none" style="font-size:0.64rem;"></span>
+          </span>
+          <a href="{{ url_for('booking.view_appointments_transfers') }}" class="sd-card-link">View All →</a>
+        </div>
+        <div class="sd-accent-bar" style="background:#06b6d4;"></div>
+        <div class="sd-tr-split">
+          <!-- Left: Transferred In (Latest 5) -->
+          <div class="sd-tr-col">
+            <div class="sd-tr-subhead text-info">
+              <span><i class="bi bi-box-arrow-in-right me-1"></i>Transferred In</span>
+              <span class="text-muted fw-normal" style="font-size:0.62rem;">Latest 5</span>
+            </div>
+            <ul class="sd-list sd-list-compact sd-tr-list" id="transfersInList">
+              <li><div class="skeleton skel-line" style="width:100%"></div></li>
+              <li><div class="skeleton skel-line" style="width:100%"></div></li>
+            </ul>
+          </div>
+          <!-- Right: Transferred Out (Latest 5) -->
+          <div class="sd-tr-col">
+            <div class="sd-tr-subhead" style="color:#b45309;">
+              <span><i class="bi bi-box-arrow-up-right me-1"></i>Transferred Out</span>
+              <span class="text-muted fw-normal" style="font-size:0.62rem;">Latest 5</span>
+            </div>
+            <ul class="sd-list sd-list-compact sd-tr-list" id="transfersOutList">
+              <li><div class="skeleton skel-line" style="width:100%"></div></li>
+              <li><div class="skeleton skel-line" style="width:100%"></div></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Today's Expenses -->
-    <div class="col-12 col-lg-5">
-      <div class="sd-card">
-        <div class="sd-card-header">
+    <div class="col-12 col-xl-3">
+      <div class="sd-card p-3">
+        <div class="sd-card-header mb-2">
           <span class="sd-card-title"><i class="bi bi-wallet2 me-1 text-warning"></i> Today's Expenses</span>
           <a href="{{ url_for('transactions.view_expenses') }}" class="sd-card-link">View →</a>
         </div>
         <div class="sd-accent-bar" style="background:#f6c23e;"></div>
-        <div id="expenseTotal" class="sd-big-num skeleton" style="height:2.4rem; width:60%;"></div>
-        <div class="sd-big-sub" id="expenseDate">Loading…</div>
+        <div class="d-flex align-items-baseline justify-content-between flex-wrap gap-1">
+          <div id="expenseTotal" class="sd-big-num skeleton" style="height:2.2rem; width:60%; font-size:1.65rem;"></div>
+          <div class="sd-big-sub" id="expenseDate">Loading…</div>
+        </div>
+        <div class="mt-2 pt-2 border-top">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted small fw-semibold text-uppercase" style="font-size:0.70rem;">Itemized Breakdown</span>
+            <span class="text-muted small" id="expenseCount" style="font-size:0.70rem;">0 entries</span>
+          </div>
+          <ul class="sd-list sd-list-compact" id="expensesList" style="max-height: 215px; overflow-y: auto;">
+            <li><div class="skeleton" style="height:28px;border-radius:4px;"></div></li>
+            <li><div class="skeleton" style="height:28px;border-radius:4px;"></div></li>
+          </ul>
+        </div>
       </div>
     </div>
 
@@ -199,9 +344,15 @@
   <div class="sd-section-title">Quick Actions</div>
   <div class="row g-3 mb-3">
     <div class="col-6 col-md-3">
-      <a href="{{ url_for('booking.view_test_booking') }}" class="qa-btn qa-btn-lg qa-blue d-flex w-100">
+      <a href="{{ url_for('booking.view_test_booking') }}" class="qa-btn qa-btn-lg qa-green d-flex w-100">
         <i class="bi bi-clipboard-plus-fill"></i>
         <span>Test Booking</span>
+      </a>
+    </div>
+    <div class="col-6 col-md-3">
+      <a href="{{ url_for('booking.view_view_booking') }}" class="qa-btn qa-btn-lg qa-teal d-flex w-100">
+        <i class="bi bi-list-check"></i>
+        <span>View Booking</span>
       </a>
     </div>
     <div class="col-6 col-md-3">
@@ -210,17 +361,10 @@
         <span>Expense</span>
       </a>
     </div>
-    <!-- Row 3 medium buttons in same row on mobile → break on md -->
     <div class="col-6 col-md-3">
-      <a href="{{ url_for('transactions.view_referral_share') }}" class="qa-btn qa-btn-md qa-indigo d-flex w-100 h-100">
+      <a href="{{ url_for('transactions.view_referral_share') }}" class="qa-btn qa-btn-lg qa-indigo d-flex w-100">
         <i class="bi bi-person-check-fill"></i>
         <span>Referral Share</span>
-      </a>
-    </div>
-    <div class="col-6 col-md-3">
-      <a href="{{ url_for('booking.view_view_booking') }}" class="qa-btn qa-btn-md qa-teal d-flex w-100 h-100">
-        <i class="bi bi-list-check"></i>
-        <span>View Booking</span>
       </a>
     </div>
   </div>
@@ -235,11 +379,17 @@
       <div class="sd-card">
         <div class="sd-card-header">
           <span class="sd-card-title"><i class="bi bi-file-medical me-1 text-primary"></i> Films Condition</span>
+          <a href="{{ url_for('booking.view_films_inventory_audit') }}" class="sd-card-link">Manage →</a>
         </div>
         <div class="sd-accent-bar" style="background:#4e73df;"></div>
         <div class="films-num" id="filmsBalance">—</div>
-        <div class="films-label">Sheets in Printer (Today)</div>
+        <div class="films-label">Sheets in Printer (Live Balance)</div>
         <div class="films-packet" id="filmsPacket"></div>
+        <div class="mt-3">
+          <button type="button" class="btn btn-success btn-sm fw-semibold shadow-sm px-3" id="btnDashAddFilms">
+            <i class="bi bi-plus-circle me-1"></i>Add Films
+          </button>
+        </div>
       </div>
     </div>
 
@@ -325,40 +475,186 @@
     return 'Rs. ' + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
   }
 
-  // ── Dues list ──
+  function escDash(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // ── Dues list (compact, latest 10) ──
   function renderDues(dues) {
     var el = document.getElementById('duesList');
     if (!dues || dues.length === 0) {
-      el.innerHTML = '<li><div class="sd-empty"><i class="bi bi-check-circle"></i>No outstanding dues</div></li>';
+      el.innerHTML = '<li><div class="sd-empty py-3"><i class="bi bi-check-circle"></i>No outstanding dues</div></li>';
       return;
     }
-    el.innerHTML = dues.map(function (d) {
+    el.innerHTML = dues.slice(0, 10).map(function (d) {
+      var transferPill = '';
+      if (d.is_transferred_out) {
+        transferPill = '<span class="badge bg-warning text-dark" style="font-size:0.68rem; padding:2px 5px;">Tr Out</span>';
+      } else if (d.is_transferred_in) {
+        transferPill = '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.68rem; padding:2px 5px;">Tr In</span>';
+      }
+
       return '<li>' +
-        '<span class="patient" title="' + (d.patient_name || '') + '">' + (d.patient_name || '—') + '</span>' +
-        '<span class="meta">' + (d.mr_no || '') + ' &bull; ' + (d.date || '') + '</span>' +
-        '<span class="amount">' + fmtMoney(d.due_amount) + '</span>' +
-        '</li>';
+        '<div class="d-flex align-items-start justify-content-between w-100 min-w-0 gap-2">' +
+          '<div class="d-flex align-items-start gap-2 min-w-0 flex-grow-1">' +
+            '<span class="badge bg-light text-primary border font-monospace flex-shrink-0" style="font-size:0.78rem; padding:2px 6px;">#' + (d.display_booking_id || d.booking_id) + '</span>' +
+            '<div class="min-w-0 flex-grow-1">' +
+              '<div class="d-flex align-items-center gap-1 min-w-0">' +
+                '<span class="patient text-dark fw-bold text-truncate" style="font-size:0.90rem;" title="' + escDash(d.patient_name) + '">' + escDash(d.patient_name || '—') + '</span>' +
+                transferPill +
+              '</div>' +
+              '<div class="text-muted text-truncate" style="font-size:0.76rem; line-height:1.3;">' +
+                '<i class="bi bi-person me-1"></i>' + escDash(d.created_by || 'Staff') + ' &bull; ' + escDash(d.date || '') +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<span class="amount text-danger fw-bold flex-shrink-0" style="font-size:0.92rem;">' + fmtMoney(d.due_amount) + '</span>' +
+        '</div>' +
+      '</li>';
     }).join('');
   }
 
-  // ── Today's expenses ──
-  function renderExpenses(total) {
+  // ── Transfers Card: Transferred In (Left, flashing if pending queue) | Transferred Out (Right) ──
+  function renderTransfers(trIn, trOut) {
+    var inEl = document.getElementById('transfersInList');
+    var outEl = document.getElementById('transfersOutList');
+    var pendBadge = document.getElementById('pendingTransfersBadge');
+
+    var inList = Array.isArray(trIn) ? trIn.slice(0, 5) : [];
+    var outList = Array.isArray(trOut) ? trOut.slice(0, 5) : [];
+
+    var pendingCount = inList.filter(function (x) { return x.is_queued === false; }).length;
+    if (pendBadge) {
+      if (pendingCount > 0) {
+        pendBadge.textContent = pendingCount + ' Pending Queue';
+        pendBadge.classList.remove('d-none');
+      } else {
+        pendBadge.classList.add('d-none');
+      }
+    }
+
+    if (inEl) {
+      if (inList.length === 0) {
+        inEl.innerHTML = '<li><div class="sd-empty py-3" style="font-size:0.84rem;"><i class="bi bi-inbox" style="font-size:1.3rem;"></i>No incoming transfers</div></li>';
+      } else {
+        inEl.innerHTML = inList.map(function (t) {
+          var isPending = (t.is_queued === false);
+          var rowCls = isPending ? 'sd-tr-item-flash' : '';
+          var dueChip = Number(t.due_amount || 0) > 0.01
+            ? '<span class="badge bg-danger text-white" style="font-size:0.68rem; padding:2px 6px;">Due ' + fmtMoney(t.due_amount) + '</span>'
+            : '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.68rem; padding:2px 6px;">Paid</span>';
+          var queueAction = isPending
+            ? '<a href="/booking/appointments-transfers?tab=Transferred&highlight=' + encodeURIComponent(t.booking_id) + '" class="badge bg-warning text-dark text-decoration-none fw-bold" style="font-size:0.70rem; padding:3px 7px;" title="Open in Appointments & Transfers to Add to Queue"><i class="bi bi-plus-circle-fill me-1"></i>Queue →</a>'
+            : '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.68rem; padding:2px 6px;">In Queue</span>';
+
+          return '<li class="' + rowCls + '">' +
+            '<div class="w-100 min-w-0">' +
+              '<div class="d-flex align-items-center justify-content-between gap-1">' +
+                '<div class="d-flex align-items-center gap-1 min-w-0">' +
+                  '<span class="badge bg-light text-info-emphasis border font-monospace flex-shrink-0" style="font-size:0.76rem; padding:2px 5px;">#' + (t.display_booking_id || t.booking_id) + '</span>' +
+                  '<span class="patient text-dark fw-bold text-truncate" style="font-size:0.88rem;" title="' + escDash(t.patient_name) + '">' + escDash(t.patient_name) + '</span>' +
+                '</div>' +
+                queueAction +
+              '</div>' +
+              '<div class="text-muted text-truncate mt-1" style="font-size:0.76rem; line-height:1.3;" title="' + escDash(t.tests_summary) + '">' +
+                '<i class="bi bi-building me-1"></i>From <strong>' + escDash(t.from_branch) + '</strong> &bull; ' + escDash(t.tests_summary) +
+              '</div>' +
+              '<div class="d-flex align-items-center justify-content-between gap-1 mt-1" style="font-size:0.74rem;">' +
+                '<span class="text-muted font-monospace">' + escDash(t.date_time) + '</span>' +
+                dueChip +
+              '</div>' +
+            '</div>' +
+          '</li>';
+        }).join('');
+      }
+    }
+
+    if (outEl) {
+      if (outList.length === 0) {
+        outEl.innerHTML = '<li><div class="sd-empty py-3" style="font-size:0.84rem;"><i class="bi bi-inbox" style="font-size:1.3rem;"></i>No outgoing transfers</div></li>';
+      } else {
+        outEl.innerHTML = outList.map(function (t) {
+          var qPill = (t.dest_is_queued === false)
+            ? '<span class="badge bg-warning text-dark" style="font-size:0.68rem; padding:2px 6px;">Pending</span>'
+            : '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.68rem; padding:2px 6px;">In Queue</span>';
+          var heldChip = Number(t.cash_held || 0) > 0
+            ? '<span class="text-success fw-semibold">Held ' + fmtMoney(t.cash_held) + '</span>'
+            : '<span class="text-muted">Rs. 0 held</span>';
+
+          return '<li>' +
+            '<div class="w-100 min-w-0">' +
+              '<div class="d-flex align-items-center justify-content-between gap-1">' +
+                '<div class="d-flex align-items-center gap-1 min-w-0">' +
+                  '<span class="badge bg-light text-warning-emphasis border font-monospace flex-shrink-0" style="font-size:0.76rem; padding:2px 5px;">#' + (t.display_booking_id || t.booking_id) + '</span>' +
+                  '<span class="patient text-dark fw-bold text-truncate" style="font-size:0.88rem;" title="' + escDash(t.patient_name) + '">' + escDash(t.patient_name) + '</span>' +
+                '</div>' +
+                qPill +
+              '</div>' +
+              '<div class="text-muted text-truncate mt-1" style="font-size:0.76rem; line-height:1.3;" title="' + escDash(t.tests_summary) + '">' +
+                '<i class="bi bi-arrow-right me-1"></i>To <strong>' + escDash(t.to_branch) + '</strong> &bull; ' + escDash(t.tests_summary) +
+              '</div>' +
+              '<div class="d-flex align-items-center justify-content-between gap-1 mt-1" style="font-size:0.74rem;">' +
+                '<span class="text-muted font-monospace">' + escDash(t.date_time) + '</span>' +
+                heldChip +
+              '</div>' +
+            '</div>' +
+          '</li>';
+        }).join('');
+      }
+    }
+  }
+
+  // ── Today's expenses & itemized breakdown ──
+  function renderExpenses(total, expenses) {
     var el = document.getElementById('expenseTotal');
     el.className = 'sd-big-num';
     el.textContent = fmtMoney(total);
     var today = new Date();
     document.getElementById('expenseDate').textContent =
       today.toLocaleDateString('en-PK', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+
+    var listEl = document.getElementById('expensesList');
+    var countEl = document.getElementById('expenseCount');
+    if (!listEl) return;
+
+    if (!expenses || expenses.length === 0) {
+      if (countEl) countEl.textContent = '0 entries';
+      listEl.innerHTML = '<li><div class="sd-empty text-muted py-2"><i class="bi bi-check-circle me-1"></i>No expenses recorded today</div></li>';
+      return;
+    }
+
+    if (countEl) countEl.textContent = expenses.length + ' ' + (expenses.length === 1 ? 'entry' : 'entries');
+    listEl.innerHTML = expenses.map(function (e) {
+      var approver = e.created_by ? (' <span class="badge bg-secondary bg-opacity-25 text-body small ms-1" style="font-size:0.7rem;">Approved by: ' + (e.approved_by || e.created_by) + '</span>') : '';
+      var recipient = e.paid_to ? (' &bull; Paid to: ' + e.paid_to) : '';
+      var desc = e.description ? (' &bull; ' + e.description) : '';
+      return '<li class="py-1 px-2 border-bottom d-flex align-items-center justify-content-between">' +
+        '<div class="d-flex flex-column text-truncate me-2" style="max-width: 70%;">' +
+          '<div class="fw-semibold text-truncate small">' + (e.expense_head || 'Expense') + approver + '</div>' +
+          '<div class="text-muted" style="font-size:0.72rem;">' + (e.payment_method || 'Cash') + recipient + desc + '</div>' +
+        '</div>' +
+        '<span class="text-danger fw-bold small text-nowrap">− ' + fmtMoney(e.amount) + '</span>' +
+        '</li>';
+    }).join('');
   }
 
   // ── Films ──
-  function renderFilms(balance, lastPacket) {
+  function renderFilms(balance, lastPacketDate, lastPacket) {
     document.getElementById('filmsBalance').textContent = balance !== null && balance !== undefined ? balance : '—';
     var pkt = document.getElementById('filmsPacket');
-    if (lastPacket) {
-      pkt.innerHTML = '<i class="bi bi-box-seam-fill"></i> Last packet inserted: ' + lastPacket;
+    if (lastPacket && lastPacket.date) {
+      var pktIdBadge = lastPacket.packet_id
+        ? ' &bull; <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style="font-size:0.74rem;">ID #' + escDash(lastPacket.packet_id) + '</span>'
+        : '';
+      pkt.innerHTML =
+        '<div class="d-flex flex-column gap-1 mt-1" style="font-size:0.82rem;">' +
+          '<div><i class="bi bi-box-seam-fill text-warning me-1"></i>Last packet: <strong>' + escDash(lastPacket.date) + '</strong> <span class="text-muted">&bull; ' + escDash(lastPacket.time || '') + '</span></div>' +
+          '<div><i class="bi bi-person-fill text-info me-1"></i>By: <strong>' + escDash(lastPacket.inserted_by || 'Staff') + '</strong>' + pktIdBadge + '</div>' +
+        '</div>';
+    } else if (lastPacketDate) {
+      pkt.innerHTML = '<i class="bi bi-box-seam-fill text-warning me-1"></i> Last packet inserted: ' + escDash(lastPacketDate);
     } else {
-      pkt.innerHTML = '<i class="bi bi-info-circle"></i> No packet inserted today';
+      pkt.innerHTML = '<i class="bi bi-info-circle me-1"></i> No packet inserted yet';
     }
   }
 
@@ -371,9 +667,11 @@
     }
     el.innerHTML = results.map(function (r) {
       return '<li>' +
-        '<span class="patient" title="' + (r.patient_name || '') + '">' + (r.patient_name || '—') + '</span>' +
-        '<span class="meta">' + (r.mr_no || '') + '</span>' +
-        '<span class="meta">' + (r.updated_at || '') + '</span>' +
+        '<div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">' +
+          '<span class="badge bg-light text-success border font-monospace px-1.5 py-0.5 flex-shrink-0" style="font-size:0.75rem; font-weight:700; letter-spacing:0.3px;">#' + (r.display_booking_id || r.booking_id) + '</span>' +
+          '<span class="patient text-dark fw-bold text-truncate" title="' + (r.patient_name || '') + '">' + (r.patient_name || '—') + '</span>' +
+        '</div>' +
+        '<span class="meta font-monospace text-muted" style="font-size:0.75rem;">' + (r.updated_at || '') + '</span>' +
         '</li>';
     }).join('');
   }
@@ -400,27 +698,83 @@
   }
 
   // ── Fetch summary ──
-  fetch('/admin/staff/dashboard/summary')
-    .then(function (r) {
-      if (!r.ok) throw new Error('Network error: ' + r.status);
-      return r.json();
-    })
-    .then(function (d) {
-      renderDues(d.dues);
-      renderExpenses(d.today_expense_total);
-      renderFilms(d.films_balance, d.last_packet_date);
-      renderResults(d.recent_results);
-      renderRecentBookings(d.recent_bookings);
-    })
-    .catch(function (err) {
-      console.error('Staff dashboard fetch failed:', err);
-      ['duesList', 'resultsList'].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) el.innerHTML = '<li><div class="sd-empty" style="color:#e74a3b;"><i class="bi bi-exclamation-triangle"></i>Failed to load</div></li>';
+  function loadStaffSummary() {
+    fetch('/admin/staff/dashboard/summary')
+      .then(function (r) {
+        if (!r.ok) throw new Error('Network error: ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        renderDues(d.dues);
+        renderTransfers(d.transfers_in, d.transfers_out);
+        renderExpenses(d.today_expense_total, d.today_expenses);
+        renderFilms(d.films_balance, d.last_packet_date, d.last_packet);
+        renderResults(d.recent_results);
+        renderRecentBookings(d.recent_bookings);
+      })
+      .catch(function (err) {
+        console.error('Staff dashboard fetch failed:', err);
+        ['duesList', 'resultsList', 'transfersInList', 'transfersOutList'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.innerHTML = '<li><div class="sd-empty" style="color:#e74a3b;"><i class="bi bi-exclamation-triangle"></i>Failed to load</div></li>';
+        });
+        var expEl = document.getElementById('expenseTotal');
+        if (expEl) { expEl.className = 'sd-big-num text-danger'; expEl.textContent = 'Error'; }
       });
-      var expEl = document.getElementById('expenseTotal');
-      if (expEl) { expEl.className = 'sd-big-num text-danger'; expEl.textContent = 'Error'; }
+  }
+  loadStaffSummary();
+
+  // Gentle live refresh every 12s while visible so newly transferred-in cases flash immediately
+  setInterval(function () {
+    if (document.visibilityState === 'visible') {
+      loadStaffSummary();
+    }
+  }, 12000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') loadStaffSummary();
+  });
+
+  // Quick Add Films from Dashboard
+  var btnAddFilms = document.getElementById('btnDashAddFilms');
+  if (btnAddFilms) {
+    btnAddFilms.addEventListener('click', function () {
+      Swal.fire({
+        title: '<span class="text-success"><i class="bi bi-plus-circle me-1"></i>Add Films to Inventory</span>',
+        html: '<div class="text-start small">' +
+              '<label class="form-label fw-bold mb-1">Number of Films (Sheets) <span class="text-danger">*</span></label>' +
+              '<input type="number" id="swalDashFilmQty" class="form-control form-control-sm mb-2" min="1" placeholder="e.g. 100">' +
+              '<label class="form-label fw-bold mb-1">Reason / Note (Optional)</label>' +
+              '<input type="text" id="swalDashFilmReason" class="form-control form-control-sm" placeholder="e.g. New packet inserted">' +
+              '</div>',
+        showCancelButton: true,
+        confirmButtonColor: '#198754',
+        confirmButtonText: '<i class="bi bi-check-lg me-1"></i>Add Films',
+        showLoaderOnConfirm: true,
+        preConfirm: function () {
+          var qty = parseInt(document.getElementById('swalDashFilmQty').value, 10);
+          var reason = (document.getElementById('swalDashFilmReason').value || '').trim();
+          if (!qty || qty <= 0) {
+            Swal.showValidationMessage('Please enter a valid number of films.');
+            return false;
+          }
+          return axios.post('/booking/inventory/', {
+            quantity: qty,
+            transaction_type: 'IN',
+            reason: reason || 'Added from Dashboard'
+          }).then(function (res) { return res.data; })
+            .catch(function (err) {
+              Swal.showValidationMessage(err.response?.data?.message || err.message || 'Failed to add films');
+            });
+        },
+        allowOutsideClick: function () { return !Swal.isLoading(); }
+      }).then(function (r) {
+        if (r.isConfirmed && r.value) {
+          if (typeof showToastMessage === 'function') showToastMessage('success', r.value.message || 'Films added!');
+          loadStaffSummary();
+        }
+      });
     });
+  }
 })();
 </script>
 {% endblock %}

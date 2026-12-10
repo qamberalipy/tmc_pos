@@ -14,32 +14,98 @@
 }
 *{box-sizing:border-box}
 body{margin:0;background:#dcdfe2;font-family:'Segoe UI',Arial,sans-serif;color:#1c1c1c;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:100vh}
-.sticker{position:relative;width:5.12in;height:4.12in;background:#fff;overflow:hidden;display:flex;flex-direction:column}
-.sticker-inner{width:calc(100% - 0.34in);height:calc(100% - 0.3in);margin:0.15in auto 0;display:flex;flex-direction:column}
-.banner{background:#7a1f2b;color:#fff;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;border-radius:3px}
-.banner .name{font-size:20px;font-weight:800}
-.body-content{flex:1;padding:8px 2px 0;display:flex;flex-direction:column;font-size:15px}
-.test-name-bar{border:1.5px solid #7a1f2b;border-radius:3px;padding:6px 10px;font-size:15px;font-weight:700;color:#7a1f2b;margin-bottom:8px;text-align:center;max-height:2.2em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.printed{font-size:11px;color:#777;text-align:right;margin-top:auto;padding-top:6px}
-.id-strip{display:flex;justify-content:space-between;border:1.5px solid #7a1f2b;border-radius:3px;padding:5px 10px;font-size:14px;margin-bottom:10px}
+.sticker{position:relative;width:5.12in;height:4.12in;background:#fff;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 18px rgba(0,0,0,0.18)}
+.sticker-inner{width:calc(100% - 0.30in);height:calc(100% - 0.24in);margin:0.12in auto;display:flex;flex-direction:column}
+.banner{background:#7a1f2b;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;border-radius:3px;flex-shrink:0}
+.banner .name{font-size:21px;font-weight:800;letter-spacing:0.2px}
+.body-content{flex:1;min-height:0;padding:8px 2px 0;display:flex;flex-direction:column;font-size:16.5px}
+
+/* Auto-wrapping & auto-scaling test bar (never truncates 3+ tests) */
+.test-name-bar{
+  border:1.5px solid #7a1f2b;
+  border-radius:3px;
+  padding:5px 8px;
+  font-size:14.5px;
+  line-height:1.25;
+  font-weight:700;
+  color:#7a1f2b;
+  margin-bottom:7px;
+  text-align:center;
+  white-space:normal;
+  word-break:break-word;
+  flex-shrink:0;
+}
+.test-name-bar.len-md{font-size:12.5px;padding:4px 8px}
+.test-name-bar.len-lg{font-size:11px;padding:4px 7px;line-height:1.2}
+.test-name-bar.len-xl{font-size:9.8px;padding:3px 6px;line-height:1.18}
+
+/* Single-line crisp ID & Date strip (never wraps to 2 lines) */
+.id-strip{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:6px;
+  border:1.5px solid #7a1f2b;
+  border-radius:3px;
+  padding:6px 10px;
+  font-size:12.5px;
+  margin-bottom:10px;
+  white-space:nowrap;
+  flex-shrink:0;
+}
 .id-strip b{color:#7a1f2b}
-.patient-block{margin-bottom:8px}
-.patient-block div{margin-bottom:4px}
-.patient-name-lg{font-size:20px;font-weight:800}
-.patient-name-lg .label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#7a1f2b;margin-bottom:1px}
+
+.patient-block{margin-bottom:7px;flex-shrink:0}
+.patient-block div{margin-bottom:5px;line-height:1.32}
+.patient-name-lg{font-size:23px;font-weight:800;line-height:1.15;margin-bottom:7px!important}
+.patient-name-lg .label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#7a1f2b;margin-bottom:2px}
 .patient-block b{color:#7a1f2b}
-.doctor-line{font-size:14px;margin-bottom:4px}
+.doctor-line{font-size:16px;margin-bottom:6px;line-height:1.3;flex-shrink:0}
 .doctor-line b{color:#7a1f2b}
-.due-tag{align-self:flex-start;margin-top:8px;color:#7a1f2b;border:1.5px solid #7a1f2b;font-size:12px;font-weight:700;padding:3px 10px;border-radius:3px;letter-spacing:0.5px}
-.footer{display:flex;flex-direction:column;align-items:center;border-top:2px solid #7a1f2b;padding-top:6px;margin-top:8px}
+
+/* Due badge + Printed On share one bottom row to keep barcode 100% safe inside 4.12in */
+.meta-bottom-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  margin-top:auto;
+  padding-top:4px;
+  flex-shrink:0;
+}
+.due-tag{
+  color:#7a1f2b;
+  border:1.5px solid #7a1f2b;
+  font-size:13px;
+  font-weight:800;
+  padding:3px 10px;
+  border-radius:3px;
+  letter-spacing:0.5px;
+  white-space:nowrap;
+}
+.printed{font-size:11.5px;color:#555;text-align:right;margin-left:auto;white-space:nowrap}
+
+.footer{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  border-top:1.5px solid #7a1f2b;
+  padding-top:6px;
+  margin-top:6px;
+  flex-shrink:0;
+}
 .barcode-wrap{display:flex;justify-content:center}
-.barcode-wrap svg{height:12mm}
-.barcode-id{font-size:10px;color:#7a1f2b;font-weight:700;margin-top:1px}
+.barcode-wrap svg{height:14.5mm}
+.barcode-id{font-size:12px;color:#7a1f2b;font-weight:700;margin-top:2px}
 .controls{text-align:center;margin-top:14px}
-button{padding:6px 10px;font-size:14px;background:#7a1f2b;color:#fff;border:none;border-radius:4px;cursor:pointer}
+button{padding:6px 12px;font-size:14px;background:#7a1f2b;color:#fff;border:none;border-radius:4px;cursor:pointer}
 </style>
 </head>
 <body>
+
+{%- set tests_text = (booking.tests | map(attribute='test_name') | select | join(' / ')) if booking.tests else 'N/A' -%}
+{%- set tlen = tests_text | length -%}
+{%- set tcls = 'len-xl' if tlen > 125 else ('len-lg' if tlen > 75 else ('len-md' if tlen > 40 else '')) -%}
 
 <div class="sticker">
   <div class="sticker-inner">
@@ -47,51 +113,46 @@ button{padding:6px 10px;font-size:14px;background:#7a1f2b;color:#fff;border:none
     <div class="banner">
       <div class="name">TMC Diagnostic Center</div>
       {% if booking.is_appointment %}
-      <div style="background:#fff;color:#7a1f2b;font-size:12px;font-weight:700;padding:2px 6px;border-radius:3px;letter-spacing:0.5px;">APPOINTMENT</div>
+      <div style="background:#fff;color:#7a1f2b;font-size:11px;font-weight:700;padding:2px 6px;border-radius:3px;letter-spacing:0.5px;">APPOINTMENT</div>
       {% endif %}
     </div>
 
     <div class="body-content">
 
-      <div class="test-name-bar">
-        {%- if booking.tests -%}
-          {{ booking.tests | map(attribute='test_name') | select | join(' / ') }}
-        {%- else -%}
-          N/A
-        {%- endif -%}
-      </div>
+      <div class="test-name-bar {{ tcls }}" id="testNameBar">{{ tests_text }}</div>
 
       <div class="id-strip">
-        <span><b>Booking ID:</b> {{ booking.booking_id or '-' }}</span>
-        <span><b>MR/Ref No:</b> {{ booking.mr_no or 'N/A' }}</span>
-        <span><b>Date Time:</b> {{ booking.booking_date or booking.printed_at or '-' }}</span>
+        <span><b>ID:</b> {{ booking.display_booking_id or booking.booking_id or '-' }}</span>
+        <span><b>MR:</b> {{ booking.mr_no or 'N/A' }}</span>
+        <span><b>Date:</b> {{ booking.booking_date or booking.printed_at or '-' }}</span>
       </div>
 
       <div class="patient-block">
         <div class="patient-name-lg"><span class="label">Pt. Name:</span>{{ booking.patient_name or '-' }}</div>
-        <div><b>Age:</b> {{ booking.age or '-' }} {{ booking.age_unit or 'Years' }} &nbsp; <b>Gender:</b> {{ booking.gender or '-' }}</div>
+        <div><b>Age:</b> {{ booking.age or '-' }} {{ booking.age_unit or 'Years' }} &nbsp;&nbsp; <b>Gender:</b> {{ booking.gender or '-' }}</div>
         <div><b>Contact No:</b> {{ booking.contact_no or '-' }}</div>
       </div>
 
-      <div class="doctor-line"><b>Refered Dr:</b> {{ booking.referred_by or 'Self' }}</div>
+      <div class="doctor-line"><b>Referred Dr:</b> {{ booking.referred_by or 'Self' }}</div>
 
-      {%- if booking.financials and booking.financials.balance and booking.financials.balance > 0 -%}
-      <div class="due-tag">DUE PENDING</div>
-      {%- endif -%}
-
-      <div class="printed">Printed On: {{ booking.printed_at or '' }}</div>
+      <div class="meta-bottom-row">
+        {%- if booking.financials and booking.financials.balance and booking.financials.balance > 0 -%}
+        <div class="due-tag">DP</div>
+        {%- endif -%}
+        <div class="printed">Printed On: {{ booking.printed_at or '' }}</div>
+      </div>
 
       <div class="footer">
         <div class="barcode-wrap">
           <svg class="barcode"
-            jsbarcode-value="{{ booking.booking_id }}"
-            jsbarcode-height="40"
-            jsbarcode-fontsize="10"
+            jsbarcode-value="{{ booking.display_booking_id or booking.booking_id }}"
+            jsbarcode-height="46"
+            jsbarcode-fontsize="12"
             jsbarcode-margin="0">
           </svg>
         </div>
-        <div id="barcode-fallback" style="display:none;text-align:center;font-size:11px;font-weight:700;letter-spacing:2px;color:#7a1f2b;">*{{ booking.booking_id }}*</div>
-        <div class="barcode-id">ID No: {{ booking.booking_id or '-' }}</div>
+        <div id="barcode-fallback" style="display:none;text-align:center;font-size:11px;font-weight:700;letter-spacing:2px;color:#7a1f2b;">*{{ booking.display_booking_id or booking.booking_id }}*</div>
+        <div class="barcode-id">ID No: {{ booking.display_booking_id or booking.booking_id or '-' }}</div>
       </div>
 
     </div>
@@ -110,6 +171,24 @@ button{padding:6px 10px;font-size:14px;background:#7a1f2b;color:#fff;border:none
     } catch (e) {
       document.getElementById('barcode-fallback').style.display = 'block';
     }
+
+    // Safety auto-shrink if 4+ extremely long tests would push the footer down
+    const bar = document.getElementById('testNameBar');
+    const stickerInner = document.querySelector('.sticker-inner');
+    const bodyEl = document.querySelector('.body-content');
+    const ptNameEl = document.querySelector('.patient-name-lg');
+    if (bar && stickerInner) {
+      let sz = parseFloat(window.getComputedStyle(bar).fontSize);
+      while (stickerInner.scrollHeight > stickerInner.clientHeight && sz > 8.5) {
+        sz -= 0.5;
+        bar.style.fontSize = sz + 'px';
+      }
+      if (stickerInner.scrollHeight > stickerInner.clientHeight && bodyEl && ptNameEl) {
+        bodyEl.style.fontSize = '14.5px';
+        ptNameEl.style.fontSize = '19.5px';
+      }
+    }
+
     window.print();
   });
 </script>

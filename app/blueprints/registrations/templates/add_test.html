@@ -41,8 +41,12 @@
 
             <label class="my-2">Charge</label>
             <input type="text" class="form-control" id="charge" name="charge">
+
+            <label class="my-2">Max Discounted Price (Floor)</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="max_discounted_price" name="max_discounted_price" placeholder="Lowest allowed price after discount (optional)">
+            <small class="text-muted">If staff discounts below this price, the case is allowed but sent to Admin for review.</small>
             
-            <label class="my-2">Required Days</label>
+            <label class="my-2 d-block">Required Days</label>
             <input type="number" class="form-control" id="required_days" name="required_days">
           </div>
           <div class="col-lg-6 col-md-6 col-sm-12 col-xl-6">
@@ -78,6 +82,7 @@
             department_id: $("#department_name").val() || null,
             category: $("#test_category").val(),
             charges: $("#charge").val().trim(),
+            max_discounted_price: $("#max_discounted_price").val().trim(),
             required_days: $("#required_days").val().trim(),
             sequence_no: $("#sequence").val().trim(),
             no_of_films: $("#no_of_films").val().trim(),
@@ -90,6 +95,10 @@
         }
         if (!payload.charges) {
             showToastMessage("error", "Charges are required!");
+            return;
+        }
+        if (payload.max_discounted_price !== "" && parseFloat(payload.max_discounted_price) > parseFloat(payload.charges)) {
+            showToastMessage("error", "Max Discounted Price cannot exceed Charges!");
             return;
         }
         if (!payload.required_days) {

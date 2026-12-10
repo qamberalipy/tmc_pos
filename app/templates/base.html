@@ -3,6 +3,58 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <script>
+    (function () {
+      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      if (csrfToken && window.fetch) {
+        var origFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+          init = init || {};
+          var method = (init.method || (input && input.method) || 'GET').toUpperCase();
+          var isStateChanging = ['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(method) !== -1;
+          var urlStr = typeof input === 'string' ? input : (input && input.url) || '';
+          var isSameOrigin = !/^https?:\/\//i.test(urlStr) || urlStr.indexOf(window.location.origin) === 0;
+          if (isStateChanging && isSameOrigin) {
+            if (init.headers instanceof Headers) {
+              if (!init.headers.has('X-CSRFToken')) init.headers.set('X-CSRFToken', csrfToken);
+            } else {
+              init.headers = Object.assign({}, init.headers || {});
+              if (!init.headers['X-CSRFToken'] && !init.headers['x-csrftoken']) {
+                init.headers['X-CSRFToken'] = csrfToken;
+              }
+            }
+          }
+          return origFetch(input, init);
+        };
+      }
+    })();
+  </script>
+  {% if session_user_id and session_nonce %}
+  <script>
+    (function () {
+      var nonce = {{ session_nonce|tojson }};
+      var justLoggedIn = {{ session_just_logged_in|tojson }};
+      try {
+        if (justLoggedIn) {
+          sessionStorage.setItem('tmc_auth_nonce', nonce);
+        } else if (sessionStorage.getItem('tmc_auth_nonce') !== nonce) {
+          window.location.replace('/logout');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  {% endif %}
+  <!-- Anti-flicker: apply saved theme before any CSS renders (technicians and staff always use light mode) -->
+  <script>
+    (function () {
+      var role = "{{ session_user_role or '' }}";
+      var forceLight = (role === "techician" || role === "staff");
+      var t = forceLight ? 'light' : (localStorage.getItem('tmc_theme') || 'light');
+      document.documentElement.setAttribute('data-bs-theme', t);
+    })();
+  </script>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon/favicon-96x96.png') }}"
     sizes="96x96" />
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon/favicon.svg') }}" />
@@ -15,7 +67,12 @@
     integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
     integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% if session_user_role == 'admin' %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  {% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10.1">
   <link rel="stylesheet" type="text/css"
     href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/css/toastr.min.css">
   <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.5/dist/sweetalert2.min.css" rel="stylesheet">
@@ -23,6 +80,9 @@
   {% block stylesheets %}
   {% endblock %}
   <style>
+    body.no-sidebar-layout #main {
+      margin-left: 0 !important;
+    }
     @media (max-width: 575.98px) {
       .header .logo img { width: 130px; height: auto; }
       #shiftUIContainer { padding: 4px !important; gap: 2px; }
@@ -33,41 +93,105 @@
   </style>
 </head>
 
-<body>
+<body class="{{ 'no-sidebar-layout' if session_user_role == 'techician' else ('admin-console-theme' if session_user_role == 'admin' else '') }}">
+
+  {% if session_user_role == 'admin' %}
+  <!-- Ultra-Lightweight Architectural Glass Canvas (160x100 low-cost optical SVG — Zero CSS Gradients, 60fps smooth) -->
+  <div class="admin-glass-backdrop" aria-hidden="true">
+    <svg class="admin-glass-svg" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="agSoftBlur" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="11" />
+        </filter>
+      </defs>
+      <g filter="url(#agSoftBlur)">
+        <circle class="ag-orb-1" cx="24" cy="16" r="28" />
+        <circle class="ag-orb-2" cx="136" cy="21" r="32" />
+        <circle class="ag-orb-3" cx="84" cy="60" r="34" />
+        <circle class="ag-orb-4" cx="20" cy="88" r="26" />
+        <circle class="ag-orb-5" cx="142" cy="86" r="28" />
+      </g>
+    </svg>
+  </div>
+  {% endif %}
 
   <header id="header" class="header fixed-top d-flex align-items-center">
 
-    <div class="d-flex align-items-center justify-content-between">
-      <a href="#" class="logo d-flex align-items-center">
-        <img src="{{ url_for('static', filename='fulllogo.png') }}" alt="logo" width="200px" height="40px">
-      </a>
+    <div class="d-flex align-items-center header-left-brand">
+      {% if session_user_role != 'techician' %}
       <i class="bi bi-list toggle-sidebar-btn"></i>
+      {% endif %}
+      <a href="{{ url_for('booking.view_technician_drive') if session_user_role == 'techician' else '#' }}" class="logo d-flex align-items-center">
+        <img src="{{ url_for('static', filename='fulllogo.png') }}" alt="logo" height="40">
+      </a>
+      {% if session_user_role == 'techician' and request.endpoint != 'booking.view_technician_drive' %}
+      <a href="{{ url_for('booking.view_technician_drive') }}"
+         class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 ms-2 ms-sm-3 fw-semibold shadow-sm"
+         style="border-radius: 8px; padding: 5px 11px; white-space: nowrap;">
+        <i class="bi bi-folder2-open"></i>
+        <span class="d-none d-sm-inline">Workspace</span>
+      </a>
+      {% endif %}
+      {% if session.get('user_role') == 'admin' %}
+      <a href="{{ url_for('booking.view_case_statuses') }}"
+         class="admin-header-action-btn d-inline-flex align-items-center gap-2 ms-3"
+         title="Open Master Case Status Directory">
+        <i class="bi bi-clipboard2-pulse"></i>
+        <span class="d-none d-md-inline">Case Statuses</span>
+      </a>
+      <a href="{{ url_for('admin.view_approvals') }}"
+         id="globalAdminApprovalsBtn"
+         class="admin-header-action-btn d-inline-flex align-items-center gap-2 ms-2"
+         title="Global Approvals across ALL branches">
+        <i class="bi bi-shield-check"></i>
+        <span class="d-none d-md-inline">Approvals</span>
+        <span class="admin-header-approvals-badge d-none" id="globalApprovalsBadge">0</span>
+      </a>
+      <div class="admin-global-search-wrap ms-2" id="adminGlobalSearchWrap">
+        <i class="bi bi-search ags-icon"></i>
+        <input type="text" id="adminGlobalSearchInput" class="admin-global-search-input"
+               placeholder="Search BK, REF, EXP, MR, phone..." autocomplete="off" spellcheck="false"
+               aria-label="Master Search across all branches">
+        <button type="button" class="ags-clear-btn d-none" id="adminGlobalSearchClear" aria-label="Clear search">&times;</button>
+        <kbd class="ags-kbd d-none d-xl-inline-flex">Ctrl K</kbd>
+        <div class="admin-global-search-dropdown d-none" id="adminGlobalSearchDropdown" role="listbox"></div>
+      </div>
+      {% endif %}
     </div>
 
     <nav class="header-nav ms-auto">
       <ul class="d-flex align-items-center">
+        {% if session.get('user_id') and session.get('user_role') in ('admin', 'staff', 'techician') %}
+        <li class="nav-item me-2 d-none" id="globalLowFilmNavWrap">
+          <a href="#" id="globalLowFilmPill" class="global-low-film-pill" title="Low Printer Films Alert">
+            <i class="bi bi-printer-fill"></i>
+            <span id="globalLowFilmPillText">Low Films</span>
+          </a>
+        </li>
+        {% endif %}
         {% if session.get('user_role') == 'admin' %}
         <li class="nav-item me-3">
-          <div class="input-group input-group-sm">
-            <span class="input-group-text bg-light border-end-0">
-              <i class="bi bi-building text-primary"></i>
+          <div class="input-group input-group-sm admin-branch-switcher">
+            <span class="input-group-text border-end-0">
+              <i class="bi bi-building"></i>
             </span>
             <select id="globalBranchSwitcher" class="form-select form-select-sm border-start-0"
-              style="min-width: 180px; font-weight: 500;">
+              style="min-width: 185px; font-weight: 500;">
               <option value="" disabled>Switch Branch...</option>
             </select>
           </div>
         </li>
         {% endif %}
 
-        {% if session.get('user_id') and session.get('user_role') == 'staff' %}
-        <li class="nav-item d-flex align-items-center me-4">
+        {% if session.get('user_id') and session.get('user_role') in ('staff', 'techician') %}
+        <li class="nav-item d-flex align-items-center {{ 'me-4' if session.get('user_role') == 'staff' else 'me-2 me-sm-3' }}">
           
-          <div class="me-3 text-end d-none d-md-block border-end pe-3">
+          <div class="{{ 'me-3 border-end pe-3' if session.get('user_role') == 'staff' else 'me-2 border-end pe-2 pe-sm-3' }} text-end d-none d-sm-block">
             <div id="liveClock" class="fw-bold text-dark" style="font-size: 0.9rem; line-height: 1;">--:--:--</div>
             <div id="liveDate" class="text-muted mt-1" style="font-size: 0.75rem; line-height: 1;">---</div>
           </div>
 
+          {% if session.get('user_role') == 'staff' %}
           <div id="shiftUIContainer" class="d-flex align-items-center bg-light p-1 rounded border">
             <div id="shiftLoader" class="px-2 text-primary">
                 <span class="spinner-border spinner-border-sm" role="status"></span>
@@ -86,12 +210,16 @@
               <i class="bi bi-stop-circle me-0 me-sm-1"></i><span class="d-none d-sm-inline">End Shift</span>
             </button>
           </div>
+          {% endif %}
 
         </li>
         {% endif %}
+
         <li class="nav-item dropdown pe-3">
           <a class="nav-link nav-profile d-flex align-items-center pe-0" href="#" data-bs-toggle="dropdown">
-            <img src="https://dummyimage.com/400x400/444444/d3d3d3.png" alt="avatar" class="rounded-circle">
+            <div class="user-avatar-badge rounded-circle d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width: 34px; height: 34px; min-width: 34px; min-height: 34px; max-width: 34px; max-height: 34px; font-weight: 700; font-size: 0.9rem; {{ 'background: #0f172a; border: 1px solid #334155;' if session_user_role == 'admin' else 'background: linear-gradient(135deg, #2563eb, #1e40af); box-shadow: 0 2px 6px rgba(37,99,235,0.25);' }}">
+              {{ (session_user_name or 'U')[0]|upper }}
+            </div>
             <span class="text-capitalize d-none d-md-block dropdown-toggle ps-2">{{ session_user_name }}</span>
           </a>
           <ul class="dropdown-menu dropdown-menu-end dropdown-menu-arrow profile">
@@ -123,32 +251,52 @@
     </nav>
   </header>
 
-  <aside id="sidebar" class="sidebar">
+  {% if session_user_role != 'techician' %}
+  <aside id="sidebar" class="sidebar {{ 'staff-sidebar-lg' if session_user_role == 'staff' else '' }}">
+
     <ul class="sidebar-nav" id="sidebar-nav">
 
       {% for item in menu %}
+      {% if item.get('section_heading') %}
+      <li class="nav-heading">{{ item.section_heading }}</li>
+      {% endif %}
       <li class="nav-item {{ item.get('css_class', '') }}">
 
         {% if item.endpoint %}
+        {% set is_active = (request.endpoint == item.endpoint) or (item.endpoint != '#' and request.path == url_for(item.endpoint)) %}
         <a href="{{ url_for(item.endpoint) if item.endpoint != '#' else '#' }}"
-          class="nav-link {{ 'active' if request.endpoint == item.endpoint else '' }}">
+          class="nav-link {{ 'active' if is_active else '' }}">
           <i class="bi {{ item.icon }}"></i>
           <span>{{ item.label }}</span>
+          {% if is_active %}
+          <span class="active-nav-dot ms-auto"></span>
+          {% endif %}
         </a>
         {% else %}
-        <a class="nav-link collapsed" data-bs-toggle="collapse" href="#menu{{ loop.index }}" role="button">
+        {% set active_child = false %}
+        {% for sub in item.children %}
+          {% if request.endpoint == sub.endpoint or (sub.endpoint != '#' and request.path == url_for(sub.endpoint)) %}
+            {% set active_child = true %}
+          {% endif %}
+        {% endfor %}
+
+        <a class="nav-link {{ '' if active_child else 'collapsed' }} {{ 'has-active-child' if active_child else '' }}" data-bs-toggle="collapse" href="#menu{{ loop.index }}" role="button" aria-expanded="{{ 'true' if active_child else 'false' }}">
           <i class="bi {{ item.icon }}"></i>
           <span>{{ item.label }}</span>
-          <i class="bi bi-chevron-down ms-auto"></i>
+          <i class="bi bi-chevron-down ms-auto sidebar-chevron"></i>
         </a>
 
-        <ul class="collapse" id="menu{{ loop.index }}" data-bs-parent="#sidebar-nav">
+        <ul class="collapse {{ 'show' if active_child else '' }}" id="menu{{ loop.index }}" data-bs-parent="#sidebar-nav">
           {% for sub in item.children %}
+          {% set is_sub_active = (request.endpoint == sub.endpoint) or (sub.endpoint != '#' and request.path == url_for(sub.endpoint)) %}
           <li>
             <a href="{{ url_for(sub.endpoint) if sub.endpoint != '#' else '#' }}"
-              class="nav-link {{ 'active' if request.endpoint == sub.endpoint else '' }}">
+              class="nav-link {{ 'active' if is_sub_active else '' }}">
               <i class="bi {{ sub.icon }}"></i>
               <span>{{ sub.label }}</span>
+              {% if is_sub_active %}
+              <span class="active-nav-dot ms-auto"></span>
+              {% endif %}
             </a>
           </li>
           {% endfor %}
@@ -156,21 +304,45 @@
         {% endif %}
       </li>
       {% endfor %}
-
-      <li class="nav-heading">Settings</li>
-      <li class="nav-item">
-        <a href="{{ url_for('users.profile') }}" class="nav-link">
-          <i class="bi bi-gear"></i>
-          <span>Account Settings</span>
-        </a>
-      </li>
     </ul>
+
+    {% if session_user_role != 'staff' %}
+    <!-- Pinned Bottom Footer: Account Settings (non-admin) + Subtle Dark / Light Mode Toggle -->
+    <div class="sidebar-theme-footer">
+      {% if session_user_role not in ['admin', 'staff'] %}
+      {% set is_profile_active = (request.endpoint == 'users.profile') %}
+      <a href="{{ url_for('users.profile') }}" class="sidebar-footer-link d-flex align-items-center justify-content-between mb-1 {{ 'active' if is_profile_active else '' }}">
+        <span class="d-flex align-items-center gap-2">
+          <i class="bi bi-gear theme-subtle-icon"></i>
+          <span class="theme-title">Account Settings</span>
+        </span>
+        {% if is_profile_active %}
+        <span class="active-nav-dot"></span>
+        {% endif %}
+      </a>
+      {% endif %}
+      {% if session_user_role not in ['techician', 'staff'] %}
+      <button type="button" id="btnThemeToggle" class="btn-theme-toggle w-100 d-flex align-items-center justify-content-between" title="Toggle Dark/Light Mode">
+        <span class="d-flex align-items-center gap-2">
+          <i class="bi bi-moon theme-subtle-icon" id="themeToggleIcon"></i>
+          <span class="theme-title" id="themeToggleText">Dark Mode</span>
+        </span>
+        <span class="theme-switch-pill" id="themeSwitchPill">
+          <span class="theme-switch-thumb"></span>
+        </span>
+      </button>
+      {% endif %}
+    </div>
+    {% endif %}
   </aside>
+  {% endif %}
 
   <main id="main">
     {% block user_page %}
     {% endblock %}
   </main>
+
+  <div id="globalTransferToastStack" class="global-transfer-toast-stack" aria-live="polite"></div>
 
   <div id="loader"></div>
 
@@ -182,6 +354,7 @@
 
   <script>
     // Expose session variables to main.js - Matching your backend keys
+    const currentSessionUserId = "{{ session.get('user_id', '') }}";
     const currentSessionBranchId = "{{ session.get('branch_id', '') }}";
     const userRole = "{{ session.get('user_role', '').lower() }}";
 
@@ -191,6 +364,13 @@
       $(document).on("click", ".toggle-sidebar-btn", function () {
         $("body").toggleClass("toggle-sidebar");
       });
+
+      // Close sidebar when clicking outside on mobile
+      $(document).on("click", "#main", function () {
+        if ($(window).width() < 1200 && $("body").hasClass("toggle-sidebar")) {
+          $("body").removeClass("toggle-sidebar");
+        }
+      });
     });
   </script>
 
@@ -198,7 +378,21 @@
     src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/js/toastr.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.5/dist/sweetalert2.all.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script>
+    (function () {
+      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      if (csrfToken) {
+        if (window.axios) {
+          window.axios.defaults.headers.common['X-CSRFToken'] = csrfToken;
+        }
+        if (window.jQuery) {
+          window.jQuery.ajaxSetup({ headers: { 'X-CSRFToken': csrfToken } });
+        }
+      }
+    })();
+  </script>
+  <script src="{{ url_for('static', filename='js/main.js') }}?v=4.9"></script>
 
   {% block javascript %}
   {% endblock %}

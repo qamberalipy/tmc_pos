@@ -1,9 +1,36 @@
 from flask import flash, redirect, render_template, jsonify, request, session, url_for
+from datetime import datetime, timezone
+from collections import defaultdict
+import time
 from app.blueprints.main import main_bp
 from app.blueprints.main.services import create_user, get_user_by_email
 from werkzeug.security import check_password_hash
 from app.decorators import login_required
+from app.security_audit import log_security_event
 import git
+import secrets
+
+_LOGIN_FAILURES = defaultdict(list)
+_LOGIN_WINDOW_SEC = 60
+_LOGIN_MAX_FAILURES = 5
+
+
+def _client_ip():
+    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    return forwarded or request.remote_addr or "unknown"
+
+
+def _is_login_rate_limited(ip):
+    now = time.time()
+    recent = [ts for ts in _LOGIN_FAILURES[ip] if now - ts < _LOGIN_WINDOW_SEC]
+    _LOGIN_FAILURES[ip] = recent
+    return len(recent) >= _LOGIN_MAX_FAILURES
+
+
+def _record_login_failure(ip):
+    now = time.time()
+    _LOGIN_FAILURES[ip] = [ts for ts in _LOGIN_FAILURES[ip] if now - ts < _LOGIN_WINDOW_SEC]
+    _LOGIN_FAILURES[ip].append(now)
 
 @main_bp.route('/')
 def home():
@@ -43,6 +70,12 @@ def create_user_route():
 def login():
     try:
         if request.method == 'POST':
+            ip = _client_ip()
+            if _is_login_rate_limited(ip):
+                log_security_event("login_rate_limited", {"ip": ip})
+                flash('Too many login attempts. Please wait a minute and try again.', 'error')
+                return render_template('login.html'), 429
+
             email = request.form.get('email')
             password = request.form.get('password')
 
@@ -52,18 +85,17 @@ def login():
 
             user = get_user_by_email(email=email)
 
-            if not user:
+            if not user or not user.get('is_active', False):
+                _record_login_failure(ip)
+                log_security_event("login_failed", {"email": email, "reason": "invalid_or_inactive"})
                 flash('Invalid email or password.', 'error')
-                return redirect(url_for('main.login'))
-
-            # Check if user is active
-            if not user.get('is_active', False):
-                flash('User is deactivated', 'error')
                 return redirect(url_for('main.login'))
 
             # Check password
             if check_password_hash(user.get('password'), password):
+                _LOGIN_FAILURES.pop(ip, None)
                 # Set Session
+                session.permanent = False
                 session['user_id'] = user.get('id')
                 session['user_name'] = user.get('name')
                 session['user_email'] = user.get('email')
@@ -71,6 +103,10 @@ def login():
                 session['role_id'] = user.get('role_id')
                 session['branch_id'] = user.get('branch_id')
                 session['doctor_signature'] = user.get('doctor_signature')
+                session['login_at'] = datetime.now(timezone.utc).isoformat()
+                session['had_active_shift'] = False
+                session['session_nonce'] = secrets.token_hex(16)
+                session['just_logged_in'] = True
                 print("User Signature:", session['doctor_signature'])
                 
                 # --- NEW LOGIC: Check Doctor Signature ---
@@ -102,6 +138,8 @@ def login():
                 # ==========================================
 
             else:
+                _record_login_failure(ip)
+                log_security_event("login_failed", {"email": email, "reason": "bad_password"})
                 flash('Invalid email or password.', 'error')
                 return redirect(url_for('main.login'))
 

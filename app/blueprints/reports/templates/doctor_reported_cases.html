@@ -46,7 +46,7 @@
 <div class="main-div">
     <input type="hidden" id="currentDoctorId" value="{{ session.get('user_id') }}">
 
-    <div class="jumbotron jumbotron-fluid rounded bg-white border-0 shadow-sm border-left py-3 px-4">
+    <div class="jumbotron jumbotron-fluid rounded border-0 shadow-sm border-left py-3 px-4">
         <div class="justify-content-between mb-3 row align-items-center">  
             <div class="col-6 col-md-6">  
                 <h5 class="text-pos mb-0 text-primary font-weight-bold">Doctor's Reported Cases</h5>
@@ -162,5 +162,5 @@
 <script src="https://cdn.datatables.net/responsive/2.2.6/js/dataTables.responsive.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="{{ url_for('reports.static', filename='js/doctor_reported_cases.js') }}?v=5"></script>
+<script src="{{ url_for('reports.static', filename='js/doctor_reported_cases.js') }}?v=6"></script>
 {% endblock %}

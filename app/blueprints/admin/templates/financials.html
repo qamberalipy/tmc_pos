@@ -1,0 +1,1714 @@
+{% extends "base.html" %}
+
+{% block stylesheets %}
+<style>
+    .fin-kpi-card {
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        padding: 13px 15px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        height: 100%;
+    }
+    .fin-kpi-label {
+        font-size: 0.69rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+    }
+    .fin-kpi-value {
+        font-size: 1.32rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        margin-top: 3px;
+        line-height: 1.2;
+    }
+    .fin-kpi-sub {
+        font-size: 0.72rem;
+        color: #64748b;
+        margin-top: 4px;
+    }
+    .fin-tab-pill {
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.88rem;
+        padding: 8px 16px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .fin-tab-pill.active {
+        background: #021a71;
+        color: #ffffff;
+        border-color: #021a71;
+        box-shadow: 0 2px 8px rgba(2, 26, 113, 0.22);
+    }
+    .fin-tab-pill.active .badge {
+        background-color: #ffffff !important;
+        color: #021a71 !important;
+    }
+
+    /* Interactive Branch Selector Bar (shown in both tabs) */
+    .fin-branch-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        margin-bottom: 14px;
+    }
+    .fin-branch-bar-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #64748b;
+        margin-right: 4px;
+    }
+    .fin-branch-btn {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        font-weight: 600;
+        font-size: 0.80rem;
+        padding: 5px 13px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .fin-branch-btn:hover {
+        border-color: #021a71;
+        color: #021a71;
+        background: #eef2ff;
+    }
+    .fin-branch-btn.active {
+        background: #021a71;
+        color: #ffffff;
+        border-color: #021a71;
+        box-shadow: 0 2px 6px rgba(2, 26, 113, 0.24);
+    }
+    .fin-branch-btn.is-consolidated.active {
+        background: #059669;
+        border-color: #059669;
+        box-shadow: 0 2px 6px rgba(5, 150, 105, 0.24);
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    #dailyReconTable thead th,
+    #adminEntriesTable thead th,
+    #branchPerfTable thead th,
+    #onlinePaymentsTable thead th {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #475569;
+        font-weight: 700;
+        white-space: nowrap;
+        padding: 10px 8px !important;
+    }
+    #dailyReconTable th.text-end,
+    #adminEntriesTable th.text-end,
+    #branchPerfTable th.text-end,
+    #onlinePaymentsTable th.text-end { text-align: right !important; }
+    #dailyReconTable th.text-center,
+    #adminEntriesTable th.text-center,
+    #branchPerfTable th.text-center,
+    #onlinePaymentsTable th.text-center { text-align: center !important; }
+
+    #dailyReconTable tbody td,
+    #adminEntriesTable tbody td,
+    #onlinePaymentsTable tbody td {
+        padding: 10px 8px !important;
+        vertical-align: middle;
+        font-size: 0.86rem;
+    }
+
+    .env-toggle-btn {
+        font-size: 0.76rem;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 4px 11px;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+    }
+    .env-toggle-btn.is-received {
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #86efac;
+    }
+    .env-toggle-btn.is-received:hover {
+        background: #d1fae5;
+        color: #065f46;
+    }
+    .env-toggle-btn.is-pending {
+        background: #ffffff;
+        color: #64748b;
+        border: 1px solid #cbd5e1;
+    }
+    .env-toggle-btn.is-pending:hover {
+        background: #f0fdf4;
+        color: #047857;
+        border-color: #86efac;
+    }
+
+    /* Clean 1st-Version P&L Card */
+    .pnl-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: #ffffff;
+        overflow: hidden;
+    }
+    .pnl-section-head {
+        font-size: 0.73rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        padding: 7px 14px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+        border-bottom: 1px solid #e2e8f0;
+        color: #475569;
+    }
+    .pnl-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 14px;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.88rem;
+    }
+    .pnl-row.pnl-sub {
+        padding: 5px 14px 5px 28px;
+        font-size: 0.81rem;
+        color: #64748b;
+        border-bottom: 1px dashed #f1f5f9;
+    }
+    .pnl-row.pnl-subtotal {
+        background: #f8fafc;
+        font-weight: 700;
+        border-top: 1px solid #e2e8f0;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .pnl-bottom-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 13px 16px;
+        font-size: 1.05rem;
+        font-weight: 800;
+    }
+    .pnl-bottom-line.is-profit {
+        background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+        color: #065f46;
+        border-top: 2px solid #10b981;
+    }
+    .pnl-bottom-line.is-loss {
+        background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+        color: #991b1b;
+        border-top: 2px solid #ef4444;
+    }
+
+    .fin-chart-box {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: #ffffff;
+        padding: 13px 15px;
+        height: 100%;
+    }
+    .fin-chart-wrap {
+        position: relative;
+        height: 235px;
+    }
+    .online-cell-link {
+        cursor: pointer;
+        text-decoration: underline;
+        text-decoration-style: dotted;
+        text-underline-offset: 2px;
+    }
+    .online-cell-link:hover {
+        opacity: 0.8;
+    }
+
+    /* Dark Mode Refinements */
+    [data-bs-theme="dark"] .fin-kpi-card,
+    [data-bs-theme="dark"] .pnl-card,
+    [data-bs-theme="dark"] .fin-chart-box,
+    [data-bs-theme="dark"] .fin-tab-pill {
+        background: #141414;
+        border-color: #262626;
+        color: #e5e7eb;
+    }
+    [data-bs-theme="dark"] .fin-tab-pill.active {
+        background: #1e40af;
+        border-color: #2563eb;
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .fin-branch-bar {
+        background: #161616;
+        border-color: #262626;
+    }
+    [data-bs-theme="dark"] .fin-branch-btn {
+        background: #1c1c1e;
+        border-color: #333338;
+        color: #e5e7eb;
+    }
+    [data-bs-theme="dark"] .fin-branch-btn:hover {
+        background: #1e293b;
+        border-color: #60a5fa;
+        color: #93c5fd;
+    }
+    [data-bs-theme="dark"] .fin-branch-btn.active {
+        background: #2563eb;
+        border-color: #3b82f6;
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .fin-branch-btn.is-consolidated.active {
+        background: #059669;
+        border-color: #10b981;
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .fin-kpi-label,
+    [data-bs-theme="dark"] .fin-kpi-sub,
+    [data-bs-theme="dark"] .fin-branch-bar-label { color: #9ca3af; }
+    [data-bs-theme="dark"] .pnl-section-head,
+    [data-bs-theme="dark"] .pnl-row.pnl-subtotal {
+        background: #1b1b1b;
+        border-color: #2a2a2a;
+        color: #cbd5e1;
+    }
+    [data-bs-theme="dark"] .pnl-row { border-bottom-color: #222222; }
+    [data-bs-theme="dark"] .pnl-row.pnl-sub { color: #9ca3af; border-bottom-color: #1f1f1f; }
+    [data-bs-theme="dark"] .pnl-bottom-line.is-profit {
+        background: linear-gradient(135deg, #06281c 0%, #093726 100%);
+        color: #6ee7b7;
+        border-top-color: #10b981;
+    }
+    [data-bs-theme="dark"] .pnl-bottom-line.is-loss {
+        background: linear-gradient(135deg, #2a0a0d 0%, #3a0d12 100%);
+        color: #fca5a5;
+        border-top-color: #ef4444;
+    }
+    [data-bs-theme="dark"] .env-toggle-btn.is-received {
+        background: rgba(16, 185, 129, 0.16);
+        color: #6ee7b7;
+        border-color: rgba(16, 185, 129, 0.42);
+    }
+    [data-bs-theme="dark"] .env-toggle-btn.is-pending {
+        background: #18181b;
+        color: #9ca3af;
+        border-color: #3f3f46;
+    }
+    [data-bs-theme="dark"] #dailyReconTable thead th,
+    [data-bs-theme="dark"] #adminEntriesTable thead th,
+    [data-bs-theme="dark"] #branchPerfTable thead th,
+    [data-bs-theme="dark"] #onlinePaymentsTable thead th {
+        color: #cbd5e1 !important;
+        background: #161616 !important;
+    }
+    [data-bs-theme="dark"] #dailyReconTable tfoot td {
+        background: #161616 !important;
+        color: #f3f4f6 !important;
+    }
+
+    /* === Accounting Statement & Double-Entry Ledger === */
+    .acct-view-switcher {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 9px;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        gap: 3px;
+    }
+    .acct-view-btn {
+        border: 0;
+        background: transparent;
+        color: #475569;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 5px 12px;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    .acct-view-btn.active {
+        background: #021a71;
+        color: #ffffff;
+        box-shadow: 0 1px 4px rgba(2, 26, 113, 0.25);
+    }
+    .acct-summary-tile {
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        border-radius: 9px;
+        padding: 10px 12px;
+        height: 100%;
+    }
+    .acct-tile-label {
+        font-size: 0.67rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+    }
+    .acct-tile-value {
+        font-size: 1.08rem;
+        font-weight: 800;
+        margin-top: 2px;
+        font-variant-numeric: tabular-nums;
+    }
+    .acct-tile-sub {
+        font-size: 0.71rem;
+        color: #64748b;
+        margin-top: 2px;
+    }
+    .acct-toolbar {
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .acct-stmt-scroll {
+        max-height: 540px;
+        overflow-y: auto;
+    }
+    #acctStatementTable thead th,
+    #acctTrialTable thead th,
+    #acctTAccountTable thead th,
+    body.admin-console-theme #main #acctStatementTable thead th,
+    body.admin-console-theme #main #acctTrialTable thead th,
+    body.admin-console-theme #main #acctTAccountTable thead th {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #475569;
+        font-weight: 700;
+        white-space: nowrap;
+        padding: 9px 9px !important;
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: #f8fafc !important;
+        background-color: #f8fafc !important;
+        box-shadow: inset 0 -1px 0 #e2e8f0;
+    }
+    #acctStatementTable th.text-end,
+    #acctTrialTable th.text-end,
+    #acctTAccountTable th.text-end { text-align: right !important; }
+    #acctStatementTable th.text-center,
+    #acctTrialTable th.text-center,
+    #acctTAccountTable th.text-center { text-align: center !important; }
+    #acctStatementTable tbody td,
+    #acctTrialTable tbody td,
+    #acctTAccountTable tbody td {
+        padding: 8px 9px !important;
+        vertical-align: middle;
+        font-size: 0.82rem;
+    }
+    .acct-opening-row td {
+        background: #f1f5f9 !important;
+        font-weight: 700;
+        color: #334155;
+    }
+    .acct-closing-row td {
+        background: #eef2ff !important;
+        font-weight: 800;
+        border-top: 2px solid #cbd5e1;
+        color: #0f172a;
+    }
+    .tb-row-clickable {
+        cursor: pointer;
+        transition: background-color 0.12s ease;
+    }
+    .tb-row-clickable:hover td {
+        background: #f1f5f9 !important;
+    }
+    .tb-row-clickable.is-selected td {
+        background: #e0e7ff !important;
+        border-top: 1px solid #93c5fd;
+        border-bottom: 1px solid #93c5fd;
+    }
+    [data-bs-theme="dark"] .acct-view-switcher,
+    [data-bs-theme="dark"] .acct-summary-tile,
+    [data-bs-theme="dark"] .acct-toolbar {
+        background: #18181b;
+        border-color: #27272a;
+    }
+    [data-bs-theme="dark"] .acct-view-btn { color: #cbd5e1; }
+    [data-bs-theme="dark"] .acct-view-btn.active {
+        background: #2563eb;
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .acct-tile-label,
+    [data-bs-theme="dark"] .acct-tile-sub { color: #9ca3af; }
+    [data-bs-theme="dark"] #acctStatementTable thead th,
+    [data-bs-theme="dark"] #acctTrialTable thead th,
+    [data-bs-theme="dark"] #acctTAccountTable thead th,
+    [data-bs-theme="dark"] body.admin-console-theme #main #acctStatementTable thead th,
+    [data-bs-theme="dark"] body.admin-console-theme #main #acctTrialTable thead th,
+    [data-bs-theme="dark"] body.admin-console-theme #main #acctTAccountTable thead th {
+        background: #131823 !important;
+        background-color: #131823 !important;
+        color: #cbd5e1 !important;
+        box-shadow: inset 0 -1px 0 #27272a;
+    }
+    [data-bs-theme="dark"] .acct-opening-row td {
+        background: #1c1c21 !important;
+        color: #e5e7eb !important;
+    }
+    [data-bs-theme="dark"] .acct-closing-row td {
+        background: #1e293b !important;
+        border-top-color: #334155;
+        color: #f8fafc !important;
+    }
+    [data-bs-theme="dark"] .tb-row-clickable:hover td {
+        background: #1f2937 !important;
+    }
+    [data-bs-theme="dark"] .tb-row-clickable.is-selected td {
+        background: #1e3a8a !important;
+        border-color: #3b82f6;
+    }
+    .acct-branch-btn {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        font-weight: 600;
+        font-size: 0.80rem;
+        padding: 5px 13px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .acct-branch-btn:hover {
+        border-color: #021a71;
+        color: #021a71;
+        background: #eef2ff;
+    }
+    .acct-branch-btn.active {
+        background: #021a71;
+        color: #ffffff;
+        border-color: #021a71;
+        box-shadow: 0 2px 6px rgba(2, 26, 113, 0.24);
+    }
+    .acct-branch-btn.is-consolidated.active {
+        background: #059669;
+        border-color: #059669;
+        box-shadow: 0 2px 6px rgba(5, 150, 105, 0.24);
+    }
+    .acct-compact-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 12px;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+        font-size: 0.77rem;
+    }
+    .acct-insight-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+    }
+    [data-bs-theme="dark"] .acct-branch-btn {
+        background: #1c1c1e;
+        border-color: #333338;
+        color: #e5e7eb;
+    }
+    [data-bs-theme="dark"] .acct-branch-btn:hover {
+        background: #1e293b;
+        border-color: #60a5fa;
+        color: #93c5fd;
+    }
+    [data-bs-theme="dark"] .acct-branch-btn.active {
+        background: #2563eb;
+        border-color: #3b82f6;
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .acct-branch-btn.is-consolidated.active {
+        background: #059669;
+        border-color: #10b981;
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .acct-compact-strip {
+        background: #141417;
+        border-top-color: #27272a;
+    }
+    [data-bs-theme="dark"] .acct-insight-pill {
+        background: #1c1c21;
+        border-color: #2e2e36;
+        color: #e5e7eb;
+    }
+
+    /* === Mobile Responsiveness (Both Financials Tabs) === */
+    .table-responsive {
+        -webkit-overflow-scrolling: touch;
+    }
+    @media (max-width: 767.98px) {
+        .main-div {
+            overflow-x: hidden;
+        }
+        .main-div > .jumbotron {
+            padding: 12px 10px !important;
+        }
+        .fin-header-controls {
+            width: 100%;
+        }
+        .fin-header-controls .input-group {
+            flex: 1 1 100% !important;
+            width: 100% !important;
+        }
+        .fin-header-controls #finMonthPicker {
+            width: auto !important;
+            flex: 1 1 auto;
+        }
+        .fin-header-controls > button {
+            flex: 1 1 auto;
+            justify-content: center;
+        }
+        .fin-tab-pill {
+            flex: 1 1 100%;
+            justify-content: space-between;
+            font-size: 0.82rem;
+            padding: 8px 12px;
+        }
+        .fin-branch-bar {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 8px 10px;
+            gap: 6px;
+        }
+        .fin-branch-bar::-webkit-scrollbar { height: 4px; }
+        .fin-branch-btn,
+        .fin-branch-bar-label {
+            flex-shrink: 0;
+            white-space: nowrap;
+            font-size: 0.76rem;
+        }
+        .fin-kpi-card {
+            padding: 10px 11px;
+        }
+        .fin-kpi-value {
+            font-size: 1.06rem;
+        }
+        .fin-kpi-sub {
+            font-size: 0.68rem;
+        }
+        .daily-filter-chip {
+            font-size: 0.73rem !important;
+            padding: 5px 8px !important;
+        }
+        #paneDailyRecon .btn-group {
+            flex-wrap: wrap;
+            width: 100%;
+        }
+        #btnViewOnlinePayments {
+            width: 100%;
+            justify-content: center;
+        }
+        #btnOpenAddAdminEntry {
+            width: 100%;
+            justify-content: center;
+            font-size: 0.92rem !important;
+        }
+        .fin-chart-box {
+            padding: 10px 11px;
+        }
+        .fin-chart-wrap {
+            height: 205px;
+        }
+        .pnl-row {
+            gap: 8px;
+            padding: 8px 10px;
+            font-size: 0.82rem;
+        }
+        .pnl-row > span:last-child {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .pnl-row.pnl-sub {
+            padding: 5px 10px 5px 20px;
+            font-size: 0.77rem;
+        }
+        .pnl-bottom-line {
+            padding: 11px 12px;
+            font-size: 0.94rem;
+            gap: 8px;
+        }
+        .pnl-bottom-line .fs-4 {
+            font-size: 1.2rem !important;
+            white-space: nowrap;
+        }
+        #dailyReconTable tbody td,
+        #adminEntriesTable tbody td,
+        #onlinePaymentsTable tbody td {
+            font-size: 0.79rem;
+            padding: 8px 6px !important;
+        }
+        #dailyReconTable thead th,
+        #adminEntriesTable thead th,
+        #onlinePaymentsTable thead th {
+            font-size: 0.69rem;
+            padding: 8px 6px !important;
+        }
+    }
+</style>
+{% endblock stylesheets %}
+
+{% block user_page %}
+<div class="main-div">
+    <div class="jumbotron jumbotron-fluid rounded bg-white border-0 shadow-sm border-left py-3 px-4">
+
+        <!-- Page Header + Global Month / Export Controls -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <h4 class="text-pos mb-0 fw-bold">
+                        <i class="bi bi-bank me-2 text-success"></i>Financials &amp; Monthly P&amp;L
+                    </h4>
+                    <span class="badge bg-dark-subtle text-body border" style="font-size:0.70rem;">
+                        <i class="bi bi-shield-lock-fill me-1 text-primary"></i>Admin Only
+                    </span>
+                </div>
+                <div class="text-muted small" id="finSubtitle">
+                    Daily branch cash envelopes, shortage/overage reconciliation, Head-Office expenses &amp; monthly Profit &amp; Loss.
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 fin-header-controls">
+                <!-- Month Selector with Prev/Next -->
+                <div class="input-group input-group-sm" style="width:auto;">
+                    <button type="button" class="btn btn-outline-secondary" id="btnPrevMonth" title="Previous Month">
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <input type="month" id="finMonthPicker" class="form-control form-control-sm fw-semibold" style="width:148px;">
+                    <button type="button" class="btn btn-outline-secondary" id="btnNextMonth" title="Next Month">
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefreshFin" title="Refresh">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+
+                <a href="{{ url_for('transactions.view_monthly_expense_log') }}" class="btn btn-outline-primary btn-sm" id="btnOpenExpenseReport" title="Open Expense Head & Monthly Expense Report">
+                    <i class="bi bi-journal-text me-1"></i>Expense Report
+                </a>
+
+                <button type="button" class="btn btn-success btn-sm shadow-sm" id="btnExportFinExcel">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Export Excel
+                </button>
+                <button type="button" class="btn btn-danger btn-sm shadow-sm" id="btnExportFinPDF">
+                    <i class="bi bi-file-earmark-pdf me-1"></i>Export Full PDF
+                </button>
+            </div>
+        </div>
+
+        <!-- Primary 3 Tabs -->
+        <div class="d-flex flex-wrap gap-2 mb-3 pb-2 border-bottom">
+            <button type="button" class="fin-tab-pill active" id="tabDailyRecon" data-tab="daily">
+                <i class="bi bi-envelope-check-fill"></i> Daily Envelopes &amp; Reconciliation
+                <span class="badge bg-warning text-dark rounded-pill" id="badgePendingEnvelopes" title="Envelopes pending receipt">0 pending</span>
+            </button>
+            <button type="button" class="fin-tab-pill" id="tabMonthlyPnl" data-tab="pnl">
+                <i class="bi bi-graph-up-arrow"></i> Monthly P&amp;L, HQ Ledger &amp; Analytics
+                <span class="badge bg-success rounded-pill" id="badgePnlMargin">0%</span>
+            </button>
+            <button type="button" class="fin-tab-pill" id="tabAccountingLedger" data-tab="accounting">
+                <i class="bi bi-bank2"></i> Accounting Statement &amp; Double-Entry Ledger
+                <span class="badge bg-primary rounded-pill" id="badgeAcctTab">Double-Entry</span>
+            </button>
+        </div>
+
+        <!-- =====================================================
+             TAB 1: DAILY BRANCH CASH ENVELOPES & RECONCILIATION
+             ===================================================== -->
+        <div id="paneDailyRecon">
+
+            <!-- Branch Filter Buttons Bar (Tab 1) -->
+            <div class="fin-branch-bar" data-branch-bar="daily">
+                <span class="fin-branch-bar-label"><i class="bi bi-building me-1"></i>Branch:</span>
+                <button type="button" class="fin-branch-btn is-consolidated active" data-branch-id="">
+                    <i class="bi bi-layers-fill"></i> All Branches (Consolidated)
+                </button>
+                {% for b in branches %}
+                <button type="button" class="fin-branch-btn" data-branch-id="{{ b.id }}" data-branch-name="{{ b.branch_name }}">
+                    <i class="bi bi-geo-alt-fill"></i> {{ b.branch_name | replace(' Branch', '') }}
+                </button>
+                {% endfor %}
+                <span class="ms-auto text-muted d-none d-md-inline" style="font-size:0.72rem;">
+                    Click a branch to filter &bull; click again for consolidated
+                </span>
+            </div>
+
+            <!-- 4 KPI Cards -->
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-xl-3">
+                    <div class="fin-kpi-card" style="border-left: 4px solid #059669;">
+                        <div class="fin-kpi-label">Branch Cash Revenue</div>
+                        <div class="fin-kpi-value text-success" id="kpiCashRev">Rs. 0</div>
+                        <div class="fin-kpi-sub" id="kpiNonCashRevSub">Card / Online: Rs. 0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="fin-kpi-card" style="border-left: 4px solid #dc2626;">
+                        <div class="fin-kpi-label">Branch Cash Expenses</div>
+                        <div class="fin-kpi-value text-danger" id="kpiCashExp">Rs. 0</div>
+                        <div class="fin-kpi-sub" id="kpiNonCashExpSub">Non-Cash Expenses: Rs. 0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="fin-kpi-card" style="border-left: 4px solid #021a71;">
+                        <div class="fin-kpi-label">Actual Net Cash (Envelopes)</div>
+                        <div class="fin-kpi-value text-primary" id="kpiActualNetCash">Rs. 0</div>
+                        <div class="fin-kpi-sub" id="kpiAdjSub">System: Rs. 0 &bull; Adj: Rs. 0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="fin-kpi-card" style="border-left: 4px solid #0891b2;">
+                        <div class="fin-kpi-label">Envelopes Received</div>
+                        <div class="fin-kpi-value" style="color:#0891b2;" id="kpiEnvCount">0 / 0</div>
+                        <div class="fin-kpi-sub" id="kpiEnvCashSub">Received: Rs. 0 &bull; Pending: Rs. 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Chips + Online Payments Button Bar -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex flex-wrap align-items-center gap-2 fin-header-controls">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-primary daily-filter-chip active" data-filter="all">All Active Days (<span id="cntDailyAll">0</span>)</button>
+                        <button type="button" class="btn btn-outline-secondary daily-filter-chip" data-filter="pending">Envelope Pending (<span id="cntDailyPending">0</span>)</button>
+                        <button type="button" class="btn btn-outline-secondary daily-filter-chip" data-filter="received">Envelope Received (<span id="cntDailyReceived">0</span>)</button>
+                        <button type="button" class="btn btn-outline-secondary daily-filter-chip" data-filter="adjusted">Shortage / Overage (<span id="cntDailyAdjusted">0</span>)</button>
+                    </div>
+
+                    <!-- Dedicated Online Payments Cases Button -->
+                    <button type="button" class="btn btn-info btn-sm text-white fw-bold shadow-sm d-inline-flex align-items-center gap-2 px-3" id="btnViewOnlinePayments" title="View exact booking cases paid via Online Transfer or Card">
+                        <i class="bi bi-credit-card-2-front-fill"></i>
+                        <span>Online Payments</span>
+                        <span class="badge bg-white text-info-emphasis rounded-pill" id="badgeOnlinePayCount">0</span>
+                        <span class="small fw-semibold opacity-90 d-none d-sm-inline" id="badgeOnlinePayTotal">Rs. 0</span>
+                    </button>
+                </div>
+
+                <div class="text-muted small">
+                    <i class="bi bi-info-circle me-1"></i>Lab-Day: 08:00 AM &rarr; 04:00 AM
+                </div>
+            </div>
+
+            <!-- Daily Reconciliation Table -->
+            <div class="table-responsive">
+                <table id="dailyReconTable" class="table table-hover align-middle w-100 mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Branch</th>
+                            <th class="text-end">Cash Revenue</th>
+                            <th class="text-end">Cash Expenses</th>
+                            <th class="text-end">Expected Envelope</th>
+                            <th class="text-center">Shortage / Overage</th>
+                            <th class="text-end" title="Non-cash Online &amp; Card transfers (click amount to view cases)">Online Transfers</th>
+                            <th class="text-end" title="Cash held at this branch for cases transferred to another branch">Held Amount</th>
+                            <th class="text-end">Actual Net Cash</th>
+                            <th class="text-center">Envelope</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dailyReconBody">
+                        <tr><td colspan="10" class="text-center py-4 text-muted">Loading monthly daily financials...</td></tr>
+                    </tbody>
+                    <tfoot id="dailyReconFoot" class="table-light fw-bold d-none">
+                        <tr>
+                            <td colspan="2" class="text-uppercase small">Month Totals (Filtered)</td>
+                            <td class="text-end tabular-nums text-success" id="ftCashRev">Rs. 0</td>
+                            <td class="text-end tabular-nums text-danger" id="ftCashExp">Rs. 0</td>
+                            <td class="text-end tabular-nums" id="ftSysNet">Rs. 0</td>
+                            <td class="text-center tabular-nums" id="ftAdj">Rs. 0</td>
+                            <td class="text-end tabular-nums text-info" id="ftOnlineTr">Rs. 0</td>
+                            <td class="text-end tabular-nums text-warning" id="ftHeldAmt">Rs. 0</td>
+                            <td class="text-end tabular-nums text-primary" id="ftActualNet">Rs. 0</td>
+                            <td class="text-center small" id="ftEnvSummary">0 / 0</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 2: MONTHLY P&L STATEMENT, HQ LEDGER & ANALYTICS
+             ===================================================== -->
+        <div id="paneMonthlyPnl" style="display:none;">
+
+            <!-- Branch Filter Buttons Bar (Tab 2) -->
+            <div class="fin-branch-bar" data-branch-bar="pnl">
+                <span class="fin-branch-bar-label"><i class="bi bi-building me-1"></i>Branch:</span>
+                <button type="button" class="fin-branch-btn is-consolidated active" data-branch-id="">
+                    <i class="bi bi-layers-fill"></i> All Branches (Consolidated)
+                </button>
+                {% for b in branches %}
+                <button type="button" class="fin-branch-btn" data-branch-id="{{ b.id }}" data-branch-name="{{ b.branch_name }}">
+                    <i class="bi bi-geo-alt-fill"></i> {{ b.branch_name | replace(' Branch', '') }}
+                </button>
+                {% endfor %}
+                <span class="ms-auto text-muted d-none d-md-inline" style="font-size:0.72rem;">
+                    Select a branch for single-branch P&amp;L &amp; charts
+                </span>
+            </div>
+
+            <!-- Prominent Top Action Bar (Record Cash-In / Expense enlarged at top) -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 mb-3 rounded border bg-light">
+                <div>
+                    <h5 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-graph-up-arrow text-primary me-2"></i>Executive P&amp;L &amp; Financial Analytics &mdash; <span id="pnlTopMonthLabel">This Month</span>
+                    </h5>
+                    <div class="text-muted small" id="pnlTopScopeSub">
+                        Consolidated performance across all active branches. Record Head-Office expenses or cash-ins to update the P&amp;L instantly.
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 fin-header-controls">
+                    <button type="button" class="btn btn-primary fw-bold px-4 py-2 shadow-sm d-inline-flex align-items-center gap-2" id="btnOpenAddAdminEntry" style="font-size:0.98rem; border-radius:9px;">
+                        <i class="bi bi-plus-circle-fill fs-5"></i>
+                        <span>Record Expense / Cash-In</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Owner Performance KPIs Strip -->
+            <div class="row g-2 mb-3">
+                <div class="col-6 col-md-4 col-xl">
+                    <div class="fin-kpi-card" style="border-left: 4px solid #10b981;">
+                        <div class="fin-kpi-label">Net Profit</div>
+                        <div class="fin-kpi-value text-success" id="ownerKpiNetProfit">Rs. 0</div>
+                        <div class="fin-kpi-sub" id="ownerKpiMarginSub">Net Margin: 0%</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-xl">
+                    <div class="fin-kpi-card" style="border-left: 4px solid #0284c7;">
+                        <div class="fin-kpi-label">Gross Inflows</div>
+                        <div class="fin-kpi-value text-primary" id="ownerKpiNetRev">Rs. 0</div>
+                        <div class="fin-kpi-sub" id="ownerKpiAvgDaySub">Avg/Day: Rs. 0 (0 days)</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-xl">
+                    <div class="fin-kpi-card" style="border-left: 4px solid #ef4444;">
+                        <div class="fin-kpi-label">Total Expenditure</div>
+                        <div class="fin-kpi-value text-danger" id="ownerKpiOpExp">Rs. 0</div>
+                        <div class="fin-kpi-sub" id="ownerKpiExpRatioSub">Expense Ratio: 0%</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-6 col-xl">
+                    <div class="fin-kpi-card" style="border-left: 4px solid #8b5cf6;">
+                        <div class="fin-kpi-label">Avg Bill / Patient</div>
+                        <div class="fin-kpi-value" style="color:#7c3aed;" id="ownerKpiAvgTicket">Rs. 0</div>
+                        <div class="fin-kpi-sub" id="ownerKpiDiscountSub">0 bookings &bull; Disc: 0%</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-6 col-xl">
+                    <div class="fin-kpi-card" style="border-left: 4px solid #f59e0b;">
+                        <div class="fin-kpi-label">Collection Efficiency</div>
+                        <div class="fin-kpi-value text-warning-emphasis" id="ownerKpiCollEff">0%</div>
+                        <div class="fin-kpi-sub" id="ownerKpiOnlineShareSub">Online Share: 0% &bull; Dues: Rs. 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics Row 1: Daily Revenue/Expenses/Net + Cumulative MTD Profit Curve -->
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-lg-7">
+                    <div class="fin-chart-box">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 small text-uppercase text-muted"><i class="bi bi-bar-chart-line me-1 text-primary"></i>Daily Revenue, Expenses &amp; Net Profit</h6>
+                            <span class="badge bg-light text-dark border" style="font-size:0.68rem;" id="chartBestDayBadge">Best Day: —</span>
+                        </div>
+                        <div class="fin-chart-wrap">
+                            <canvas id="chartDailyTrend"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-5">
+                    <div class="fin-chart-box">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 small text-uppercase text-muted"><i class="bi bi-graph-up me-1 text-success"></i>Cumulative Net Profit (Month-to-Date)</h6>
+                            <span class="text-muted" style="font-size:0.70rem;">Running profit trajectory</span>
+                        </div>
+                        <div class="fin-chart-wrap">
+                            <canvas id="chartCumulativeProfit"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics Row 2: Branch/Weekly Performance + Expense Breakdown + Collection Mode Mix -->
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-lg-5">
+                    <div class="fin-chart-box">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 small text-uppercase text-muted" id="chartBranchWeeklyTitle">
+                                <i class="bi bi-buildings me-1 text-info"></i>Branch Performance Comparison
+                            </h6>
+                        </div>
+                        <div class="fin-chart-wrap">
+                            <canvas id="chartBranchOrWeekly"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="fin-chart-box">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 small text-uppercase text-muted"><i class="bi bi-pie-chart me-1 text-danger"></i>Expense Distribution</h6>
+                        </div>
+                        <div class="fin-chart-wrap">
+                            <canvas id="chartExpenseMix"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-6 col-lg-3">
+                    <div class="fin-chart-box">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 small text-uppercase text-muted"><i class="bi bi-wallet2 me-1 text-success"></i>Payment Mode Mix</h6>
+                        </div>
+                        <div class="fin-chart-wrap">
+                            <canvas id="chartCollectionMix"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Monthly P&L Statement (1st Version) + Branch Contribution Table -->
+            <div class="row g-3 mb-4">
+                <!-- Left: Clean 1st-Version Monthly Profit & Loss Statement -->
+                <div class="col-12 col-lg-7">
+                    <div class="pnl-card h-100 d-flex flex-column">
+                        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+                            <div>
+                                <h6 class="fw-bold mb-0"><i class="bi bi-file-earmark-spreadsheet text-primary me-2"></i>Monthly Profit &amp; Loss Statement</h6>
+                                <div class="text-muted" style="font-size:0.75rem;" id="pnlPeriodSubtitle">Consolidated — All Branches</div>
+                            </div>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" id="pnlMarginPill">Profit Margin: 0%</span>
+                        </div>
+
+                        <div class="flex-grow-1">
+                            <div class="pnl-section-head text-success">Revenue &amp; Cash Inflows</div>
+                            <div class="pnl-row">
+                                <span>Branch Cash Collections <small class="text-muted">(Cash drawer receipts)</small></span>
+                                <span class="fw-semibold tabular-nums" id="pnlBranchCashRev">Rs. 0</span>
+                            </div>
+                            <div class="pnl-row">
+                                <span>Branch Non-Cash Collections <small class="text-muted">(Card / Online)</small></span>
+                                <span class="fw-semibold tabular-nums" id="pnlBranchNonCashRev">Rs. 0</span>
+                            </div>
+                            <div class="pnl-row">
+                                <span>Envelope Reconciliations <small class="text-muted">(Net Overages / Shortages)</small></span>
+                                <span class="fw-semibold tabular-nums" id="pnlEnvAdj">Rs. 0</span>
+                            </div>
+                            <div class="pnl-row">
+                                <span>Admin / Head-Office Cash-Ins <small class="text-muted" id="pnlAdminCashInCnt">(0 entries)</small></span>
+                                <span class="fw-semibold text-success tabular-nums" id="pnlAdminCashIn">Rs. 0</span>
+                            </div>
+                            <div class="pnl-row pnl-subtotal">
+                                <span>Total Gross Inflows</span>
+                                <span class="text-success tabular-nums" id="pnlGrossInflows">Rs. 0</span>
+                            </div>
+
+                            <div class="pnl-section-head text-danger">Expenditure &amp; Operating Outflows</div>
+                            <div class="pnl-row">
+                                <span class="fw-semibold">Branch Operating Expenses <small class="text-muted fw-normal">(Cash + Non-Cash)</small></span>
+                                <span class="fw-semibold text-danger tabular-nums" id="pnlBranchExp">Rs. 0</span>
+                            </div>
+                            <div id="pnlBranchExpBreakdown"></div>
+
+                            <div class="pnl-row">
+                                <span class="fw-semibold">Admin / Head-Office Expenses <small class="text-muted fw-normal" id="pnlAdminExpCnt">(0 entries)</small></span>
+                                <span class="fw-semibold text-danger tabular-nums" id="pnlAdminExp">Rs. 0</span>
+                            </div>
+                            <div id="pnlAdminExpBreakdown"></div>
+
+                            <div class="pnl-row pnl-subtotal">
+                                <span>Total Monthly Expenditure</span>
+                                <span class="text-danger tabular-nums" id="pnlTotalExp">Rs. 0</span>
+                            </div>
+                        </div>
+
+                        <div class="pnl-bottom-line is-profit" id="pnlBottomLine">
+                            <div>
+                                <span id="pnlBottomLabel">NET PROFIT FOR MONTH</span>
+                                <div class="small fw-normal opacity-75">Gross Inflows minus Total Expenditure</div>
+                            </div>
+                            <div class="text-end tabular-nums fs-4" id="pnlNetProfit">Rs. 0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Branch Contribution Summary -->
+                <div class="col-12 col-lg-5">
+                    <div class="pnl-card h-100 d-flex flex-column">
+                        <div class="px-3 py-2 border-bottom">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-building-check text-info me-2"></i>Branch-Wise Performance</h6>
+                            <div class="text-muted" style="font-size:0.74rem;">Revenue, expenses, net profit, margin &amp; envelope receipt status</div>
+                        </div>
+                        <div class="table-responsive flex-grow-1">
+                            <table id="branchPerfTable" class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Branch</th>
+                                        <th class="text-end">Revenue</th>
+                                        <th class="text-end">Expenses</th>
+                                        <th class="text-end">Net</th>
+                                        <th class="text-center">Env.</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="branchPerfBody">
+                                    <tr><td colspan="5" class="text-center py-4 text-muted small">No branch data for this month.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Head-Office Expenses & Cash-Ins Ledger -->
+            <div class="pnl-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
+                    <div>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-journal-bookmark-fill text-warning me-2"></i>Admin Head-Office Expenses &amp; Cash-Ins Ledger</h6>
+                        <div class="text-muted" style="font-size:0.74rem;">All Admin-recorded expenses and cash-ins for this month.</div>
+                    </div>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-dark hq-filter-chip active" data-type="ALL">All</button>
+                        <button type="button" class="btn btn-outline-secondary hq-filter-chip" data-type="EXPENSE">Expenses</button>
+                        <button type="button" class="btn btn-outline-secondary hq-filter-chip" data-type="CASH_IN">Cash-In</button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table id="adminEntriesTable" class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Category</th>
+                                <th>Scope / Branch</th>
+                                <th>Method</th>
+                                <th>Description</th>
+                                <th class="text-end">Amount</th>
+                                <th>Recorded By</th>
+                                <th class="text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminEntriesBody">
+                            <tr><td colspan="9" class="text-center py-4 text-muted small">No Admin expenses or cash-ins recorded for this month yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 3: ACCOUNTING STATEMENT (BANK-STYLE) & DOUBLE-ENTRY LEDGER (ISOLATED)
+             ===================================================== -->
+        <div id="paneAccountingLedger" style="display:none;">
+
+            <!-- Isolated Branch Filter Bar (Tab 3 only) -->
+            <div class="fin-branch-bar" data-branch-bar="accounting">
+                <span class="fin-branch-bar-label"><i class="bi bi-building me-1"></i>Branch:</span>
+                <button type="button" class="acct-branch-btn is-consolidated active" data-branch-id="">
+                    <i class="bi bi-layers-fill"></i> All Branches (Consolidated)
+                </button>
+                {% for b in branches %}
+                <button type="button" class="acct-branch-btn" data-branch-id="{{ b.id }}" data-branch-name="{{ b.branch_name }}">
+                    <i class="bi bi-geo-alt-fill"></i> {{ b.branch_name | replace(' Branch', '') }}
+                </button>
+                {% endfor %}
+                <span class="ms-auto text-muted d-none d-md-inline" style="font-size:0.72rem;">
+                    Read-only ledger view &bull; independent from P&amp;L tabs
+                </span>
+            </div>
+
+            <div class="pnl-card mb-3" id="acctLedgerCard">
+                <!-- Header: View Switcher + Balanced Status + 2 Clean Export Dropdowns -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="acct-view-switcher" role="group" aria-label="Accounting View Switcher">
+                            <button type="button" class="acct-view-btn active" data-acct-view="statement">
+                                <i class="bi bi-list-columns-reverse me-1"></i>Bank Statement
+                            </button>
+                            <button type="button" class="acct-view-btn" data-acct-view="double_entry">
+                                <i class="bi bi-journal-check me-1"></i>Trial Balance &amp; Accounts
+                            </button>
+                        </div>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle fw-bold" id="acctBalancedBadge">
+                            <i class="bi bi-check-circle-fill me-1"></i>Balanced &bull; Dr = Cr
+                        </span>
+                        <button type="button" class="btn btn-outline-info btn-sm py-0 px-2 fw-semibold" id="btnAcctHowItWorks" data-bs-toggle="modal" data-bs-target="#acctHowItWorksModal" style="font-size:0.74rem;" title="How the Accounting Statement works">
+                            <i class="bi bi-info-circle me-1"></i>How It Works
+                        </button>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="dropdown">
+                            <button class="btn btn-outline-secondary btn-sm dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-download me-1"></i>Export Statement
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                <li><button class="dropdown-item small fw-semibold" type="button" id="btnExportLedgerPdf"><i class="bi bi-file-earmark-pdf text-danger me-2"></i>Statement PDF</button></li>
+                                <li><button class="dropdown-item small fw-semibold" type="button" id="btnExportLedgerExcel"><i class="bi bi-file-earmark-excel text-success me-2"></i>Statement Excel</button></li>
+                            </ul>
+                        </div>
+
+                        <div class="dropdown">
+                            <button class="btn btn-primary btn-sm dropdown-toggle fw-bold shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-journal-richtext me-1"></i>Total Accounting Report
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                <li><button class="dropdown-item small fw-semibold" type="button" id="btnExportTotalAcctPdf"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i>Complete Accounting Binder (PDF)</button></li>
+                                <li><button class="dropdown-item small fw-semibold" type="button" id="btnExportTotalAcctExcel"><i class="bi bi-file-earmark-spreadsheet-fill text-success me-2"></i>Complete 12-Sheet Pack (Excel)</button></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Single Compact Filter Bar: Dates + Quick Range + Opening Mode + Grouping -->
+                <div class="acct-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-1">
+                            <label for="acctFromDate" class="small fw-bold text-muted mb-0">From</label>
+                            <input type="date" id="acctFromDate" class="form-control form-control-sm fw-semibold" style="width:134px;">
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                            <label for="acctToDate" class="small fw-bold text-muted mb-0">To</label>
+                            <input type="date" id="acctToDate" class="form-control form-control-sm fw-semibold" style="width:134px;">
+                        </div>
+                        <select id="acctQuickRangeSelect" class="form-select form-select-sm fw-semibold" style="width:auto;">
+                            <option value="this_month" selected>This Month (MTD)</option>
+                            <option value="today">Today</option>
+                            <option value="last7">Last 7 Days</option>
+                            <option value="last_month">Last Month</option>
+                            <option value="ytd">Year to Date</option>
+                            <option value="custom">Custom Dates</option>
+                        </select>
+                        <select id="acctOpeningModeSelect" class="form-select form-select-sm fw-semibold" style="width:auto;" title="Opening balance rule">
+                            <option value="CARRY_FORWARD" selected>Opening: Carry Forward</option>
+                            <option value="ZERO">Opening: Start Rs. 0</option>
+                        </select>
+                        <select id="acctGranularitySelect" class="form-select form-select-sm fw-semibold" style="width:auto;" title="Statement row grouping">
+                            <option value="DAILY" selected>Daily Branch Totals</option>
+                            <option value="DETAILED">Detailed Entries</option>
+                        </select>
+                    </div>
+                    <div class="input-group input-group-sm" style="width:235px;">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="acctSearchInput" placeholder="Search ref #, branch, patient...">
+                    </div>
+                </div>
+
+                <!-- 4 Core Balance Tiles -->
+                <div class="p-3 pb-2">
+                    <div class="row g-2">
+                        <div class="col-6 col-md-3">
+                            <div class="acct-summary-tile">
+                                <div class="acct-tile-label">Opening Balance</div>
+                                <div class="acct-tile-value tabular-nums text-secondary" id="acctSumOpening">Rs. 0</div>
+                                <div class="acct-tile-sub tabular-nums" id="acctSumOpeningSub">Cash: Rs. 0 &bull; Bank: Rs. 0</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="acct-summary-tile">
+                                <div class="acct-tile-label">Cash Book (1010)</div>
+                                <div class="acct-tile-value tabular-nums" id="acctSumCashNet">Rs. 0</div>
+                                <div class="acct-tile-sub tabular-nums" id="acctSumCashSub">In: Rs. 0 &bull; Out: Rs. 0</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="acct-summary-tile">
+                                <div class="acct-tile-label">Bank / Online (1020)</div>
+                                <div class="acct-tile-value tabular-nums" id="acctSumOnlineNet">Rs. 0</div>
+                                <div class="acct-tile-sub tabular-nums" id="acctSumOnlineSub">In: Rs. 0 &bull; Out: Rs. 0</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="acct-summary-tile">
+                                <div class="acct-tile-label">Combined Closing</div>
+                                <div class="acct-tile-value tabular-nums" id="acctSumCombinedNet">Rs. 0</div>
+                                <div class="acct-tile-sub tabular-nums" id="acctSumCombinedSub">Period Net: Rs. 0</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slim Inline Status Strip: Pending Envelopes, Inter-Branch IOUs, Clickable Audit Flags -->
+                <div class="acct-compact-strip" id="acctCompactInsightsBar">
+                    <span class="acct-insight-pill">
+                        <i class="bi bi-envelope-paper text-warning"></i>
+                        <span class="text-muted">Pending Envelopes:</span>
+                        <strong class="tabular-nums" id="acctCustodyPill">Rs. 0 (0)</strong>
+                    </span>
+                    <span class="acct-insight-pill" id="acctInterBranchPillWrap" title="">
+                        <i class="bi bi-arrow-left-right text-primary"></i>
+                        <span class="text-muted">Inter-Branch IOUs:</span>
+                        <strong class="tabular-nums" id="acctInterBranchPill">Rs. 0 (0)</strong>
+                    </span>
+                    <button type="button" class="acct-insight-pill btn btn-sm p-1 px-2" id="acctAuditPillBtn" title="Click to inspect audit control flags">
+                        <i class="bi bi-shield-check text-danger"></i>
+                        <span class="text-muted">Audit Flags:</span>
+                        <strong class="tabular-nums" id="acctAuditFlagsPill">0 Flags</strong>
+                        <i class="bi bi-chevron-down small text-muted"></i>
+                    </button>
+                    <div class="ms-auto btn-group btn-group-sm" id="acctBookFilterGroup" role="group" aria-label="Account Book Filter">
+                        <button type="button" class="btn btn-primary acct-book-btn active" data-book="ALL">All Books</button>
+                        <button type="button" class="btn btn-outline-secondary acct-book-btn" data-book="CASH">Cash</button>
+                        <button type="button" class="btn btn-outline-secondary acct-book-btn" data-book="ONLINE">Bank/Online</button>
+                    </div>
+                </div>
+
+                <!-- Collapsible Audit Flags Drawer (Hidden by default) -->
+                <div class="px-3 py-2 border-top d-none" id="acctAuditFlagsDrawer">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-bold text-uppercase text-muted"><i class="bi bi-shield-exclamation me-1 text-danger"></i>Audit Controls &amp; Exceptions</span>
+                        <button type="button" class="btn-close btn-sm" id="btnCloseAuditDrawer" aria-label="Close"></button>
+                    </div>
+                    <div id="acctAuditFlagsList" class="small"></div>
+                </div>
+
+                <!-- Sub-View A: Bank-Style Running Statement -->
+                <div id="acctStatementPane" class="border-top">
+                    <div class="table-responsive acct-stmt-scroll">
+                        <table id="acctStatementTable" class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Ref #</th>
+                                    <th>Branch</th>
+                                    <th>Account / Category</th>
+                                    <th>Particulars</th>
+                                    <th class="text-center">Mode</th>
+                                    <th class="text-end">Debit (OUT)</th>
+                                    <th class="text-end">Credit (IN)</th>
+                                    <th class="text-end">Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody id="acctStatementBody">
+                                <tr><td colspan="9" class="text-center py-4 text-muted small">Loading accounting statement...</td></tr>
+                            </tbody>
+                            <tfoot id="acctStatementFoot"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Sub-View B: Double-Entry Trial Balance & Account Ledger (T-Account Drill-Down) -->
+                <div id="acctDoubleEntryPane" class="border-top d-none">
+                    <div class="row g-0">
+                        <div class="col-12 col-lg-5 border-end">
+                            <div class="px-3 py-2 border-bottom bg-light-subtle d-flex justify-content-between align-items-center">
+                                <span class="small fw-bold text-uppercase text-muted"><i class="bi bi-scale me-1 text-primary"></i>Trial Balance (Click account to inspect)</span>
+                                <span class="badge bg-secondary-subtle text-secondary border" id="tbAccountCountBadge">0 accounts</span>
+                            </div>
+                            <div class="table-responsive" style="max-height: 480px; overflow-y: auto;">
+                                <table id="acctTrialTable" class="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Account</th>
+                                            <th>Type</th>
+                                            <th class="text-end">Debit (Dr)</th>
+                                            <th class="text-end">Credit (Cr)</th>
+                                            <th class="text-end">Closing</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="acctTrialBody">
+                                        <tr><td colspan="6" class="text-center py-4 text-muted small">Loading trial balance...</td></tr>
+                                    </tbody>
+                                    <tfoot id="acctTrialFoot"></tfoot>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-7" id="acctTAccountPanel">
+                            <div class="px-3 py-2 border-bottom bg-light-subtle d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <span class="small fw-bold text-primary" id="tAcctHeaderTitle">1010 — Cash-in-Hand (Physical Cash)</span>
+                                    <span class="text-muted small ms-2" id="tAcctHeaderMeta">Asset &bull; Opening: Rs. 0</span>
+                                </div>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle tabular-nums" id="tAcctClosingBadge">Closing: Rs. 0 Dr</span>
+                            </div>
+                            <div class="table-responsive" style="max-height: 480px; overflow-y: auto;">
+                                <table id="acctTAccountTable" class="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Ref #</th>
+                                            <th>Branch</th>
+                                            <th>Contra Account</th>
+                                            <th>Particulars</th>
+                                            <th class="text-end">Debit</th>
+                                            <th class="text-end">Credit</th>
+                                            <th class="text-end">Balance</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="acctTAccountBody">
+                                        <tr><td colspan="8" class="text-center py-4 text-muted small">Select an account from the Trial Balance.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- =====================================================
+     MODAL 1: EDIT SHORTAGE / OVERAGE RECONCILIATION
+     ===================================================== -->
+<div class="modal fade" id="reconcileModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-dark text-white py-2 px-3">
+                <h6 class="modal-title fw-bold mb-0">
+                    <i class="bi bi-sliders me-1"></i>Reconcile Daily Cash Envelope
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <input type="hidden" id="recBranchId">
+                <input type="hidden" id="recLabDate">
+                <input type="hidden" id="recSysNetCash">
+
+                <div class="bg-light rounded border p-2 mb-3 small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Branch &amp; Date:</span>
+                        <strong id="recHeaderLabel">&mdash;</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">System Cash Revenue:</span>
+                        <span class="fw-semibold text-success tabular-nums" id="recSysRev">Rs. 0</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">System Cash Expenses:</span>
+                        <span class="fw-semibold text-danger tabular-nums" id="recSysExp">Rs. 0</span>
+                    </div>
+                    <div class="d-flex justify-content-between border-top pt-1 mt-1">
+                        <span class="fw-bold">Expected Envelope Cash:</span>
+                        <span class="fw-bold text-primary tabular-nums" id="recSysNetLabel">Rs. 0</span>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold mb-1">Actual Cash in Envelope (Rs.)</label>
+                        <input type="number" step="0.01" class="form-control form-control-sm fw-bold" id="recActualCashInput">
+                        <div class="form-text" style="font-size:0.70rem;">Counted physical cash handed over</div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold mb-1">Shortage (-) / Overage (+)</label>
+                        <input type="number" step="0.01" class="form-control form-control-sm fw-bold" id="recAdjInput">
+                        <div class="form-text" style="font-size:0.70rem;">Negative = shortage, Positive = overage</div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold mb-1">Note / Reason (Audit Trail)</label>
+                    <textarea id="recNoteInput" class="form-control form-control-sm" rows="2" placeholder="e.g. Unreported petty cash expense, drawer shortage, extra coin overage..."></textarea>
+                </div>
+
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="recEnvReceivedChk">
+                    <label class="form-check-label small fw-semibold" for="recEnvReceivedChk">Mark Envelope as Received</label>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3 bg-light">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-sm btn-primary fw-bold px-3" id="btnSaveReconcile">
+                    <i class="bi bi-check2-circle me-1"></i>Save Reconciliation
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     MODAL 2: ADD / EDIT ADMIN HQ EXPENSE OR CASH-IN
+     ===================================================== -->
+<div class="modal fade" id="adminEntryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white py-2 px-3">
+                <h6 class="modal-title fw-bold mb-0" id="adminEntryModalTitle">
+                    <i class="bi bi-plus-circle me-1"></i>Record Admin Expense / Cash-In
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <input type="hidden" id="aeId">
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold mb-1">Entry Type <span class="text-danger">*</span></label>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="aeType" id="aeTypeExpense" value="EXPENSE" checked>
+                        <label class="btn btn-outline-danger btn-sm fw-bold" for="aeTypeExpense">
+                            <i class="bi bi-arrow-up-right-circle me-1"></i>Expense (Outflow)
+                        </label>
+                        <input type="radio" class="btn-check" name="aeType" id="aeTypeCashIn" value="CASH_IN">
+                        <label class="btn btn-outline-success btn-sm fw-bold" for="aeTypeCashIn">
+                            <i class="bi bi-arrow-down-left-circle me-1"></i>Cash-In (Inflow)
+                        </label>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold mb-1">Date <span class="text-danger">*</span></label>
+                        <input type="date" id="aeDate" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold mb-1">Amount (Rs.) <span class="text-danger">*</span></label>
+                        <input type="number" step="0.01" min="1" id="aeAmount" class="form-control form-control-sm fw-bold" placeholder="e.g. 50000">
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-7">
+                        <label class="form-label small fw-bold mb-1">Category <span class="text-danger">*</span></label>
+                        <input type="text" id="aeCategory" list="aeCategoryPresets" class="form-control form-control-sm" placeholder="e.g. Rent, Salaries, Owner Deposit...">
+                        <datalist id="aeCategoryPresets">
+                            <option value="Branch Rent">
+                            <option value="Staff Salaries">
+                            <option value="Doctor Payouts">
+                            <option value="Electricity & Utilities">
+                            <option value="Machine Maintenance / AMC">
+                            <option value="Films & Medical Supplies">
+                            <option value="Internet & Software">
+                            <option value="Owner Cash-In / Capital">
+                            <option value="Corporate / Panel Settlement">
+                            <option value="Miscellaneous">
+                        </datalist>
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label small fw-bold mb-1">Payment Method</label>
+                        <select id="aeMethod" class="form-select form-select-sm">
+                            <option value="Cash">Cash</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Online">Online</option>
+                            <option value="Cheque">Cheque</option>
+                            <option value="Card">Card</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold mb-1">Branch Attribution (Optional)</label>
+                    <select id="aeBranch" class="form-select form-select-sm">
+                        <option value="">Head Office (All Branches)</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}">{{ b.branch_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="mb-1">
+                    <label class="form-label small fw-bold mb-1">Description / Notes</label>
+                    <textarea id="aeDescription" class="form-control form-control-sm" rows="2" placeholder="Optional details, invoice #, vendor name..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3 bg-light">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-sm btn-primary fw-bold px-3" id="btnSaveAdminEntry">
+                    <i class="bi bi-check2-circle me-1"></i>Save Entry
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     MODAL 3: ONLINE & CARD PAYMENTS CASES REGISTER
+     ===================================================== -->
+<div class="modal fade" id="onlinePaymentsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-info text-white py-2 px-3">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0">
+                        <i class="bi bi-credit-card-2-front-fill me-2"></i>Online &amp; Card Payments Register
+                    </h6>
+                    <div class="small opacity-90" id="onlineModalSubtitle">Exact bookings with online/card payment transactions</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <!-- Summary Strip -->
+                <div class="row g-2 mb-3">
+                    <div class="col-6 col-md-3">
+                        <div class="fin-kpi-card py-2 px-3" style="border-left: 3px solid #0891b2;">
+                            <div class="fin-kpi-label">Total Online &amp; Card</div>
+                            <div class="fin-kpi-value text-info" style="font-size:1.15rem;" id="opSumTotal">Rs. 0</div>
+                            <div class="fin-kpi-sub" id="opSumCount">0 transactions</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="fin-kpi-card py-2 px-3" style="border-left: 3px solid #0284c7;">
+                            <div class="fin-kpi-label">Online Transfers</div>
+                            <div class="fin-kpi-value text-primary" style="font-size:1.15rem;" id="opSumOnline">Rs. 0</div>
+                            <div class="fin-kpi-sub" id="opSumOnlineCnt">0 transactions</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="fin-kpi-card py-2 px-3" style="border-left: 3px solid #7c3aed;">
+                            <div class="fin-kpi-label">POS Card Payments</div>
+                            <div class="fin-kpi-value" style="font-size:1.15rem; color:#7c3aed;" id="opSumCard">Rs. 0</div>
+                            <div class="fin-kpi-sub" id="opSumCardCnt">0 transactions</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="fin-kpi-card py-2 px-3" style="border-left: 3px solid #059669;">
+                            <div class="fin-kpi-label">Branch Breakdown</div>
+                            <div class="small fw-semibold mt-1" id="opSumBranches">&mdash;</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search + Mode Filter + Date Reset -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-info text-white op-mode-chip active" data-mode="ALL">All Modes</button>
+                            <button type="button" class="btn btn-outline-secondary op-mode-chip" data-mode="Online">Online</button>
+                            <button type="button" class="btn btn-outline-secondary op-mode-chip" data-mode="Card">Card</button>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-warning d-none" id="btnResetOnlineDateFilter">
+                            <i class="bi bi-x-circle me-1"></i>Clear Date Filter (<span id="opDateFilterLabel"></span>)
+                        </button>
+                    </div>
+                    <div class="input-group input-group-sm" style="max-width:290px;">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="opSearchInput" placeholder="Search patient, MR, #ID, test, staff...">
+                    </div>
+                </div>
+
+                <!-- Online Payments Table -->
+                <div class="table-responsive">
+                    <table id="onlinePaymentsTable" class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>Date &amp; Time</th>
+                                <th>Booking / MR No</th>
+                                <th>Patient Details</th>
+                                <th>Tests Booked</th>
+                                <th>Branch</th>
+                                <th class="text-center">Mode</th>
+                                <th class="text-end">Paid Amount</th>
+                                <th>Created / Collected By</th>
+                            </tr>
+                        </thead>
+                        <tbody id="onlinePaymentsBody">
+                            <tr><td colspan="9" class="text-center py-4 text-muted">Loading online payment transactions...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3 bg-light d-flex justify-content-between">
+                <div class="small text-muted" id="opFooterSummary">Showing 0 transactions</div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-success fw-semibold" id="btnExportOnlineExcel">
+                        <i class="bi bi-file-earmark-excel me-1"></i>Export Online Payments (Excel)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- How Accounting Statement Works Modal -->
+<div class="modal fade" id="acctHowItWorksModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header py-2 px-3 border-bottom">
+                <h6 class="modal-title fw-bold mb-0">
+                    <i class="bi bi-info-circle-fill text-primary me-2"></i>How the Accounting Statement Works
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="row g-2 small">
+                    <div class="col-12 col-md-6">
+                        <div class="p-2 px-3 rounded border border-start border-4 border-primary h-100 bg-body-tertiary">
+                            <div class="fw-bold text-primary mb-1"><i class="bi bi-shield-lock me-1"></i>1. Read-Only &amp; Isolated</div>
+                            <div class="text-muted">Changing branches, dates, or filters here never edits or affects <strong>Daily Envelopes</strong>, <strong>Monthly P&amp;L</strong>, or any counter shift.</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-2 px-3 rounded border border-start border-4 border-success h-100 bg-body-tertiary">
+                            <div class="fw-bold text-success mb-1"><i class="bi bi-arrow-right-circle me-1"></i>2. Opening Balance Modes</div>
+                            <div class="text-muted"><strong>Carry Forward</strong> starts from all Cash &amp; Bank activity before your <em>From</em> date. <strong>Start Rs. 0</strong> isolates only the selected date range.</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-2 px-3 rounded border border-start border-4 border-info h-100 bg-body-tertiary">
+                            <div class="fw-bold text-info mb-1"><i class="bi bi-bank2 me-1"></i>3. Cash Book (1010) vs Bank (1020)</div>
+                            <div class="text-muted"><strong>Cash Book</strong> tracks physical drawer &amp; HQ cash. <strong>Bank / Online</strong> tracks bank transfers, cards, and online patient receipts.</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-2 px-3 rounded border border-start border-4 border-warning h-100 bg-body-tertiary">
+                            <div class="fw-bold text-warning-emphasis mb-1"><i class="bi bi-clock-history me-1"></i>4. Lab-Day Window (8 AM &rarr; 4 AM+1)</div>
+                            <div class="text-muted">Transactions from <strong>08:00 AM</strong> until <strong>04:00 AM next morning</strong> belong to that lab day so late-night bookings stay together.</div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="p-2 px-3 rounded border bg-body-tertiary">
+                            <div class="fw-bold mb-1"><i class="bi bi-journal-bookmark-fill text-primary me-1"></i>5. How Special Entries Are Classified</div>
+                            <ul class="mb-0 ps-3 text-muted">
+                                <li><strong>Transfer Held Cash (2010 Liability):</strong> Money collected for a patient transferred to another branch is held as a liability (not revenue) until settled.</li>
+                                <li><strong>Employee Salary Advances (1100 Asset):</strong> Tracked as a receivable from the employee rather than an expense, preventing double-counting when payroll is paid.</li>
+                                <li><strong>Patient Refunds (4090 Contra-Revenue):</strong> Reduces revenue cleanly instead of inflating operating expenses.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-2 px-3 rounded border h-100 bg-body-tertiary">
+                            <div class="fw-bold mb-1"><i class="bi bi-envelope-paper me-1 text-warning"></i>6. Cash Custody &amp; Envelopes</div>
+                            <div class="text-muted">Splits closing cash into <strong>HQ Vault Cash</strong> vs <strong>Pending Branch Envelopes</strong> still in transit. Days where payouts exceed cash collected show as <strong>Branch Float / Top-Up</strong>.</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-2 px-3 rounded border h-100 bg-body-tertiary">
+                            <div class="fw-bold mb-1"><i class="bi bi-arrow-left-right me-1 text-primary"></i>7. Net Inter-Branch IOUs &amp; Audit Flags</div>
+                            <div class="text-muted">Automatically nets opposite branch debts (<code>A &rarr; B</code> vs <code>B &rarr; A</code>) into one net balance, and flags self-approved refunds, aging envelopes, duplicate payrolls, and deleted vouchers.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3 border-top">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Got It</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascript %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script src="{{ url_for('admin.static', filename='js/financials.js') }}?v=4.0"></script>
+{% endblock %}

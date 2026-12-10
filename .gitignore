@@ -11,6 +11,7 @@ env/
 # Environment variables & secrets
 .env
 key.py
+instance/
 
 # IDE/editor files
 .vscode/

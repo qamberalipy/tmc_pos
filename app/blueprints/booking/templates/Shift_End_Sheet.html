@@ -638,10 +638,18 @@ table.exp tr.total td {
                         <tr><td class="k">Card Collections <span class="badge card">Card</span></td><td class="v">{{ num(d.summary.card_income) }}</td></tr>
                         <tr><td class="k">Online / Bank <span class="badge online">Online</span></td><td class="v">{{ num(d.summary.online_income) }}</td></tr>
                         
-                        <tr><td class="k" style="color: var(--red);">Transferred Out (Cases)</td><td class="v">{{ num(d.transfers.transferred_out_cases) }}</td></tr>
-                        <tr><td class="k" style="color: var(--red);">Transferred Out (Amt)</td><td class="v">{{ num(d.transfers.transferred_out_cash) }}</td></tr>
-                        <tr><td class="k" style="color: var(--green);">Transferred In (Cases)</td><td class="v">{{ num(d.transfers.transferred_in_cases) }}</td></tr>
-                        <tr><td class="k" style="color: var(--green);">Transferred In (Amt)</td><td class="v">{{ num(d.transfers.transferred_in_cash) }}</td></tr>
+                        <tr><td class="k" style="color: var(--amber);">Sent Out ({{ num(d.transfers.transferred_out_cases) }}) · Cash Held Here <span style="font-size:8px;color:var(--muted);">(in drawer)</span></td><td class="v" style="color: var(--amber);">{{ num(d.transfers.transferred_out_cash) }}</td></tr>
+                        <tr><td class="k" style="color: var(--green);">Received In ({{ num(d.transfers.transferred_in_cases) }}) · Dues Collected Here <span style="font-size:8px;color:var(--muted);">(in drawer)</span></td><td class="v" style="color: var(--green);">{{ num(d.transfers.transferred_in_cash) }}</td></tr>
+                        {% if d.transfers.transferred_in_origin_held > 0 %}
+                        <tr><td class="k" style="color: var(--navy); font-size:9.5px;">Held at Origin Branch <span style="font-size:8px;color:var(--muted);">(month-end)</span></td><td class="v" style="color: var(--navy); font-size:9.5px;">{{ num(d.transfers.transferred_in_origin_held) }}</td></tr>
+                        {% endif %}
+                        {% for pb in d.inter_branch.by_partner %}
+                        {% if pb.net < 0 %}
+                        <tr><td class="k" style="color: var(--red); font-weight:700; font-size:9px;">Month-End: Owe {{ pb.branch_name }}</td><td class="v" style="color: var(--red); font-size:9.5px;">{{ num(pb.net | abs) }}</td></tr>
+                        {% elif pb.net > 0 %}
+                        <tr><td class="k" style="color: var(--green); font-weight:700; font-size:9px;">Month-End: Receivable from {{ pb.branch_name }}</td><td class="v" style="color: var(--green); font-size:9.5px;">{{ num(pb.net) }}</td></tr>
+                        {% endif %}
+                        {% endfor %}
 
                         <tr class="total"><td>Shift Total Income</td><td class="v">{{ num(d.summary.total_income) }}</td></tr>
                     </table>
@@ -682,8 +690,8 @@ table.exp tr.total td {
                                 </td>
                             </tr>
                             <tr class="variance ok" id="varianceRow">
-                                <td>Variance (Over / Short)</td>
-                                <td class="num" id="varianceText">0</td>
+                                <td>Extra / Short Cash</td>
+                                <td class="num" id="varianceText">0 (Exact)</td>
                             </tr>
                         </tbody>
                     </table>
@@ -712,7 +720,10 @@ table.exp tr.total td {
                             {% else %}
                             <tr><td colspan="3" style="text-align:center;color:var(--muted);padding:8px 0;">No shift expenses</td></tr>
                             {% endfor %}
-                            <tr class="total"><td></td><td>Total Expenses</td><td class="amt">{{ num(d.expenses.total_amount) }}</td></tr>
+                            <tr class="total"><td></td><td>Total Expenses{% if d.expenses.non_cash_amount > 0 %} <span style="font-weight:500;font-size:8px;">(Cash {{ num(d.expenses.cash_amount) }})</span>{% endif %}</td><td class="amt">{{ num(d.expenses.total_amount) }}</td></tr>
+                            {% if d.expenses.patient_discounts > 0 %}
+                            <tr><td></td><td style="color:var(--muted);font-style:italic;font-size:9px;">Patient Discounts (Non-Cash)</td><td class="amt" style="color:var(--muted);font-size:9px;">{{ num(d.expenses.patient_discounts) }}</td></tr>
+                            {% endif %}
                         </tbody>
                     </table>
                 </div>
@@ -878,12 +889,15 @@ function calcVariance() {
         return;
     }
 
-    const diff = counted - expectedDrawerCash;
-    text.textContent = (diff > 0 ? '+' : '') + Math.round(diff).toLocaleString('en-US');
-
+    const diff = Math.round(counted - expectedDrawerCash);
     if (diff === 0) {
+        text.textContent = '0 (Exact)';
         row.className = 'variance ok';
+    } else if (diff > 0) {
+        text.textContent = '+' + diff.toLocaleString('en-US') + ' (Extra Cash)';
+        row.className = 'variance bad';
     } else {
+        text.textContent = diff.toLocaleString('en-US') + ' (Short Cash)';
         row.className = 'variance bad';
     }
 }
@@ -903,7 +917,7 @@ function syncReceiver(value) {
     const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const dateStr = days[now.getDay()] + ', ' + String(now.getDate()).padStart(2,'0') + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
     const timeStr = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0') + ':' + String(now.getSeconds()).padStart(2,'0');
-    const shortTimeStr = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+    const shortTimeStr = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0') + ':' + String(now.getSeconds()).padStart(2,'0');
 
     const pDate = document.getElementById('printDate');
     if (pDate && !pDate.textContent.trim()) pDate.textContent = dateStr;

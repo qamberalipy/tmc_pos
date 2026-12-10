@@ -14,11 +14,19 @@ def get_lab_date_bounds(from_date_str, to_date_str, branch_id):
     if not from_date_str or not to_date_str:
         return None, None
 
-    try:
-        from_date = datetime.strptime(from_date_str, "%Y-%m-%d")
-        to_date = datetime.strptime(to_date_str, "%Y-%m-%d")
-    except ValueError:
-        raise BadRequest("Date format must be YYYY-MM-DD.")
+    def _parse_flexible_date(d_str):
+        if isinstance(d_str, datetime):
+            return d_str
+        d_str = str(d_str).strip()
+        for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d-%B-%Y", "%d-%m-%Y", "%d/%m/%Y", "%m/%d/%Y"):
+            try:
+                return datetime.strptime(d_str, fmt)
+            except ValueError:
+                continue
+        raise BadRequest(f"Invalid date format: '{d_str}'. Expected YYYY-MM-DD or DD-Mon-YYYY.")
+
+    from_date = _parse_flexible_date(from_date_str)
+    to_date = _parse_flexible_date(to_date_str)
 
     if from_date > to_date:
         raise BadRequest("from_date cannot be greater than to_date.")

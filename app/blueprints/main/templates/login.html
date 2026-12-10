@@ -42,12 +42,13 @@
   <div class="card-container">
 
 
-    <form class="form" method="POST" action="{{ url_for('main.login') }}">
+    <form class="form" method="POST" action="{{ url_for('main.login') }}" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <div class="img-div">
         <img src="{{ url_for('static', filename='fulllogo.png') }}" alt="Logo" />
       </div>
-      <input type="email" name="email" placeholder="Email" required pattern="^[^@\s]+@[^@\s]+\.[^@\s]+$" />
-      <input type="password" name="password" placeholder="Password" required />
+      <input type="email" name="email" placeholder="Email" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" required pattern="^[^@\s]+@[^@\s]+\.[^@\s]+$" />
+      <input type="password" name="password" placeholder="Password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" required />
       {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
       {% for category, message in messages %}
@@ -67,6 +68,21 @@
       <a href="#">Sign Up here</a>
     </footer>
   </div>
+  <script>
+    (function () {
+      try {
+        sessionStorage.removeItem('tmc_auth_nonce');
+      } catch (e) {}
+      function clearLoginFields() {
+        var emailEl = document.querySelector('input[name="email"]');
+        var passEl = document.querySelector('input[name="password"]');
+        if (emailEl) emailEl.value = '';
+        if (passEl) passEl.value = '';
+      }
+      clearLoginFields();
+      window.addEventListener('pageshow', clearLoginFields);
+    })();
+  </script>
 </body>
 
 </html>

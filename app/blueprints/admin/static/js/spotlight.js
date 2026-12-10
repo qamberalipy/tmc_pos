@@ -1,0 +1,845 @@
+(function () {
+  var state = {
+    date: null,
+    todayDate: null,
+    branchId: 'all',
+    hourlyMetric: 'collected',
+    activeTab: 'bookings',
+    searchQuery: '',
+    autoSyncEnabled: true,
+    autoTimer: null,
+    payload: null,
+    chart: null
+  };
+
+  function isDark() {
+    return document.documentElement.getAttribute('data-bs-theme') === 'dark';
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtMoney(n) {
+    return 'Rs. ' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  }
+
+  function addDaysIso(iso, delta) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) return iso;
+    var dt = new Date(Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)));
+    dt.setUTCDate(dt.getUTCDate() + delta);
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function renderHeader(d) {
+    var m = d.meta || {};
+    state.todayDate = m.today_date;
+    state.date = m.selected_date;
+
+    document.getElementById('spDateHeading').textContent = (m.weekday ? m.weekday.slice(0, 3) + ', ' : '') + (m.selected_date_label || m.selected_date);
+    document.getElementById('spSubLine').textContent = 'Lab Day ' + (m.lab_window || '08:00 AM – 04:00 AM+1') + ' · Synced ' + (m.synced_at || '—');
+
+    var picker = document.getElementById('spDatePicker');
+    if (picker) {
+      picker.value = m.selected_date || '';
+      picker.max = m.today_date || '';
+    }
+    var nextBtn = document.getElementById('spNextDayBtn');
+    if (nextBtn) {
+      nextBtn.disabled = Boolean(m.is_live);
+      nextBtn.style.opacity = m.is_live ? '0.42' : '1';
+    }
+
+    var pill = document.getElementById('spLivePill');
+    var dot = document.getElementById('spLiveDot');
+    var txt = document.getElementById('spLiveText');
+    if (m.is_live) {
+      pill.classList.remove('sp-archive');
+      dot.style.display = '';
+      txt.textContent = 'Live';
+    } else {
+      pill.classList.add('sp-archive');
+      dot.style.display = 'none';
+      txt.textContent = 'Archive';
+    }
+
+    // Branch Pills
+    var branches = m.branches || [];
+    var pillsWrap = document.getElementById('spBranchPills');
+    var html = '<button type="button" class="sp-branch-pill ' + (state.branchId === 'all' ? 'active' : '') + '" data-branch="all">All Branches</button>';
+    branches.forEach(function (br) {
+      var isAct = String(state.branchId) === String(br.id);
+      html += '<button type="button" class="sp-branch-pill ' + (isAct ? 'active' : '') + '" data-branch="' + br.id + '">' + esc(br.name.replace(/\s*Branch$/i, '')) + '</button>';
+    });
+    pillsWrap.innerHTML = html;
+  }
+
+  function renderAlerts(alerts) {
+    var grid = document.getElementById('spAlertsGrid');
+    if (!alerts || !alerts.length) {
+      grid.classList.add('d-none');
+      grid.innerHTML = '';
+      return;
+    }
+    grid.classList.remove('d-none');
+    grid.innerHTML = alerts.map(function (a) {
+      var lvl = a.level || 'info';
+      var jumpTab = '';
+      if (a.link === '#spotLedgerSection') {
+        if (/refund|deleted/i.test(a.title)) jumpTab = ' data-jump-tab="refunds"';
+        else if (/film/i.test(a.title)) jumpTab = ' data-jump-tab="films"';
+        else jumpTab = ' data-jump-tab="bookings"';
+      }
+      var icon = lvl === 'danger' ? 'bi-exclamation-circle-fill' : 'bi-exclamation-triangle-fill';
+      return '<a href="' + esc(a.link || '#') + '" class="sp-alert-pill lvl-' + esc(lvl) + '"' + jumpTab + ' title="' + esc(a.detail || '') + '">' +
+        '<i class="bi ' + icon + '"></i>' +
+        '<span>' + esc(a.title) + '</span>' +
+        '<i class="bi bi-arrow-right-short"></i>' +
+      '</a>';
+    }).join('');
+  }
+
+  function renderFinancialKpis(d) {
+    var f = d.financial || {};
+    var o = d.operations || {};
+
+    var colDelta = '<span class="sp-pill sp-pill-muted">vs prev</span>';
+    if (f.collection_delta_pct !== null && f.collection_delta_pct !== undefined) {
+      var p = Number(f.collection_delta_pct);
+      colDelta = p > 0
+        ? '<span class="sp-pill sp-pill-ok">+' + p.toFixed(0) + '%</span>'
+        : (p < 0 ? '<span class="sp-pill sp-pill-bad">' + p.toFixed(0) + '%</span>' : '<span class="sp-pill sp-pill-muted">0%</span>');
+    }
+
+    var netCashPositive = Number(f.net_cash || 0) >= 0;
+    var netOnlinePositive = Number(f.net_online || 0) >= 0;
+    var netTotalPositive = Number(f.net_total || 0) >= 0;
+
+    var cards = [
+      {
+        lbl: 'Total Collected',
+        val: fmtMoney(f.total_collected),
+        valColor: 'var(--sp-ink)',
+        pill: colDelta,
+        f1: 'Cash <strong>' + fmtMoney(f.cash_collected) + '</strong> · Online <strong>' + fmtMoney(f.online_collected) + '</strong>',
+        f2: 'Dues Cleared: <strong>' + fmtMoney(f.due_clearances_collected) + '</strong>'
+      },
+      {
+        lbl: 'Total Expenses',
+        val: fmtMoney(f.total_expenses),
+        valColor: Number(f.total_expenses || 0) > 0 ? 'var(--sp-ochre)' : 'var(--sp-ink)',
+        pill: '<span class="sp-pill sp-pill-muted">' + Number(f.expenses_count || 0) + ' entries</span>',
+        f1: 'Cash <strong>' + fmtMoney(f.cash_expenses) + '</strong> · Online <strong>' + fmtMoney(f.online_expenses) + '</strong>',
+        f2: 'Ops <strong>' + fmtMoney(f.operating_expenses) + '</strong> · Shares <strong>' + fmtMoney(f.share_expenses) + '</strong> · Ref <strong>' + fmtMoney(f.refund_expenses) + '</strong>'
+      },
+      {
+        lbl: 'Net Cash in Drawer',
+        val: fmtMoney(f.net_cash),
+        valColor: netCashPositive ? 'var(--sp-emerald)' : 'var(--sp-crimson)',
+        pill: '<span class="sp-pill ' + (netCashPositive ? 'sp-pill-ok' : 'sp-pill-bad') + '">Prev ' + fmtMoney(f.prev_day_net_cash) + '</span>',
+        f1: 'Cash In <strong>' + fmtMoney(f.cash_collected) + '</strong> &minus; Cash Exp <strong>' + fmtMoney(f.cash_expenses) + '</strong>',
+        f2: 'Physical counter cash balance'
+      },
+      {
+        lbl: 'Net Online / Bank',
+        val: fmtMoney(f.net_online),
+        valColor: netOnlinePositive ? 'var(--sp-accent)' : 'var(--sp-crimson)',
+        pill: '<span class="sp-pill ' + (netTotalPositive ? 'sp-pill-ok' : 'sp-pill-bad') + '">Combined ' + fmtMoney(f.net_total) + '</span>',
+        f1: 'Online In <strong>' + fmtMoney(f.online_collected) + '</strong> &minus; Online Exp <strong>' + fmtMoney(f.online_expenses) + '</strong>',
+        f2: 'Total Net (Cash + Online): <strong>' + fmtMoney(f.net_total) + '</strong>'
+      },
+      {
+        lbl: 'Billed, Discounts & Dues',
+        val: fmtMoney(f.total_billed),
+        valColor: 'var(--sp-ink)',
+        pill: '<span class="sp-pill sp-pill-muted">' + Number(o.total_bookings || 0) + ' patients</span>',
+        f1: 'Discounts: <strong>' + fmtMoney(f.total_discounts) + '</strong> (' + Number(f.discounted_cases || 0) + ') · Avg <strong>' + fmtMoney(f.avg_ticket) + '</strong>',
+        f2: 'New Dues: <strong style="color:' + (Number(f.new_dues_today || 0) > 0 ? 'var(--sp-crimson)' : 'var(--sp-emerald)') + ';">' + fmtMoney(f.new_dues_today) + '</strong>'
+      },
+      {
+        lbl: 'Refunds & Deleted',
+        val: fmtMoney(f.refunds_amount),
+        valColor: (Number(f.refunds_count || 0) + Number(f.deleted_count || 0)) > 0 ? 'var(--sp-crimson)' : 'var(--sp-ink)',
+        pill: (Number(f.refunds_count || 0) + Number(f.deleted_count || 0)) > 0
+          ? '<span class="sp-pill sp-pill-bad">' + Number(f.refunds_count || 0) + ' Ref · ' + Number(f.deleted_count || 0) + ' Del</span>'
+          : '<span class="sp-pill sp-pill-ok">Clean Day</span>',
+        f1: 'Refunded: <strong>' + Number(f.refunds_count || 0) + ' cases</strong>',
+        f2: 'Quiet Deleted: <strong>' + Number(f.deleted_count || 0) + ' (' + fmtMoney(f.deleted_amount) + ')</strong>'
+      }
+    ];
+
+    document.getElementById('spFinancialGrid').innerHTML = cards.map(function (c) {
+      return '<div class="sp-card sp-kpi-card">' +
+        '<div>' +
+          '<div class="sp-kpi-top"><span class="sp-kpi-lbl">' + c.lbl + '</span>' + c.pill + '</div>' +
+          '<div class="sp-kpi-val mt-1" style="color:' + c.valColor + ';">' + c.val + '</div>' +
+        '</div>' +
+        '<div class="sp-kpi-sub"><span>' + c.f1 + '</span><span>' + c.f2 + '</span></div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderBranchComparison(d) {
+    var wrap = document.getElementById('spBranchCompareWrap');
+    var tbody = document.getElementById('spBranchCompareGrid');
+    var list = d.branch_breakdown || [];
+    if (state.branchId !== 'all' || list.length <= 1) {
+      wrap.classList.add('d-none');
+      return;
+    }
+    wrap.classList.remove('d-none');
+    tbody.innerHTML = list.map(function (b) {
+      var worked = b.staff_worked || [];
+      var staffCell = '<span class="sp-pill sp-pill-muted">Off Shift</span>';
+      if (worked.length) {
+        staffCell = worked.map(function (sw) {
+          if (sw.is_active) {
+            return '<span class="sp-staff-chip" title="Signed in at ' + esc(sw.since) + '"><span class="sp-staff-dot"></span>' + esc(sw.name) + ' <span style="opacity:.75; font-weight:500;">(' + esc(sw.duration) + ')</span></span>';
+          }
+          return '<span class="sp-staff-chip is-out" title="' + esc(sw.since) + ' – ' + esc(sw.out || '') + '">' + esc(sw.name) + ' (' + esc(sw.duration) + ')</span>';
+        }).join('');
+      } else if (b.active_shifts > 0) {
+        staffCell = '<span class="sp-pill sp-pill-ok">' + b.active_shifts + ' On Duty</span>';
+      }
+
+      var netColor = Number(b.net_cash || 0) >= 0 ? 'var(--sp-emerald)' : 'var(--sp-crimson)';
+      var netOnlineColor = Number(b.net_online || 0) >= 0 ? 'var(--sp-accent)' : 'var(--sp-crimson)';
+      var filmBal = Number(b.films_balance || 0);
+      var filmCls = filmBal <= 0 ? 'sp-pill-bad' : (filmBal <= 5 ? 'sp-pill-warn' : 'sp-pill-muted');
+      var techTot = Number(b.tech_attended || 0) + Number(b.tech_waiting || 0);
+      var colSplit = (Number(b.collected || 0) > 0)
+        ? '<div class="text-muted" style="font-size:0.69rem;">C: ' + fmtMoney(b.cash_collected) + ' · O: ' + fmtMoney(b.online_collected) + '</div>'
+        : '';
+      var expSplit = (Number(b.expenses || 0) > 0)
+        ? '<div class="text-muted" style="font-size:0.69rem;">C: ' + fmtMoney(b.cash_expenses) + ' · O: ' + fmtMoney(b.online_expenses) + '</div>'
+        : '';
+      return '<tr class="sp-br-row" data-branch-card="' + b.branch_id + '">' +
+        '<td class="fw-semibold">' + esc(b.branch_name.replace(/\s*Branch$/i, '')) + '</td>' +
+        '<td>' + staffCell + '</td>' +
+        '<td class="text-center sp-num fw-semibold">' + Number(b.bookings || 0) + '</td>' +
+        '<td class="text-end sp-num"><div>' + fmtMoney(b.collected) + '</div>' + colSplit + '</td>' +
+        '<td class="text-end sp-num text-muted"><div>' + fmtMoney(b.expenses) + '</div>' + expSplit + '</td>' +
+        '<td class="text-end sp-num fw-bold" style="color:' + netColor + ';">' + fmtMoney(b.net_cash) + '</td>' +
+        '<td class="text-end sp-num fw-bold" style="color:' + netOnlineColor + ';">' + fmtMoney(b.net_online) + '</td>' +
+        '<td class="text-center sp-num"><span class="text-muted">' + Number(b.films_used || 0) + ' / </span><span class="sp-pill ' + filmCls + '">' + filmBal + '</span></td>' +
+        '<td class="text-center sp-num text-muted">' + Number(b.tech_attended || 0) + '/' + techTot + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderOperations(d) {
+    var o = d.operations || {};
+    document.getElementById('spCntNormal').textContent = Number(o.normal_bookings || 0);
+    document.getElementById('spCntAppt').textContent = Number(o.appointments_count || 0);
+    document.getElementById('spCntTrIn').textContent = Number(o.transfers_in_count || 0);
+    document.getElementById('spCntTrOut').textContent = Number(o.transfers_out_count || 0);
+
+    // Clinical summary
+    var tq = o.tech_queue || { attended: 0, waiting: 0, total: 0, pct: 0 };
+    document.getElementById('spTechLabel').textContent = tq.attended + ' / ' + tq.total + ' Attended (' + tq.pct + '%) · ' + tq.waiting + ' Waiting';
+    document.getElementById('spTechBar').style.width = tq.pct + '%';
+
+    var dr = o.doctor_reporting || { assigned: 0, reported: 0, pending: 0 };
+    document.getElementById('spDocAssigned').textContent = dr.assigned;
+    document.getElementById('spDocReported').textContent = dr.reported;
+
+    var fl = o.films || { used_today: 0, added_today: 0, extra_edits: 0, current_balance: 0 };
+    document.getElementById('spFilmsRatio').textContent = fl.used_today + ' / ' + fl.current_balance;
+
+    // Categories
+    var cats = o.categories || [];
+    var catWrap = document.getElementById('spCategoriesList');
+    if (!cats.length) {
+      catWrap.innerHTML = '<div class="sp-empty py-3">No tests booked on this day</div>';
+    } else {
+      var tot = cats.reduce(function (acc, c) { return acc + Number(c.count || 0); }, 0) || 1;
+      catWrap.innerHTML = cats.map(function (c) {
+        var pct = Math.round((Number(c.count || 0) / tot) * 100);
+        return '<div>' +
+          '<div class="d-flex justify-content-between align-items-center mb-1" style="font-size:0.78rem;">' +
+            '<span class="fw-semibold">' + esc(c.label) + '</span>' +
+            '<span class="sp-num text-muted"><strong style="color:var(--sp-ink);">' + c.count + '</strong> (' + pct + '%) · ' + fmtMoney(c.revenue) + '</span>' +
+          '</div>' +
+          '<div class="sp-prog-rail"><div class="sp-prog-fill" style="width:' + Math.max(4, pct) + '%; background:var(--sp-accent);"></div></div>' +
+        '</div>';
+      }).join('');
+    }
+
+    renderHourlyChart(o.hourly || []);
+  }
+
+  function renderHourlyChart(hourly) {
+    if (state.chart) {
+      state.chart.destroy();
+      state.chart = null;
+    }
+    var wrap = document.getElementById('spHourlyWrap');
+    var hasAny = hourly.some(function (h) { return h.bookings > 0 || h.collected > 0; });
+    if (!hasAny) {
+      wrap.innerHTML = '<div class="sp-empty"><i class="bi bi-bar-chart-line"></i>No intraday activity recorded yet for this lab day</div>';
+      return;
+    }
+    wrap.innerHTML = '<canvas id="spHourlyChart"></canvas>';
+    var dark = isDark();
+    var color = state.hourlyMetric === 'collected'
+      ? (dark ? '#60a5fa' : '#1d4ed8')
+      : (dark ? '#34d399' : '#047857');
+    var grid = dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+    var tick = dark ? '#94a3b8' : '#64748b';
+
+    state.chart = new Chart(document.getElementById('spHourlyChart'), {
+      type: 'bar',
+      data: {
+        labels: hourly.map(function (h) { return h.label; }),
+        datasets: [{
+          label: state.hourlyMetric === 'collected' ? 'Collection (Rs.)' : 'Bookings',
+          data: hourly.map(function (h) { return state.hourlyMetric === 'collected' ? h.collected : h.bookings; }),
+          backgroundColor: color,
+          borderRadius: 5,
+          maxBarThickness: 22
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: dark ? '#0a0c10' : '#0f172a',
+            cornerRadius: 8,
+            padding: 9,
+            titleFont: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '600' },
+            bodyFont: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
+            callbacks: {
+              label: function (ctx) {
+                var h = hourly[ctx.dataIndex] || {};
+                return ' ' + fmtMoney(h.collected) + '  (' + h.bookings + ' bookings)';
+              }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: tick, font: { family: 'Plus Jakarta Sans, sans-serif', size: 10 } } },
+          y: {
+            beginAtZero: true,
+            grid: { color: grid },
+            border: { display: false },
+            ticks: {
+              color: tick,
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 10 },
+              callback: function (v) {
+                if (state.hourlyMetric === 'collected') {
+                  return v >= 1000 ? 'Rs.' + (v / 1000).toFixed(v % 1000 === 0 ? 0 : 1) + 'k' : 'Rs.' + v;
+                }
+                return Number.isInteger(v) ? v : '';
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderPeople(d) {
+    var p = d.people || {};
+    var sh = p.shifts_summary || { active_now: 0, signed_out: 0, unique_staff: 0, total_hours_label: '0m' };
+    document.getElementById('spShiftSummaryPills').innerHTML =
+      '<span class="sp-pill sp-pill-ok">' + sh.active_now + ' On Duty</span>' +
+      '<span class="sp-pill sp-pill-muted">' + sh.signed_out + ' Signed Out</span>' +
+      '<span class="sp-pill sp-pill-muted">' + esc(sh.total_hours_label) + ' Total</span>';
+
+    var staffRows = p.staff_performance || [];
+    var stBody = document.getElementById('spStaffPerfTbody');
+    if (!staffRows.length) {
+      stBody.innerHTML = '<tr><td colspan="6" class="sp-empty">No staff shifts or counter activity recorded on this day</td></tr>';
+    } else {
+      stBody.innerHTML = staffRows.map(function (r) {
+        var statusTag = r.is_active
+          ? '<span class="sp-staff-chip ms-1"><span class="sp-staff-dot"></span>On Duty</span>'
+          : (r.has_shift ? '<span class="sp-pill sp-pill-muted ms-1">Signed Out</span>' : '');
+        var shiftCol = '<span class="text-muted">—</span>';
+        if (r.has_shift) {
+          var endTxt = r.is_active ? '<strong style="color:var(--sp-emerald);">Now</strong>' : esc(r.signed_out_time || '—');
+          shiftCol = '<div class="sp-num">' + esc(r.signed_in_time || '—') + ' &rarr; ' + endTxt + '</div>' +
+            '<div class="text-muted sp-num" style="font-size:0.71rem;">Duration: <strong>' + esc(r.duration_label || '—') + '</strong></div>';
+        }
+        var colSub = Number(r.collected_amount || 0) > 0
+          ? '<div class="text-muted sp-num" style="font-size:0.69rem;">C: ' + fmtMoney(r.cash_collected) + ' · O: ' + fmtMoney(r.online_collected) + '</div>'
+          : '';
+        var expSubParts = [r.expenses_count + ' entry'];
+        if (Number(r.online_expenses || 0) > 0) {
+          expSubParts.push('C: ' + fmtMoney(r.cash_expenses) + ' · O: ' + fmtMoney(r.online_expenses));
+        }
+        var expCol = Number(r.expenses_count || 0) > 0
+          ? '<div class="sp-num fw-semibold" style="color:var(--sp-ochre);">' + fmtMoney(r.expenses_amount) + '</div><div class="text-muted" style="font-size:0.69rem;">' + expSubParts.join(' · ') + '</div>'
+          : '<span class="text-muted">—</span>';
+        return '<tr>' +
+          '<td><div class="fw-semibold">' + esc(r.staff_name) + statusTag + '</div><div class="text-muted" style="font-size:0.71rem;">' + esc((r.branch_name || '—').replace(/\s*Branch$/i, '')) + '</div></td>' +
+          '<td>' + shiftCol + '</td>' +
+          '<td class="text-center sp-num fw-semibold">' + Number(r.bookings_count || 0) + '</td>' +
+          '<td class="text-end sp-num"><div class="fw-semibold" style="color:var(--sp-emerald);">' + fmtMoney(r.collected_amount) + '</div>' + colSub + '</td>' +
+          '<td class="text-end">' + expCol + '</td>' +
+          '<td class="text-end sp-num text-muted">' + (Number(r.discounts_given || 0) > 0 ? fmtMoney(r.discounts_given) : '—') + '</td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    var docs = p.top_doctors || [];
+    var docWrap = document.getElementById('spTopDoctorsWrap');
+    if (!docs.length) {
+      docWrap.innerHTML = '<div class="sp-empty"><i class="bi bi-person-badge"></i>No referred cases on this day</div>';
+    } else {
+      var maxC = Math.max.apply(null, docs.map(function (x) { return Number(x.cases_count || 0); })) || 1;
+      docWrap.innerHTML = '<div class="d-flex flex-column gap-3">' + docs.map(function (doc, idx) {
+        var w = Math.max(8, Math.round((doc.cases_count / maxC) * 100));
+        return '<div>' +
+          '<div class="d-flex justify-content-between align-items-center mb-1" style="font-size:0.8rem;">' +
+            '<span class="fw-semibold"><span class="text-muted me-2 sp-num">0' + (idx + 1) + '</span>' + esc(doc.name) + '</span>' +
+            '<span class="sp-num"><strong>' + doc.cases_count + '</strong> case' + (doc.cases_count === 1 ? '' : 's') + (doc.total_share > 0 ? ' · <span class="text-muted">Share ' + fmtMoney(doc.total_share) + '</span>' : '') + '</span>' +
+          '</div>' +
+          '<div class="sp-prog-rail"><div class="sp-prog-fill" style="width:' + w + '%; background:var(--sp-accent);"></div></div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+  }
+
+  function renderLedgers() {
+    var d = state.payload;
+    if (!d) return;
+    var L = d.ledgers || {};
+    var bookings = L.bookings || [];
+    var expenses = L.expenses || [];
+    var refunds = L.refunds || [];
+    var shifts = L.shifts || [];
+    var films = L.films || [];
+    var transfers = L.transfers || [];
+
+    document.getElementById('spTabCntBookings').textContent = bookings.length;
+    document.getElementById('spTabCntExpenses').textContent = expenses.length;
+    document.getElementById('spTabCntRefunds').textContent = refunds.length;
+    document.getElementById('spTabCntShifts').textContent = shifts.length;
+    document.getElementById('spTabCntFilms').textContent = films.length + transfers.length;
+
+    var q = (state.searchQuery || '').trim().toLowerCase();
+    var match = function (vals) {
+      if (!q) return true;
+      return vals.some(function (v) { return String(v || '').toLowerCase().indexOf(q) !== -1; });
+    };
+
+    var container = document.getElementById('spLedgerContainer');
+
+    if (state.activeTab === 'bookings') {
+      var rows = bookings.filter(function (b) { return match([b.display_id, b.patient_name, b.mr_no, b.branch_name, b.tests_summary, b.booked_by]); });
+      if (!rows.length) {
+        container.innerHTML = '<div class="sp-empty"><i class="bi bi-inbox"></i>No bookings match for this day</div>';
+        return;
+      }
+      container.innerHTML = '<table class="sp-table"><thead><tr><th>ID / Time</th><th>Patient</th><th>Branch / Staff</th><th>Tests</th><th class="text-end">Billed</th><th class="text-end">Paid</th><th class="text-end">Due</th><th>Tech</th></tr></thead><tbody>' +
+        rows.map(function (b) {
+          var flags = '';
+          if (b.is_appointment) flags += ' <span class="sp-pill sp-pill-muted">Appt</span>';
+          if (b.is_transferred_in) flags += ' <span class="sp-pill sp-pill-ok">TR-IN</span>';
+          if (b.is_transferred_out) flags += ' <span class="sp-pill sp-pill-warn">TR-OUT</span>';
+          var techBadge = b.tech_status === 'Attended'
+            ? '<span class="sp-pill sp-pill-ok">Attended</span>'
+            : '<span class="sp-pill sp-pill-muted">Waiting</span>';
+          return '<tr>' +
+            '<td class="sp-num"><div class="fw-semibold">#' + esc(b.display_id) + '</div><div class="text-muted" style="font-size:0.71rem;">' + esc(b.time) + '</div></td>' +
+            '<td><div class="fw-semibold">' + esc(b.patient_name) + flags + '</div><div class="text-muted sp-num" style="font-size:0.71rem;">MR ' + esc(b.mr_no || '—') + '</div></td>' +
+            '<td><div>' + esc(b.branch_name) + '</div><div class="text-muted" style="font-size:0.71rem;">By ' + esc(b.booked_by) + '</div></td>' +
+            '<td style="max-width:260px;"><div class="text-truncate" title="' + esc(b.tests_summary) + '">' + esc(b.tests_summary || (b.tests_count + ' test(s)')) + '</div></td>' +
+            '<td class="text-end sp-num"><div>' + fmtMoney(b.net_receivable) + '</div>' + (b.discount_amount > 0 ? '<div class="text-muted" style="font-size:0.7rem;">Disc ' + fmtMoney(b.discount_amount) + '</div>' : '') + '</td>' +
+            '<td class="text-end sp-num"><div class="fw-semibold" style="color:var(--sp-emerald);">' + fmtMoney(b.paid_amount) + '</div>' + (Number(b.paid_amount || 0) > 0 ? '<div class="text-muted" style="font-size:0.70rem;">' + esc(b.payment_type || 'Cash') + '</div>' : '') + '</td>' +
+            '<td class="text-end sp-num fw-semibold" style="color:' + (b.due_amount > 0 ? 'var(--sp-crimson)' : 'var(--sp-muted)') + ';">' + (b.due_amount > 0 ? fmtMoney(b.due_amount) : '—') + '</td>' +
+            '<td>' + techBadge + '</td>' +
+          '</tr>';
+        }).join('') + '</tbody></table>';
+      return;
+    }
+
+    if (state.activeTab === 'expenses') {
+      var erows = expenses.filter(function (e) { return match([e.head_name, e.paid_to, e.description, e.branch_name, e.created_by, e.payment_method]); });
+      if (!erows.length) {
+        container.innerHTML = '<div class="sp-empty"><i class="bi bi-wallet2"></i>No expenses recorded on this day</div>';
+        return;
+      }
+      container.innerHTML = '<table class="sp-table"><thead><tr><th>Time</th><th>Expense Head</th><th>Paid To / Description</th><th>Branch / By</th><th>Method</th><th class="text-end">Amount</th></tr></thead><tbody>' +
+        erows.map(function (e) {
+          var recBadge = e.has_receipt ? ' <span class="sp-pill sp-pill-ok"><i class="bi bi-paperclip"></i>Receipt</span>' : '';
+          var paidToLine = e.paid_to ? '<div class="fw-semibold"><i class="bi bi-person me-1 text-muted"></i>' + esc(e.paid_to) + '</div>' : '';
+          var descLine = e.description ? '<div class="text-muted" style="font-size:0.74rem;">' + esc(e.description) + '</div>' : (e.paid_to ? '' : '<span class="text-muted">—</span>');
+          return '<tr>' +
+            '<td class="sp-num text-muted">' + esc(e.time) + '</td>' +
+            '<td class="fw-semibold">' + esc(e.head_name) + recBadge + '</td>' +
+            '<td>' + paidToLine + descLine + '</td>' +
+            '<td><div>' + esc(e.branch_name) + '</div><div class="text-muted" style="font-size:0.71rem;">By ' + esc(e.created_by) + '</div></td>' +
+            '<td><span class="sp-pill sp-pill-muted">' + esc(e.payment_method) + '</span></td>' +
+            '<td class="text-end sp-num fw-semibold" style="color:var(--sp-ochre);">' + fmtMoney(e.amount) + '</td>' +
+          '</tr>';
+        }).join('') + '</tbody></table>';
+      return;
+    }
+
+    if (state.activeTab === 'refunds') {
+      var rrows = refunds.filter(function (r) { return match([r.booking_id, r.patient_name, r.branch_name, r.reason, r.initiated_by, r.approved_by, r.kind]); });
+      if (!rrows.length) {
+        container.innerHTML = '<div class="sp-empty"><i class="bi bi-check-circle"></i>No refunds or deleted bookings on this day</div>';
+        return;
+      }
+      container.innerHTML = '<table class="sp-table"><thead><tr><th>Time</th><th>Type</th><th>Case &amp; Patient</th><th>Branch</th><th>Reason</th><th>By / Approved</th><th class="text-end">Amount</th></tr></thead><tbody>' +
+        rrows.map(function (r) {
+          var badge = r.kind === 'Deleted'
+            ? '<span class="sp-pill sp-pill-warn">Deleted</span>'
+            : '<span class="sp-pill sp-pill-bad">Refund</span>';
+          return '<tr>' +
+            '<td class="sp-num text-muted">' + esc(r.time) + '</td>' +
+            '<td>' + badge + '</td>' +
+            '<td><div class="fw-semibold">#' + esc(r.booking_id) + ' · ' + esc(r.patient_name) + '</div></td>' +
+            '<td>' + esc(r.branch_name) + '</td>' +
+            '<td>' + esc(r.reason || '—') + '</td>' +
+            '<td><div>By: ' + esc(r.initiated_by) + '</div><div class="text-muted" style="font-size:0.71rem;">Appr: ' + esc(r.approved_by) + '</div></td>' +
+            '<td class="text-end sp-num fw-semibold" style="color:var(--sp-crimson);">' + fmtMoney(r.amount) + '</td>' +
+          '</tr>';
+        }).join('') + '</tbody></table>';
+      return;
+    }
+
+    if (state.activeTab === 'shifts') {
+      var srows = shifts.filter(function (s) { return match([s.staff_name, s.staff_email, s.branch_name, s.status]); });
+      if (!srows.length) {
+        container.innerHTML = '<div class="sp-empty"><i class="bi bi-clock-history"></i>No staff shift records for this day</div>';
+        return;
+      }
+      container.innerHTML = '<table class="sp-table"><thead><tr><th>Staff Member</th><th>Branch</th><th>Status</th><th>Signed In</th><th>Signed Out</th><th class="text-end">Duration</th></tr></thead><tbody>' +
+        srows.map(function (s) {
+          var sb = s.is_active
+            ? '<span class="sp-pill sp-pill-ok">On Duty</span>'
+            : '<span class="sp-pill sp-pill-muted">Signed Out</span>';
+          return '<tr>' +
+            '<td><div class="fw-semibold">' + esc(s.staff_name) + '</div><div class="text-muted" style="font-size:0.71rem;">' + esc(s.staff_email) + '</div></td>' +
+            '<td>' + esc(s.branch_name) + '</td>' +
+            '<td>' + sb + '</td>' +
+            '<td class="sp-num">' + esc(s.signed_in_time) + ' <span class="text-muted" style="font-size:0.7rem;">' + esc(s.signed_in_date) + '</span></td>' +
+            '<td class="sp-num">' + (s.is_active ? '<span style="color:var(--sp-emerald); font-weight:600;">Still Active</span>' : esc(s.signed_out_time || '—')) + '</td>' +
+            '<td class="text-end sp-num fw-semibold">' + esc(s.duration_label) + '</td>' +
+          '</tr>';
+        }).join('') + '</tbody></table>';
+      return;
+    }
+
+    if (state.activeTab === 'films') {
+      var frows = films.filter(function (f) { return match([f.booking_id, f.patient_name, f.branch_name, f.usage_type, f.reason, f.used_by]); });
+      var trows = transfers.filter(function (t) { return match([t.old_booking_id, t.new_booking_id, t.patient_name, t.from_branch, t.to_branch, t.reason, t.transferred_by]); });
+      if (!frows.length && !trows.length) {
+        container.innerHTML = '<div class="sp-empty"><i class="bi bi-film"></i>No film usage or branch transfers recorded on this day</div>';
+        return;
+      }
+      var outHtml = '';
+      if (trows.length) {
+        outHtml += '<div class="px-3 py-2 fw-semibold small text-muted" style="background:var(--sp-surface-subtle); border-bottom:1px solid var(--sp-border);">Branch Transfers (' + trows.length + ')</div>';
+        outHtml += '<table class="sp-table"><thead><tr><th>Time</th><th>Patient / ID</th><th>Route</th><th class="text-end">Cash Held</th><th>Reason</th><th>By</th></tr></thead><tbody>' +
+          trows.map(function (t) {
+            return '<tr>' +
+              '<td class="sp-num text-muted">' + esc(t.time) + '</td>' +
+              '<td class="fw-semibold">#' + esc(t.old_booking_id) + ' · ' + esc(t.patient_name) + '</td>' +
+              '<td>' + esc(t.from_branch) + ' &rarr; <strong>' + esc(t.to_branch) + '</strong></td>' +
+              '<td class="text-end sp-num fw-semibold">' + fmtMoney(t.cash_held) + '</td>' +
+              '<td>' + esc(t.reason || '—') + '</td>' +
+              '<td>' + esc(t.transferred_by) + '</td>' +
+            '</tr>';
+          }).join('') + '</tbody></table>';
+      }
+      if (frows.length) {
+        outHtml += '<div class="px-3 py-2 fw-semibold small text-muted" style="background:var(--sp-surface-subtle); border-bottom:1px solid var(--sp-border); border-top:1px solid var(--sp-border);">Film Usage Log (' + frows.length + ')</div>';
+        outHtml += '<table class="sp-table"><thead><tr><th>Time</th><th>Case &amp; Patient</th><th>Branch</th><th class="text-center">Req / Used</th><th>Type</th><th>Reason</th><th>By</th></tr></thead><tbody>' +
+          frows.map(function (f) {
+            var tp = f.usage_type === 'Normal'
+              ? '<span class="sp-pill sp-pill-muted">Normal</span>'
+              : '<span class="sp-pill sp-pill-warn">' + esc(f.usage_type) + '</span>';
+            return '<tr>' +
+              '<td class="sp-num text-muted">' + esc(f.time) + '</td>' +
+              '<td class="fw-semibold">#' + esc(f.booking_id) + ' · ' + esc(f.patient_name) + '</td>' +
+              '<td>' + esc(f.branch_name) + '</td>' +
+              '<td class="text-center sp-num fw-semibold">' + f.films_required + ' / ' + f.films_used + '</td>' +
+              '<td>' + tp + '</td>' +
+              '<td>' + esc(f.reason || '—') + '</td>' +
+              '<td>' + esc(f.used_by) + '</td>' +
+            '</tr>';
+          }).join('') + '</tbody></table>';
+      }
+      container.innerHTML = outHtml;
+    }
+  }
+
+  function renderAll(d) {
+    state.payload = d;
+    renderHeader(d);
+    renderAlerts(d.alerts);
+    renderFinancialKpis(d);
+    renderBranchComparison(d);
+    renderOperations(d);
+    renderPeople(d);
+    renderLedgers();
+    scheduleAutoSync();
+  }
+
+  function scheduleAutoSync() {
+    if (state.autoTimer) {
+      clearInterval(state.autoTimer);
+      state.autoTimer = null;
+    }
+    if (state.payload && state.payload.meta && state.payload.meta.is_live && state.autoSyncEnabled) {
+      state.autoTimer = setInterval(function () {
+        if (!document.hidden) fetchSpotlight(false, true);
+      }, 30000);
+    }
+  }
+
+  function fetchSpotlight(spin, silent) {
+    var icon = document.getElementById('spRefreshIcon');
+    if (spin && icon) icon.classList.add('sp-spin');
+    var params = new URLSearchParams();
+    if (state.date) params.set('date', state.date);
+    params.set('branch_id', state.branchId || 'all');
+
+    return fetch('/admin/api/spotlight/day?' + params.toString())
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) { renderAll(d); })
+      .catch(function (err) {
+        console.error('Spotlight fetch failed:', err);
+        if (!silent) {
+          document.getElementById('spStoryText').textContent = 'Failed to load Spotlight telemetry. Please click Refresh.';
+        }
+      })
+      .finally(function () {
+        if (icon) icon.classList.remove('sp-spin');
+      });
+  }
+
+  // 1-Click Executive Day Brief PDF
+  function downloadDayBriefPdf() {
+    var d = state.payload;
+    if (!d) return;
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      if (typeof showToastMessage === 'function') showToastMessage('error', 'PDF library failed to load.');
+      return;
+    }
+    var jsPDF = window.jspdf.jsPDF;
+    var doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    var pw = doc.internal.pageSize.getWidth();
+    var m = d.meta || {};
+    var f = d.financial || {};
+    var o = d.operations || {};
+
+    // Header
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, pw, 24, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13.5);
+    doc.text('TMC Diagnostic Center — Executive Day Spotlight', 12, 10.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.text(
+      (m.weekday || '') + ', ' + (m.selected_date_label || '') + '  |  Scope: ' + (m.selected_branch_name || 'All Branches') + '  |  Synced: ' + (m.synced_at || ''),
+      12, 18
+    );
+
+    // Executive Story
+    doc.setTextColor(30, 41, 59);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    var storyLines = doc.splitTextToSize(m.story_line || '', pw - 24);
+    doc.text(storyLines, 12, 31);
+    var curY = 31 + (storyLines.length * 4.5) + 4;
+
+    // Financial Summary Table
+    doc.autoTable({
+      startY: curY,
+      margin: { left: 12, right: 12 },
+      head: [['Financial Metric', 'Amount / Value', 'Breakdown / Context']],
+      body: [
+        ['Total Collected (IN)', fmtMoney(f.total_collected), 'Cash: ' + fmtMoney(f.cash_collected) + ' | Online: ' + fmtMoney(f.online_collected) + ' | Due Cleared: ' + fmtMoney(f.due_clearances_collected)],
+        ['Total Expenses (OUT)', fmtMoney(f.total_expenses), 'Cash: ' + fmtMoney(f.cash_expenses) + ' | Online: ' + fmtMoney(f.online_expenses) + ' | Ops: ' + fmtMoney(f.operating_expenses) + ' | Shares: ' + fmtMoney(f.share_expenses) + ' | Ref: ' + fmtMoney(f.refund_expenses)],
+        ['Net Cash in Drawer', fmtMoney(f.net_cash), 'Cash In (' + fmtMoney(f.cash_collected) + ') - Cash Exp (' + fmtMoney(f.cash_expenses) + ') | Prev: ' + fmtMoney(f.prev_day_net_cash)],
+        ['Net Online / Bank', fmtMoney(f.net_online), 'Online In (' + fmtMoney(f.online_collected) + ') - Online Exp (' + fmtMoney(f.online_expenses) + ') | Combined Net: ' + fmtMoney(f.net_total)],
+        ['Total Billed & Discounts', fmtMoney(f.total_billed), 'Bookings: ' + o.total_bookings + ' | Discounts: ' + fmtMoney(f.total_discounts) + ' | Avg Ticket: ' + fmtMoney(f.avg_ticket)],
+        ['New Unpaid Dues', fmtMoney(f.new_dues_today), f.new_due_cases + ' unpaid case(s) created on this day'],
+        ['Refunds & Deleted', fmtMoney(f.refunds_amount), f.refunds_count + ' Refund(s) | ' + f.deleted_count + ' Quiet Deleted (' + fmtMoney(f.deleted_amount) + ')']
+      ],
+      theme: 'grid',
+      headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontSize: 8 },
+      styles: { fontSize: 8, cellPadding: 2.2 }
+    });
+    curY = doc.lastAutoTable.finalY + 6;
+
+    // Branch Breakdown (if multiple)
+    var bList = d.branch_breakdown || [];
+    if (bList.length > 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.text('Branch-by-Branch Performance', 12, curY);
+      doc.autoTable({
+        startY: curY + 2.5,
+        margin: { left: 12, right: 12 },
+        head: [['Branch', 'Cases', 'Collected (C / O)', 'Expenses (C / O)', 'Net Cash', 'Net Online', 'Films', 'Tech']],
+        body: bList.map(function (b) {
+          return [
+            b.branch_name.replace(/\s*Branch$/i, ''),
+            String(b.bookings),
+            fmtMoney(b.collected) + '\n(' + fmtMoney(b.cash_collected) + ' / ' + fmtMoney(b.online_collected) + ')',
+            fmtMoney(b.expenses) + '\n(' + fmtMoney(b.cash_expenses) + ' / ' + fmtMoney(b.online_expenses) + ')',
+            fmtMoney(b.net_cash),
+            fmtMoney(b.net_online),
+            b.films_used + ' / ' + b.films_balance,
+            b.tech_attended + '/' + (b.tech_attended + b.tech_waiting)
+          ];
+        }),
+        theme: 'grid',
+        headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255], fontSize: 7.5 },
+        styles: { fontSize: 7.5, cellPadding: 2 }
+      });
+      curY = doc.lastAutoTable.finalY + 6;
+    }
+
+    // Staff Performance
+    var stList = (d.people && d.people.staff_performance) || [];
+    if (stList.length > 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.text('Staff Performance & Collections', 12, curY);
+      doc.autoTable({
+        startY: curY + 2.5,
+        margin: { left: 12, right: 12 },
+        head: [['Staff Member', 'Branch', 'Bookings', 'Collected', 'Discounts']],
+        body: stList.map(function (s) {
+          return [s.staff_name, s.branch_name || '-', String(s.bookings_count), fmtMoney(s.collected_amount), fmtMoney(s.discounts_given)];
+        }),
+        theme: 'grid',
+        headStyles: { fillColor: [4, 120, 87], textColor: [255, 255, 255], fontSize: 7.5 },
+        styles: { fontSize: 7.5, cellPadding: 2 }
+      });
+    }
+
+    var safeBranch = String(m.selected_branch_name || 'All_Branches').replace(/[^a-zA-Z0-9]+/g, '_');
+    doc.save('TMC_Spotlight_' + (m.selected_date || 'Day') + '_' + safeBranch + '.pdf');
+  }
+
+  // Event Listeners
+  document.getElementById('spDatePicker').addEventListener('change', function () {
+    if (this.value) {
+      state.date = this.value;
+      fetchSpotlight(true, false);
+    }
+  });
+  document.getElementById('spPrevDayBtn').addEventListener('click', function () {
+    var base = state.date || state.todayDate;
+    if (base) { state.date = addDaysIso(base, -1); fetchSpotlight(true, false); }
+  });
+  document.getElementById('spNextDayBtn').addEventListener('click', function () {
+    var base = state.date || state.todayDate;
+    if (!base) return;
+    var nxt = addDaysIso(base, 1);
+    if (state.todayDate && nxt > state.todayDate) return;
+    state.date = nxt;
+    fetchSpotlight(true, false);
+  });
+  document.getElementById('spTodayBtn').addEventListener('click', function () {
+    state.date = state.todayDate || null;
+    fetchSpotlight(true, false);
+  });
+  document.getElementById('spYestBtn').addEventListener('click', function () {
+    if (state.todayDate) { state.date = addDaysIso(state.todayDate, -1); fetchSpotlight(true, false); }
+  });
+  document.getElementById('spRefreshBtn').addEventListener('click', function () {
+    fetchSpotlight(true, false);
+  });
+  var autoSyncBtn = document.getElementById('spAutoSyncBtn');
+  if (autoSyncBtn) {
+    autoSyncBtn.addEventListener('click', function () {
+      state.autoSyncEnabled = !state.autoSyncEnabled;
+      if (state.payload) renderHeader(state.payload);
+      scheduleAutoSync();
+    });
+  }
+  document.getElementById('spDownloadPdfBtn').addEventListener('click', downloadDayBriefPdf);
+
+  // Branch pills & comparison cards delegation
+  document.getElementById('spBranchPills').addEventListener('click', function (e) {
+    var btn = e.target.closest('.sp-branch-pill');
+    if (!btn) return;
+    var br = btn.getAttribute('data-branch') || 'all';
+    if (String(br) === String(state.branchId)) return;
+    state.branchId = br;
+    fetchSpotlight(true, false);
+  });
+  document.getElementById('spBranchCompareGrid').addEventListener('click', function (e) {
+    var card = e.target.closest('[data-branch-card]');
+    if (!card) return;
+    state.branchId = card.getAttribute('data-branch-card');
+    fetchSpotlight(true, false);
+  });
+
+  // Alert jump-to-tab links
+  document.getElementById('spAlertsGrid').addEventListener('click', function (e) {
+    var a = e.target.closest('[data-jump-tab]');
+    if (!a) return;
+    var t = a.getAttribute('data-jump-tab');
+    var ledTab = document.querySelector('.sp-view-tab[data-sp-view="ledgers"]');
+    if (ledTab) ledTab.click();
+    state.activeTab = t;
+    document.querySelectorAll('.sp-tab-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-sp-tab') === t);
+    });
+    renderLedgers();
+  });
+
+  // Hourly metric toggle
+  document.querySelectorAll('[data-sp-metric]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var m = this.getAttribute('data-sp-metric');
+      if (m === state.hourlyMetric) return;
+      state.hourlyMetric = m;
+      document.querySelectorAll('[data-sp-metric]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      if (state.payload) renderHourlyChart((state.payload.operations && state.payload.operations.hourly) || []);
+    });
+  });
+
+  // Ledger tabs & search
+  document.querySelectorAll('.sp-tab-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var t = this.getAttribute('data-sp-tab');
+      if (t === state.activeTab) return;
+      state.activeTab = t;
+      document.querySelectorAll('.sp-tab-btn').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      renderLedgers();
+    });
+  });
+  document.getElementById('spLedgerSearch').addEventListener('input', function () {
+    state.searchQuery = this.value || '';
+    renderLedgers();
+  });
+
+  // Dark mode chart re-theme
+  new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      if (muts[i].attributeName === 'data-bs-theme' && state.payload) {
+        renderHourlyChart((state.payload.operations && state.payload.operations.hourly) || []);
+        break;
+      }
+    }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+
+  // Initial load
+  fetchSpotlight(false, false);
+})();

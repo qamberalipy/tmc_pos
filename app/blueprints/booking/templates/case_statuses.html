@@ -1,0 +1,1571 @@
+{% extends "base.html" %}
+
+{% block stylesheets %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.22/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.2.6/css/responsive.dataTables.min.css">
+<style>
+    .case-status-card {
+        border-radius: 12px;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .status-tab-btn {
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.84rem;
+        padding: 8px 16px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+    .status-tab-btn:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: #1e293b;
+    }
+    .status-tab-btn.active {
+        background: #021a71;
+        color: #ffffff;
+        border-color: #021a71;
+        box-shadow: 0 2px 8px rgba(2, 26, 113, 0.25);
+    }
+    .status-tab-btn.active .badge {
+        background-color: #ffffff !important;
+        color: #021a71 !important;
+    }
+
+    [data-bs-theme="dark"] .status-tab-btn {
+        background: #111111;
+        border-color: #262626;
+        color: #e5e7eb;
+    }
+    [data-bs-theme="dark"] .status-tab-btn:hover {
+        background: #1a1a1a;
+        border-color: #3b82f6;
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .status-tab-btn.active {
+        background: #2563eb;
+        border-color: #3b82f6;
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .status-tab-btn.active .badge {
+        background-color: #ffffff !important;
+        color: #1e3a8a !important;
+    }
+
+    .badge-status-pill {
+        padding: 5px 10px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        text-transform: uppercase;
+        border-radius: 20px;
+    }
+
+    /* Full Details Modal styling */
+    .fd-stat-tile { text-align:center; padding:0.6rem 0.4rem; border-radius:8px; }
+    .fd-stat-tile .fd-stat-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.5px; color:#6c757d; }
+    .fd-stat-tile .fd-stat-value { font-size:1.1rem; font-weight:700; }
+    .timeline { position: relative; margin-left: 20px; padding-left: 20px; border-left: 2px solid #dee2e6; }
+    .timeline-item { position: relative; margin-bottom: 20px; }
+    .timeline-dot { width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+
+    .branch-filter-btn {
+        border-radius: 7px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 4px 11px;
+        transition: all 0.15s ease;
+    }
+    .branch-filter-btn.active {
+        background-color: #021a71 !important;
+        border-color: #021a71 !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(2, 26, 113, 0.25);
+    }
+    #caseStatusTable th, #caseStatusTable td {
+        font-size: 0.82rem;
+        padding: 8px 6px;
+    }
+
+    /* Mobile Responsiveness for Case Statuses */
+    @media (max-width: 767.98px) {
+        .main-div .jumbotron {
+            padding: 12px 10px !important;
+        }
+        .status-tab-btn {
+            font-size: 0.76rem;
+            padding: 6px 10px;
+            gap: 5px;
+        }
+        .date-quick-btn {
+            font-size: 0.72rem !important;
+            padding: 4px 7px !important;
+        }
+        .table-responsive {
+            -webkit-overflow-scrolling: touch;
+        }
+    }
+
+</style>
+{% endblock %}
+
+{% block user_page %}
+<div class="main-div">
+    <div class="jumbotron jumbotron-fluid rounded border-0 shadow-sm py-3 px-4 mb-3">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h4 class="text-pos mb-1 d-flex align-items-center">
+                    <i class="bi bi-clipboard2-pulse text-primary me-2"></i>
+                    Master Case Status Directory
+                </h4>
+                <div class="text-muted small">Comprehensive lifecycle status tracking: Active, Completed, Refunded, Transferred, and Appointments.</div>
+            </div>
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <button type="button" class="btn btn-danger btn-sm shadow-sm fw-semibold d-inline-flex align-items-center gap-1" id="btnOpenDeletedCasesModal" title="View audit log of permanently deleted bookings">
+                    <i class="bi bi-trash3-fill"></i>
+                    <span>Deleted Entries</span>
+                    <span class="badge bg-white text-danger rounded-pill ms-1" id="badgeDeletedCasesCount">0</span>
+                </button>
+                <button type="button" class="btn btn-outline-success btn-sm shadow-sm" id="btnExportExcel" title="Export current list to Excel">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Excel
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm shadow-sm" id="btnExportPDF" title="Export current list to PDF">
+                    <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                </button>
+                <a href="{{ url_for('booking.view_view_booking') }}" class="btn btn-outline-primary btn-sm shadow-sm">
+                    <i class="bi bi-list-check me-1"></i>View Bookings
+                </a>
+            </div>
+        </div>
+
+        <!-- Status Filter Pills -->
+        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+            <button type="button" class="status-tab-btn active" data-status="all">
+                <i class="bi bi-collection"></i> All Statuses
+                <span class="badge bg-secondary rounded-pill" id="badgeAll">0</span>
+            </button>
+            <button type="button" class="status-tab-btn" data-status="refunded">
+                <i class="bi bi-arrow-counterclockwise text-danger"></i> Refunded Cases
+                <span class="badge bg-danger rounded-pill" id="badgeRefunded">0</span>
+            </button>
+            <button type="button" class="status-tab-btn" data-status="transferred">
+                <i class="bi bi-arrow-left-right text-primary"></i> Transferred
+                <span class="badge bg-primary rounded-pill" id="badgeTransferred">0</span>
+            </button>
+            <button type="button" class="status-tab-btn" data-status="completed">
+                <i class="bi bi-check-circle-fill text-success"></i> Completed / Reported
+                <span class="badge bg-success rounded-pill" id="badgeCompleted">0</span>
+            </button>
+            <button type="button" class="status-tab-btn" data-status="pending">
+                <i class="bi bi-hourglass-split text-warning"></i> Pending
+                <span class="badge bg-warning text-dark rounded-pill" id="badgePending">0</span>
+            </button>
+            <button type="button" class="status-tab-btn" data-status="appointment">
+                <i class="bi bi-calendar-event text-info"></i> Appointments
+                <span class="badge bg-info text-dark rounded-pill" id="badgeAppointment">0</span>
+            </button>
+            <button type="button" class="status-tab-btn" data-status="due_cleared">
+                <i class="bi bi-check2-all text-success"></i> Due Cleared
+                <span class="badge bg-success rounded-pill" id="badgeDueCleared">0</span>
+            </button>
+            <button type="button" class="status-tab-btn" data-status="due_pending">
+                <i class="bi bi-exclamation-circle-fill text-danger"></i> Due Pending
+                <span class="badge bg-danger rounded-pill" id="badgeDuePending">0</span>
+            </button>
+        </div>
+
+        <!-- Quick Dates & Custom Date Filter Row -->
+        <div class="card p-3 mb-3 border bg-light shadow-none">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-lg-auto mb-2 mb-lg-0">
+                    <span class="text-muted small fw-bold me-2"><i class="bi bi-calendar3 me-1"></i>Quick Date:</span>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-secondary date-quick-btn" data-range="today">Today</button>
+                        <button type="button" class="btn btn-outline-secondary date-quick-btn" data-range="yesterday">Yesterday</button>
+                        <button type="button" class="btn btn-outline-secondary date-quick-btn" data-range="7days">Last 7 Days</button>
+                        <button type="button" class="btn btn-outline-secondary date-quick-btn" data-range="month">This Month</button>
+                        <button type="button" class="btn btn-outline-primary date-quick-btn active" data-range="all">All Dates</button>
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-3 col-lg-2">
+                    <input type="date" class="form-control form-control-sm" id="fromDate" placeholder="From Date">
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <input type="date" class="form-control form-control-sm" id="toDate" placeholder="To Date">
+                </div>
+                <div class="col-12 col-md-5 col-lg-4">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-primary text-white border-primary fw-bold" style="font-size:0.78rem;">
+                            <i class="bi bi-search me-1"></i>Master Search
+                        </span>
+                        <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="Search Patient, MR#, BK-67 / bk67, REF-11 / ref11, Phone...">
+                        <button class="btn btn-outline-secondary" type="button" id="btnClearSearch" title="Clear Master Search" style="display:none;">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-12 col-md-2 col-lg-auto">
+                    <button type="button" class="btn btn-primary btn-sm w-100" id="btnFilter">
+                        <i class="bi bi-funnel me-1"></i>Filter
+                    </button>
+                </div>
+                <div class="col-12 col-lg d-flex flex-wrap align-items-center gap-2 pt-1 pt-lg-0">
+                    <span class="text-muted small fw-bold"><i class="bi bi-building me-1"></i>Branches:</span>
+                    {% for b in branches %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary branch-filter-btn" data-branch-id="{{ b.id }}" data-branch-name="{{ b.branch_name.replace(' Branch', '') }}">
+                        {{ b.branch_name.replace(' Branch', '') }}
+                    </button>
+                    {% endfor %}
+                    <span class="badge bg-light text-muted border fw-normal" id="branchFilterIndicator" style="font-size:0.72rem;">Showing: All Branches</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Master Cases Table -->
+        <div class="table-responsive">
+            <table id="caseStatusTable" class="table table-hover align-middle w-100">
+                <thead class="table-light">
+                    <tr>
+                        <th style="min-width: 82px;">Ref / Branch</th>
+                        <th style="min-width: 96px;">Date &amp; Time</th>
+                        <th style="min-width: 135px;">Patient Details</th>
+                        <th style="min-width: 160px;">Referral &amp; Share</th>
+                        <th style="min-width: 155px;">Tests &amp; Films</th>
+                        <th class="text-center" style="min-width: 155px;">Case &amp; Dr Status</th>
+                        <th class="text-end" style="min-width: 125px;">Amount &amp; Due</th>
+                        <th style="min-width: 140px;">Action / By</th>
+                        <th style="min-width: 125px;">Reason / Note</th>
+                        <th class="text-center" style="min-width: 82px;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="caseStatusTableBody">
+                    <tr>
+                        <td colspan="10" class="text-center py-4 text-muted">
+                            <span class="spinner-border spinner-border-sm me-2"></span>Loading case records...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     FULL BOOKING DETAILS MODAL
+     ===================================================== -->
+<div class="modal fade" id="fullDetailsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down">
+        <div class="modal-content">
+            <!-- HEADER -->
+            <div class="modal-header bg-dark text-white py-2 px-3 align-items-start">
+                <div class="flex-grow-1">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1" id="fdModalTitle">
+                        <span class="fs-6 fw-bold" id="fdBookingTitle">Loading…</span>
+                    </div>
+                    <div id="fdBadgesRow" class="d-flex flex-wrap gap-1"></div>
+                </div>
+                <div class="d-flex gap-2 align-items-center ms-2">
+                    <a id="fdPrintBtn" href="#" target="_blank" class="btn btn-sm btn-outline-light" title="Print Details">
+                        <i class="bi bi-printer"></i> Print
+                    </a>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+
+            <!-- BODY -->
+            <div class="modal-body p-3" id="fdModalBody">
+                <!-- SKELETON LOADER -->
+                <div id="fdSkeleton">
+                    <div class="row g-3">
+                        <div class="col-md-6"><div class="card border-0 bg-light p-3"><div class="placeholder-glow"><span class="placeholder col-8 mb-2 d-block"></span><span class="placeholder col-5 d-block"></span></div></div></div>
+                        <div class="col-md-6"><div class="card border-0 bg-light p-3"><div class="placeholder-glow"><span class="placeholder col-8 mb-2 d-block"></span><span class="placeholder col-5 d-block"></span></div></div></div>
+                        <div class="col-12"><div class="card border-0 bg-light p-3"><div class="placeholder-glow"><span class="placeholder col-12 mb-2 d-block" style="height:60px;"></span></div></div></div>
+                    </div>
+                </div>
+
+                <!-- ACTUAL CONTENT -->
+                <div id="fdContent" style="display:none;">
+                    <div class="row g-3">
+                        <!-- Patient Card -->
+                        <div class="col-md-6">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="card-header bg-primary text-white py-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-fill"></i> <span class="fw-semibold small text-uppercase">Patient</span>
+                                </div>
+                                <div class="card-body py-2 px-3">
+                                    <div class="fw-bold fs-6 mb-1" id="fdPatientName">—</div>
+                                    <div class="text-muted small" id="fdPatientMeta">—</div>
+                                    <div class="mt-1"><i class="bi bi-telephone-fill text-success me-1"></i><span id="fdPatientPhone">—</span></div>
+                                    <hr class="my-2">
+                                    <div class="small text-muted" id="fdBookingDate">—</div>
+                                    <div class="small text-muted" id="fdBookingCreatedBy">—</div>
+                                    <div class="small text-muted" id="fdBookingUpdated">—</div>
+                                    <div class="small text-muted"><i class="bi bi-geo-alt-fill me-1"></i><span id="fdBranchName">—</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Referral Card -->
+                        <div class="col-md-6">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="card-header bg-info text-white py-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-lines-fill"></i> <span class="fw-semibold small text-uppercase">Referral</span>
+                                </div>
+                                <div class="card-body py-2 px-3">
+                                    <div class="small mb-1">
+                                        <span class="text-muted">Referring Doctor:</span>
+                                        <span class="fw-semibold" id="fdReferredDr">—</span>
+                                        <span class="text-muted" id="fdReferredDrContact"></span>
+                                    </div>
+                                    <div class="small mb-1">
+                                        <span class="text-muted">Non-Doctor:</span>
+                                        <span class="fw-semibold" id="fdReferredNonDr">—</span>
+                                        <span class="text-muted" id="fdReferredNonDrContact"></span>
+                                    </div>
+                                    <div class="small mb-2">
+                                        <span class="text-muted">Give Share To:</span>
+                                        <span class="fw-semibold" id="fdGiveShareTo">—</span>
+                                    </div>
+                                    <hr class="my-2">
+                                    <div id="fdShareStatus">
+                                        <span class="text-muted small fst-italic">No referral share record.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Financial Summary -->
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-success text-white py-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-cash-stack"></i> <span class="fw-semibold small text-uppercase">Financial Summary</span>
+                                </div>
+                                <div class="card-body py-2 px-3">
+                                    <div class="row g-2 mb-3" id="fdFinancialTiles"></div>
+                                    <div class="mb-2">
+                                        <div class="d-flex justify-content-between small text-muted mb-1">
+                                            <span>Paid</span><span id="fdProgressLabel">0 / 0</span>
+                                        </div>
+                                        <div class="progress" style="height:8px;">
+                                            <div class="progress-bar bg-success" id="fdProgressBar" role="progressbar" style="width:0%"></div>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3">
+                                        <div class="small fw-semibold text-muted text-uppercase mb-1">Payment Timeline</div>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-hover mb-0">
+                                                <thead class="table-light">
+                                                    <tr><th>Type</th><th>Amount</th><th>Mode</th><th>Date &amp; Time</th><th>Cleared By</th><th>Branch</th></tr>
+                                                </thead>
+                                                <tbody id="fdPaymentRows">
+                                                    <tr><td colspan="6" class="text-muted text-center fst-italic">—</td></tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tests Table -->
+                        <div class="col-md-7">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-header bg-secondary text-white py-2 d-flex align-items-center justify-content-between">
+                                    <span><i class="bi bi-clipboard2-pulse-fill me-1"></i> <span class="fw-semibold small text-uppercase">Tests</span></span>
+                                    <span class="badge bg-dark" id="fdFilmsChip">0 films</span>
+                                </div>
+                                <div class="card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover mb-0">
+                                            <thead class="table-light">
+                                                <tr><th>Test</th><th class="text-end">Price</th><th class="text-center">Qty</th><th class="text-center">Films</th><th class="text-center">Status</th></tr>
+                                            </thead>
+                                            <tbody id="fdTestRows">
+                                                <tr><td colspan="5" class="text-muted text-center fst-italic">—</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Film Usage + Reporting -->
+                        <div class="col-md-5">
+                            <div class="card border-0 shadow-sm mb-3">
+                                <div class="card-header bg-warning text-dark py-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-film"></i> <span class="fw-semibold small text-uppercase">Film Usage</span>
+                                </div>
+                                <div class="card-body p-2" id="fdFilmUsages">
+                                    <span class="text-muted small fst-italic">—</span>
+                                </div>
+                            </div>
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header text-white py-2 d-flex align-items-center gap-2" style="background-color:#6f42c1;">
+                                    <i class="bi bi-file-medical-fill"></i> <span class="fw-semibold small text-uppercase">Doctor Reporting</span>
+                                </div>
+                                <div class="card-body p-2" id="fdDoctorReports">
+                                    <span class="text-muted small fst-italic">Not assigned to any doctor.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Activity / Timeline -->
+                        <div class="col-md-12">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-header bg-dark text-white py-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-clock-history"></i> <span class="fw-semibold small text-uppercase">Activity Log</span>
+                                </div>
+                                <div class="card-body p-3">
+                                    <div class="timeline" id="fdActivityTimeline">
+                                        <span class="text-muted small fst-italic">—</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     DELETED BOOKINGS AUDIT LOG MODAL (ADMIN ONLY)
+     ===================================================== -->
+<div class="modal fade" id="deletedCasesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger text-white py-2 px-3">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0">
+                        <i class="bi bi-trash3-fill me-2"></i>Deleted Booking Entries — Audit Log
+                    </h6>
+                    <div class="small opacity-90">Bookings permanently &amp; quietly removed by Admin (no refund expense recorded)</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <!-- Summary Strip -->
+                <div class="row g-2 mb-3">
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2 bg-light h-100" style="border-left:4px solid #dc2626 !important;">
+                            <div class="text-muted text-uppercase fw-bold" style="font-size:0.65rem;">Deleted Entries</div>
+                            <div class="fw-bold fs-5 text-danger" id="delSumCount">0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2 bg-light h-100" style="border-left:4px solid #0f766e !important;">
+                            <div class="text-muted text-uppercase fw-bold" style="font-size:0.65rem;">Cash Quietly Removed</div>
+                            <div class="fw-bold fs-5 text-dark" id="delSumCash">Rs. 0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2 bg-light h-100" style="border-left:4px solid #d97706 !important;">
+                            <div class="text-muted text-uppercase fw-bold" style="font-size:0.65rem;">Dues Removed</div>
+                            <div class="fw-bold fs-5 text-warning-emphasis" id="delSumDue">Rs. 0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2 bg-light h-100" style="border-left:4px solid #6366f1 !important;">
+                            <div class="text-muted text-uppercase fw-bold" style="font-size:0.65rem;">Referral Cuts Removed</div>
+                            <div class="fw-bold fs-5 text-primary" id="delSumShares">Rs. 0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search & Export Toolbar -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="input-group input-group-sm" style="max-width:340px;">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="deletedSearchInput" placeholder="Search patient, MR#, ID, reason, admin...">
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-success fw-semibold" id="btnExportDeletedExcel">
+                            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger fw-semibold" id="btnExportDeletedPDF">
+                            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0" style="font-size:0.80rem;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Booking / Branch</th>
+                                <th>Deleted At &amp; By</th>
+                                <th>Patient &amp; Booked Info</th>
+                                <th>Tests &amp; Referral</th>
+                                <th class="text-end">Removed Financials</th>
+                                <th>Reason for Deletion</th>
+                            </tr>
+                        </thead>
+                        <tbody id="deletedCasesBody">
+                            <tr><td colspan="6" class="text-center py-4 text-muted">Loading deleted entries...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3 bg-light d-flex justify-content-between">
+                <div class="small text-muted" id="deletedFooterNote">Showing 0 deleted entries</div>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascript %}
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+$(document).ready(function() {
+    let currentStatus = "{{ initial_status or 'all' }}";
+    let allRecords = [];
+    let selectedBranchIds = new Set();
+    let activeSearchReqSeq = 0;
+
+    function compactNorm(val) {
+        return String(val || "").toLowerCase().replace(/[\s\-#_]+/g, "");
+    }
+
+    // Set initial active tab
+    $(`.status-tab-btn[data-status="${currentStatus}"]`).addClass("active").siblings().removeClass("active");
+
+    function formatDateStr(d) {
+        let year = d.getFullYear();
+        let month = String(d.getMonth() + 1).padStart(2, '0');
+        let day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function updateBranchIndicator() {
+        if (selectedBranchIds.size === 0) {
+            $("#branchFilterIndicator").text("Showing: All Branches");
+        } else {
+            let names = [];
+            $(".branch-filter-btn.active").each(function() {
+                names.push($(this).data("branch-name"));
+            });
+            $("#branchFilterIndicator").text("Filtered: " + names.join(", "));
+        }
+    }
+
+    // Multi-Select Branch Button Toggle (0 selected = All Branches; 1+ selected = Only those branches)
+    $(document).on("click", ".branch-filter-btn", function() {
+        const bid = String($(this).data("branch-id"));
+        if (selectedBranchIds.has(bid)) {
+            selectedBranchIds.delete(bid);
+            $(this).removeClass("active btn-primary").addClass("btn-outline-secondary");
+        } else {
+            selectedBranchIds.add(bid);
+            $(this).removeClass("btn-outline-secondary").addClass("active btn-primary");
+        }
+        updateBranchIndicator();
+        loadCaseStatuses();
+    });
+
+    // Load Data
+    function loadCaseStatuses() {
+        $("#caseStatusTableBody").html(`
+            <tr>
+                <td colspan="10" class="text-center py-4 text-muted">
+                    <span class="spinner-border spinner-border-sm me-2 text-primary"></span>Loading cases...
+                </td>
+            </tr>
+        `);
+
+        let searchVal = ($("#searchInput").val() || "").trim();
+        let branchIdsStr = Array.from(selectedBranchIds).join(",");
+
+        let params = {
+            status: currentStatus,
+            from_date: $("#fromDate").val() || "",
+            to_date: $("#toDate").val() || "",
+            q: searchVal,
+            branch_ids: branchIdsStr
+        };
+
+        const mySeq = ++activeSearchReqSeq;
+        axios.get("/booking/api/case-statuses", { params: params })
+            .then(res => {
+                if (mySeq !== activeSearchReqSeq) return;
+                let d = res.data;
+                allRecords = d.data || [];
+                let counts = d.counts || {};
+
+                // Update Badges
+                $("#badgeAll").text(counts.all || 0);
+                $("#badgeRefunded").text(counts.refunded || 0);
+                $("#badgeTransferred").text(counts.transferred || 0);
+                $("#badgeCompleted").text(counts.completed || 0);
+                $("#badgePending").text(counts.pending || 0);
+                $("#badgeAppointment").text(counts.appointment || 0);
+                $("#badgeDueCleared").text(counts.due_cleared || 0);
+                $("#badgeDuePending").text(counts.due_pending || 0);
+                $("#badgeDeletedCasesCount").text(counts.deleted || 0);
+
+                renderTable(allRecords);
+            })
+            .catch(err => {
+                console.error(err);
+                $("#caseStatusTableBody").html(`
+                    <tr>
+                        <td colspan="10" class="text-center py-4 text-danger">
+                            <i class="bi bi-exclamation-triangle me-1"></i>Failed to load case status data.
+                        </td>
+                    </tr>
+                `);
+            });
+    }
+
+    function renderTable(records) {
+        let q = ($("#searchInput").val() || "").toLowerCase().trim();
+        let filtered = records;
+
+        if (q) {
+            const qCompact = compactNorm(q);
+            const qTokens = q.split(/\s+/).filter(Boolean);
+            filtered = records.filter(r => {
+                const bkVal = String(r.booking_id || "").trim();
+                const dispVal = String(r.display_booking_id || "").trim();
+                const bkAlias = (/^\d+$/.test(bkVal) ? ` bk-${bkVal} bk${bkVal}` : "")
+                    + (/^\d+$/.test(dispVal) ? ` bk-${dispVal} bk${dispVal}` : "");
+                const hay = (
+                    `${r.id || ""} ${bkVal} ${dispVal} ${r.branch_name || ""} ${r.mr_no || ""} `
+                    + `${r.patient_name || ""} ${r.contact_no || ""} ${r.tests_summary || ""} `
+                    + `${r.status || ""} ${r.reporting_status || ""} ${r.referred_dr || ""} `
+                    + `${r.referred_non_dr || ""} ${r.share_summary || ""} ${r.approved_by || ""} `
+                    + `${r.refunded_by || ""} ${r.reason || ""}${bkAlias}`
+                ).toLowerCase();
+                if (hay.includes(q)) return true;
+
+                const hayCompact = compactNorm(
+                    `${r.id || ""} ${bkVal} ${dispVal} ${r.mr_no || ""} ${r.contact_no || ""} ${r.patient_name || ""} ${r.branch_name || ""}${bkAlias}`
+                );
+                if (qCompact && hayCompact.includes(qCompact)) return true;
+
+                if (qTokens.length > 1) {
+                    return qTokens.every(tok => hay.includes(tok) || (compactNorm(tok) && hayCompact.includes(compactNorm(tok))));
+                }
+                return false;
+            });
+        }
+
+        if (filtered.length === 0) {
+            $("#caseStatusTableBody").html(`
+                <tr>
+                    <td colspan="10" class="text-center py-4 text-muted fst-italic">
+                        <i class="bi bi-inbox me-1 fs-5 d-block mb-1"></i>No case records found matching the current filters.
+                    </td>
+                </tr>
+            `);
+            return;
+        }
+
+        let rowsHtml = filtered.map(r => {
+            let badgeClass = "bg-secondary";
+            if (r.status_badge === "danger") badgeClass = "bg-danger";
+            else if (r.status_badge === "primary") badgeClass = "bg-primary";
+            else if (r.status_badge === "success") badgeClass = "bg-success";
+            else if (r.status_badge === "warning") badgeClass = "bg-warning text-dark";
+            else if (r.status_badge === "info") badgeClass = "bg-info text-dark";
+
+            let amountLabel = Number(r.amount || 0).toLocaleString(undefined, {minimumFractionDigits: 2});
+            let amountClass = (r.status_key === "refunded") ? "text-danger fw-bold" : "text-success fw-bold";
+            let amountPrefix = (r.status_key === "refunded") ? "− Rs. " : "Rs. ";
+
+            // Cash split breakdown (actual branch names)
+            let cashSplitHtml = r.cash_split_text
+                ? `<div class="text-muted mt-1" style="font-size:0.67rem; line-height:1.25;">${r.cash_split_text}</div>`
+                : ``;
+
+            // Due or Cleared badge
+            let dueBadgeHtml = "";
+            if (r.status_key !== "refunded") {
+                if (Number(r.due_amount || 0) > 0.01) {
+                    dueBadgeHtml = `<div class="mt-1"><span class="badge bg-danger text-white" style="font-size:0.66rem;">Due: Rs. ${Number(r.due_amount).toLocaleString()}</span></div>`;
+                } else if (r.due_cleared_at) {
+                    dueBadgeHtml = `<div class="mt-1"><span class="badge bg-success text-white" style="font-size:0.66rem;" title="Cleared by ${r.due_cleared_by || 'Staff'} (${r.due_cleared_branch || ''})"><i class="bi bi-check-circle-fill me-1"></i>Cleared - ${r.due_cleared_at}</span></div>`;
+                }
+            }
+
+            // Film progress pill
+            let filmsPillHtml = "";
+            if (r.films_summary) {
+                let allIssued = (r.films_total_count > 0 && r.films_issued_count === r.films_total_count);
+                let pillCls = allIssued ? "bg-success-subtle text-success border border-success-subtle" : "bg-danger-subtle text-danger border border-danger-subtle";
+                filmsPillHtml = `<div class="mt-1 d-flex flex-wrap gap-1 align-items-center">
+                    <span class="badge ${pillCls}" style="font-size:0.65rem;"><i class="bi bi-film me-1"></i>${r.films_summary}</span>
+                    ${r.film_log_count > 0 ? `<span class="badge bg-light text-dark border" style="font-size:0.63rem;">${r.film_log_count} log(s)</span>` : ''}
+                </div>`;
+            }
+
+            // Referral Share Issued / Not Issued Badge (To Whom & By Whom)
+            let shareBadgeHtml = "";
+            if (r.status_key !== "refunded") {
+                const items = r.share_items || [];
+                const paidItems = items.filter(x => x.is_paid);
+                if (paidItems.length > 0) {
+                    shareBadgeHtml = paidItems.map(si => `
+                        <div class="mt-1 p-1 rounded bg-success-subtle border border-success-subtle" style="font-size:0.66rem; line-height:1.25;">
+                            <div class="fw-bold text-success"><i class="bi bi-check-circle-fill me-1"></i>Share Issued: Rs. ${Number(si.amount || 0).toLocaleString()} <span class="text-muted fw-normal">(${si.branch})</span></div>
+                            <div class="text-dark">To: <strong>${si.to_whom}</strong> &bull; By: <strong>${si.by_whom}</strong></div>
+                        </div>
+                    `).join('');
+                } else {
+                    const pendingWithAmt = items.find(x => Number(x.amount || 0) > 0);
+                    shareBadgeHtml = `<div class="mt-1">
+                        <span class="badge bg-light text-muted border" style="font-size:0.64rem;">
+                            <i class="bi bi-dash-circle me-1"></i>Share Not Issued${pendingWithAmt ? ` (Rs. ${Number(pendingWithAmt.amount).toLocaleString()} to ${pendingWithAmt.to_whom})` : ''}
+                        </span>
+                    </div>`;
+                }
+            }
+
+            // Explicit Radiologist Reporting / Assignment Status + Result Return Timestamp
+            let reportingHtml = "";
+            if (r.status_key !== "refunded") {
+                if (r.reporting_state === "reported") {
+                    reportingHtml = `
+                    <div class="mt-1">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle text-wrap" style="font-size:0.66rem;">
+                            <i class="bi bi-file-earmark-check-fill me-1"></i>${r.reporting_status}
+                        </span>
+                        ${r.reported_at ? `<div class="text-success font-monospace mt-0.5" style="font-size:0.64rem;">Returned: ${r.reported_at}</div>` : ''}
+                    </div>`;
+                } else if (r.reporting_state === "assigned_pending") {
+                    reportingHtml = `
+                    <div class="mt-1">
+                        <span class="badge bg-info-subtle text-primary border border-info-subtle text-wrap" style="font-size:0.66rem;">
+                            <i class="bi bi-person-badge me-1"></i>${r.reporting_status}
+                        </span>
+                    </div>`;
+                } else {
+                    reportingHtml = `
+                    <div class="mt-1">
+                        <span class="badge bg-light text-muted border" style="font-size:0.65rem;">
+                            <i class="bi bi-hourglass me-1"></i>Not Assigned to Dr
+                        </span>
+                    </div>`;
+                }
+            }
+
+            // Due Receipt button if cleared
+            let receiptBtnHtml = r.last_due_txn_id
+                ? `<a href="/booking/receipt/due/${r.last_due_txn_id}" target="_blank" class="btn btn-outline-success btn-sm px-2 py-0 shadow-sm" style="font-size:0.72rem;" title="Print Due Clearance Receipt"><i class="bi bi-printer-fill me-1"></i>Receipt</a>`
+                : ``;
+
+            return `
+                <tr>
+                    <td>
+                        <span class="badge bg-light text-dark border font-monospace">${r.id}</span>
+                        ${r.branch_name ? `<div class="mt-1"><span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.63rem;">${r.branch_name}</span></div>` : ''}
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark font-monospace" style="font-size:0.78rem;">${r.date_only || r.date}</div>
+                        <div class="text-muted font-monospace" style="font-size:0.70rem;"><i class="bi bi-clock me-1"></i>${r.time_only || ''}</div>
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark" style="font-size:0.86rem;">${r.patient_name || 'Patient'}</div>
+                        <div class="text-muted" style="font-size:0.72rem;">MR: <span class="font-monospace fw-semibold text-secondary">${r.mr_no || '—'}</span></div>
+                        ${r.contact_no && r.contact_no !== "—" ? `<div class="text-muted" style="font-size:0.70rem;">${r.contact_no}</div>` : ''}
+                    </td>
+                    <td>
+                        <div style="font-size:0.76rem;">
+                            <div><strong class="text-primary">Dr:</strong> ${r.referred_dr || 'Self'}</div>
+                            <div class="text-secondary" style="font-size:0.72rem;"><strong>Non-Dr:</strong> ${r.referred_non_dr || '—'}</div>
+                            ${shareBadgeHtml}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="text-break" style="font-size:0.76rem; max-width: 185px;" title="${r.tests_summary}">${r.tests_summary}</div>
+                        ${filmsPillHtml}
+                    </td>
+                    <td class="text-center">
+                        <span class="badge badge-status-pill ${badgeClass} text-wrap">${r.status}</span>
+                        ${reportingHtml}
+                    </td>
+                    <td class="text-end">
+                        <span class="${amountClass}">${amountPrefix}${amountLabel}</span>
+                        ${cashSplitHtml}
+                        ${dueBadgeHtml}
+                    </td>
+                    <td>
+                        ${r.status_key === 'refunded' ? `
+                            <div style="font-size:0.72rem;">
+                                <div><span class="text-danger fw-bold">Refunded by:</span> ${r.refunded_by || r.initiated_by || 'Staff'}</div>
+                                <div class="text-muted font-monospace" style="font-size:0.68rem;">${r.refunded_time || r.time_only}</div>
+                                <div class="mt-1"><span class="text-primary fw-bold">Approved by:</span> ${r.approved_by || 'Admin'}</div>
+                            </div>
+                        ` : `
+                            <div class="fw-semibold text-dark" style="font-size:0.76rem;">${r.approved_by || "—"}</div>
+                            <div class="text-muted" style="font-size:0.68rem; line-height:1.25;">${r.action_by || ""}</div>
+                        `}
+                    </td>
+                    <td>
+                        <div class="text-dark text-break" style="font-size:0.73rem; max-width: 150px;" title="${r.reason || ''}">
+                            ${r.reason || "—"}
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <div class="d-flex flex-column align-items-center gap-1">
+                        ${r.booking_id && r.booking_id !== "—" && r.status_key !== "refunded" ? `
+                            <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1 shadow-sm text-nowrap btn-open-case-details" style="font-size:0.74rem;" data-id="${r.booking_id}" title="Open Full Case Details">
+                                <i class="bi bi-eye-fill me-1"></i>Details
+                            </button>
+                            ${receiptBtnHtml}
+                        ` : `
+                            <button type="button" class="btn btn-outline-secondary btn-sm px-2 py-1 shadow-sm text-nowrap btn-view-refund-summary" style="font-size:0.74rem;" data-id="${r.id}" data-patient="${r.patient_name || ''}" data-mr="${r.mr_no || ''}" data-amount="${r.amount || 0}" data-status="${r.status || ''}" data-approver="${r.approved_by || ''}" data-refunded-by="${r.refunded_by || ''}" data-refunded-time="${r.refunded_time || ''}" data-approved-time="${r.approved_time || ''}" data-reason="${r.reason || ''}" data-date="${r.date || ''}" title="View Refund Summary">
+                                <i class="bi bi-info-circle me-1"></i>Summary
+                            </button>
+                        `}
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        $("#caseStatusTableBody").html(rowsHtml);
+    }
+
+    // Status Tab Click
+    $(".status-tab-btn").on("click", function() {
+        $(".status-tab-btn").removeClass("active");
+        $(this).addClass("active");
+        currentStatus = $(this).data("status");
+        loadCaseStatuses();
+    });
+
+    // Quick Date Buttons Click
+    $(".date-quick-btn").on("click", function() {
+        $(".date-quick-btn").removeClass("active btn-primary").addClass("btn-outline-secondary");
+        $(this).removeClass("btn-outline-secondary").addClass("active btn-primary");
+
+        let range = $(this).data("range");
+        let today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
+        let fromDate = "", toDate = "";
+
+        if (range === "today") {
+            fromDate = formatDateStr(today);
+            toDate = formatDateStr(today);
+        } else if (range === "yesterday") {
+            let yest = new Date(today);
+            yest.setDate(yest.getDate() - 1);
+            fromDate = formatDateStr(yest);
+            toDate = formatDateStr(yest);
+        } else if (range === "7days") {
+            let prior = new Date(today);
+            prior.setDate(prior.getDate() - 6);
+            fromDate = formatDateStr(prior);
+            toDate = formatDateStr(today);
+        } else if (range === "month") {
+            let firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+            fromDate = formatDateStr(firstDay);
+            toDate = formatDateStr(today);
+        } else if (range === "all") {
+            fromDate = "";
+            toDate = "";
+        }
+
+        $("#fromDate").val(fromDate);
+        $("#toDate").val(toDate);
+        loadCaseStatuses();
+    });
+
+    // Filter button and search input with debounced server Master Search
+    $("#btnFilter").on("click", loadCaseStatuses);
+
+    let searchTimer = null;
+    $("#searchInput").on("input", function() {
+        let q = $(this).val().trim();
+        if (q.length > 0) $("#btnClearSearch").show();
+        else $("#btnClearSearch").hide();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadCaseStatuses, 350);
+    }).on("keydown", function(e) {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            clearTimeout(searchTimer);
+            loadCaseStatuses();
+        }
+    });
+
+    $("#btnClearSearch").on("click", function() {
+        $("#searchInput").val("");
+        $(this).hide();
+        loadCaseStatuses();
+    });
+
+    // Excel Export
+    $("#btnExportExcel").on("click", function() {
+        if (!allRecords || allRecords.length === 0) {
+            if (typeof showToastMessage === "function") showToastMessage("warning", "No records available to export.");
+            return;
+        }
+
+        let aoa = [
+            ["Ref ID", "Branch", "Date", "Time", "Patient Name", "MR No", "Contact", "Ref Doctor", "Ref Non-Doctor", "Referral Share", "Tests Summary", "Films", "Case Status", "Reporting Status", "Returned At", "Amount (Rs)", "Cash Split", "Due (Rs)", "Due Cleared Date", "Attribution", "Reason"]
+        ];
+
+        allRecords.forEach(r => {
+            aoa.push([
+                r.id,
+                r.branch_name || "",
+                r.date_only || "",
+                r.time_only || "",
+                r.patient_name || "",
+                r.mr_no || "",
+                r.contact_no || "",
+                r.referred_dr || "Self",
+                r.referred_non_dr || "-",
+                r.share_summary || "Not Issued",
+                r.tests_summary || "",
+                r.films_summary || "",
+                r.status || "",
+                r.reporting_status || "",
+                r.reported_at || "",
+                r.amount || 0,
+                r.cash_split_text || "",
+                r.due_amount || 0,
+                r.due_cleared_at || "",
+                r.action_by || "",
+                r.reason || ""
+            ]);
+        });
+
+        let ws = XLSX.utils.aoa_to_sheet(aoa);
+        let wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Case_Statuses");
+        XLSX.writeFile(wb, `TMC_Master_Case_Status_${currentStatus}_${formatDateStr(new Date())}.xlsx`);
+        if (typeof showToastMessage === "function") showToastMessage("success", "Exported cases to Excel successfully.");
+    });
+
+    // Beautiful Executive PDF Export (Clean ASCII, KPI Summary Strip, Actual Branch Names, Full Details)
+    $("#btnExportPDF").on("click", function() {
+        if (!allRecords || allRecords.length === 0) {
+            if (typeof showToastMessage === "function") showToastMessage("warning", "No records available to export.");
+            return;
+        }
+        if (typeof window.jspdf === "undefined" || !window.jspdf.jsPDF) {
+            if (typeof showToastMessage === "function") showToastMessage("error", "PDF library not available.");
+            return;
+        }
+
+        const safeTxt = (v) => String(v || "").replace(/→/g, "->").replace(/←/g, "<-").replace(/•/g, "|").replace(/—/g, "-").replace(/−/g, "-");
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+        const pageWidth = doc.internal.pageSize.getWidth();
+
+        // Top Navy Executive Banner
+        doc.setFillColor(2, 26, 113);
+        doc.rect(0, 0, pageWidth, 54, "F");
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(15);
+        doc.setFont("helvetica", "bold");
+        doc.text("TMC DIAGNOSTIC CENTER -- MASTER CASE STATUS REPORT", 24, 24);
+
+        // Subtitle Metadata
+        let branchLabel = $("#branchFilterIndicator").text().replace("Showing: ", "").replace("Filtered: ", "");
+        let periodLabel = ($("#fromDate").val() && $("#toDate").val()) ? `${$("#fromDate").val()} to ${$("#toDate").val()}` : "All Dates";
+        let statusLabel = currentStatus.replace(/_/g, " ").toUpperCase();
+        doc.setFontSize(8.5);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(219, 234, 254);
+        doc.text(`Branches: ${safeTxt(branchLabel)}  |  Category: ${statusLabel}  |  Period: ${periodLabel}  |  Generated: ${new Date().toLocaleString()}`, 24, 42);
+
+        // Compute Executive KPIs
+        let totalCases = allRecords.length;
+        let totalAmount = 0;
+        let totalPendingDue = 0;
+        let totalRefunded = 0;
+        allRecords.forEach(r => {
+            if (r.status_key === "refunded") {
+                totalRefunded += Number(r.amount || 0);
+            } else {
+                totalAmount += Number(r.amount || 0);
+                totalPendingDue += Number(r.due_amount || 0);
+            }
+        });
+
+        // 4-Tile KPI Strip
+        const kpis = [
+            { label: "TOTAL CASES", val: String(totalCases), rgb: [30, 58, 138] },
+            { label: "TOTAL COLLECTED / BILLED", val: `Rs. ${totalAmount.toLocaleString()}`, rgb: [5, 150, 105] },
+            { label: "PENDING DUES", val: `Rs. ${totalPendingDue.toLocaleString()}`, rgb: [220, 38, 38] },
+            { label: "REFUNDED AMOUNT", val: `Rs. ${totalRefunded.toLocaleString()}`, rgb: [180, 83, 9] }
+        ];
+        const cardW = (pageWidth - 48 - 30) / 4;
+        kpis.forEach((k, idx) => {
+            const x = 24 + idx * (cardW + 10);
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(226, 232, 240);
+            doc.roundedRect(x, 64, cardW, 38, 4, 4, "FD");
+            doc.setFillColor(k.rgb[0], k.rgb[1], k.rgb[2]);
+            doc.rect(x, 64, 3.5, 38, "F");
+            doc.setFontSize(7);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(100, 116, 139);
+            doc.text(k.label, x + 10, 77);
+            doc.setFontSize(11);
+            doc.setTextColor(k.rgb[0], k.rgb[1], k.rgb[2]);
+            doc.text(k.val, x + 10, 94);
+        });
+
+        // Build Table Rows
+        let tableData = allRecords.map((r, idx) => {
+            // Referral & Share text
+            let refLines = [`Dr: ${safeTxt(r.referred_dr || 'Self')}`];
+            if (r.referred_non_dr && r.referred_non_dr !== "—") {
+                refLines.push(`Non-Dr: ${safeTxt(r.referred_non_dr)}`);
+            }
+            const paidShares = (r.share_items || []).filter(x => x.is_paid);
+            if (r.status_key !== "refunded") {
+                if (paidShares.length > 0) {
+                    paidShares.forEach(si => {
+                        refLines.push(`Share Paid: Rs.${Number(si.amount || 0).toLocaleString()} to ${safeTxt(si.to_whom)} by ${safeTxt(si.by_whom)} (${safeTxt(si.branch)})`);
+                    });
+                } else {
+                    refLines.push("Share: Not Issued");
+                }
+            }
+
+            // Tests & Films
+            let testText = safeTxt(r.tests_summary || "-");
+            if (r.films_summary) testText += `\n[${safeTxt(r.films_summary)}]`;
+
+            // Case & Reporting Status
+            let statusLines = [safeTxt(r.status || "-")];
+            if (r.status_key !== "refunded") {
+                statusLines.push(safeTxt(r.reporting_status || "Not Assigned to Dr"));
+                if (r.reported_at) statusLines.push(`Returned: ${safeTxt(r.reported_at)}`);
+            }
+
+            // Amount, Cash Split & Due
+            let amtPrefix = r.status_key === "refunded" ? "- Rs. " : "Rs. ";
+            let amtLines = [`${amtPrefix}${Number(r.amount || 0).toLocaleString()}`];
+            if (r.cash_split_text) amtLines.push(safeTxt(r.cash_split_text));
+            if (r.status_key !== "refunded") {
+                if (Number(r.due_amount || 0) > 0.01) amtLines.push(`DUE: Rs. ${Number(r.due_amount).toLocaleString()}`);
+                else if (r.due_cleared_at) amtLines.push(`Cleared: ${safeTxt(r.due_cleared_at)}`);
+            }
+
+            // Attribution & Notes
+            let attrLines = [];
+            if (r.status_key === "refunded") {
+                attrLines.push(`Refunded by: ${safeTxt(r.refunded_by || '-')}`);
+                attrLines.push(`Approved by: ${safeTxt(r.approved_by || '-')}`);
+            } else {
+                attrLines.push(safeTxt(r.action_by || r.approved_by || '-'));
+            }
+            if (r.reason && r.reason !== "—") attrLines.push(`Note: ${safeTxt(r.reason)}`);
+
+            return [
+                idx + 1,
+                `${safeTxt(r.id)}\n[${safeTxt(r.branch_name || '-')}]`,
+                `${safeTxt(r.date_only || '')}\n${safeTxt(r.time_only || '')}`,
+                `${safeTxt(r.patient_name || '')}\nMR: ${safeTxt(r.mr_no || '-')}`,
+                refLines.join("\n"),
+                testText,
+                statusLines.join("\n"),
+                amtLines.join("\n"),
+                attrLines.join("\n")
+            ];
+        });
+
+        doc.autoTable({
+            startY: 112,
+            head: [[
+                "S.No",
+                "ID / Branch",
+                "Date & Time",
+                "Patient & MR",
+                "Referral & Share",
+                "Tests & Films",
+                "Case & Dr Status",
+                "Amount / Split / Due",
+                "Attribution & Notes"
+            ]],
+            body: tableData,
+            foot: [[
+                { content: `GRAND TOTAL (${totalCases} cases)`, colSpan: 7, styles: { halign: "right", fontStyle: "bold" } },
+                `Billed: Rs. ${totalAmount.toLocaleString()}\nDue: Rs. ${totalPendingDue.toLocaleString()}`,
+                totalRefunded > 0 ? `Refunded: Rs. ${totalRefunded.toLocaleString()}` : "All Verified"
+            ]],
+            theme: "grid",
+            headStyles: { fillColor: [2, 26, 113], textColor: 255, fontStyle: "bold", fontSize: 7.5, halign: "left" },
+            bodyStyles: { fontSize: 6.8, textColor: 35, valign: "top" },
+            footStyles: { fillColor: [226, 232, 240], textColor: [15, 23, 42], fontStyle: "bold", fontSize: 7.5 },
+            alternateRowStyles: { fillColor: [248, 250, 252] },
+            margin: { left: 24, right: 24, bottom: 28 },
+            columnStyles: {
+                0: { cellWidth: 24, halign: "center" },
+                1: { cellWidth: 64 },
+                2: { cellWidth: 62 },
+                3: { cellWidth: 82 },
+                4: { cellWidth: 112 },
+                5: { cellWidth: 112 },
+                6: { cellWidth: 108 },
+                7: { cellWidth: 96, halign: "right" },
+                8: { cellWidth: 133 }
+            },
+            styles: { overflow: "linebreak", cellPadding: 3 },
+            didDrawPage: function(data) {
+                const pageCount = doc.internal.getNumberOfPages();
+                doc.setFontSize(7.5);
+                doc.setTextColor(120);
+                doc.text(`TMC Diagnostic Center -- Confidential Admin Report`, 24, doc.internal.pageSize.getHeight() - 12);
+                doc.text(`Page ${data.pageNumber} of ${pageCount}`, pageWidth - 75, doc.internal.pageSize.getHeight() - 12);
+            }
+        });
+
+        doc.save(`TMC_Master_Case_Status_${currentStatus}_${formatDateStr(new Date())}.pdf`);
+        if (typeof showToastMessage === "function") showToastMessage("success", "Exported executive PDF report successfully.");
+    });
+
+    // --- FULL DETAILS MODAL HANDLERS ---
+    $(document).on("click", ".btn-open-case-details", function() {
+        let bid = $(this).data("id");
+        openFullDetailsModal(bid);
+    });
+
+    $(document).on("click", ".btn-view-refund-summary", function() {
+        const btn = $(this);
+        const refId = btn.data('id');
+        const patient = btn.data('patient') || '—';
+        const mr = btn.data('mr') || '—';
+        const amount = Number(btn.data('amount') || 0).toLocaleString();
+        const status = btn.data('status') || 'Refunded';
+        const approver = btn.data('approver') || 'Manager';
+        const approvedTime = btn.data('approved-time') || btn.data('date') || '—';
+        const refundedBy = btn.data('refunded-by') || 'Counter Staff';
+        const refundedTime = btn.data('refunded-time') || btn.data('date') || '—';
+        const reason = btn.data('reason') || 'Customer Refund';
+        const date = btn.data('date') || '—';
+
+        if (typeof Swal !== "undefined") {
+            Swal.fire({
+                title: `<span class="text-danger"><i class="bi bi-arrow-counterclockwise me-2"></i>Refund Record</span>`,
+                html: `
+                    <div class="text-start p-2">
+                        <div class="mb-2 pb-2 border-bottom"><strong>Reference ID:</strong> <span class="badge bg-secondary font-monospace">${refId}</span></div>
+                        <div class="mb-2"><strong>Patient Name:</strong> <span class="fw-bold">${patient}</span> (MR: ${mr})</div>
+                        <div class="mb-2"><strong>Refund Amount:</strong> <span class="text-danger fw-bold fs-5">Rs. ${amount}</span></div>
+                        <div class="mb-2"><strong>Case Status:</strong> <span class="badge bg-danger">${status}</span></div>
+                        <div class="mb-2"><strong>Refunded By:</strong> <span class="badge bg-danger text-white">${refundedBy}</span> <span class="text-muted small ms-1">${refundedTime}</span></div>
+                        <div class="mb-2"><strong>Approved By:</strong> <span class="badge bg-primary text-white">${approver}</span> <span class="text-muted small ms-1">${approvedTime}</span></div>
+                        <div class="mb-2"><strong>Date &amp; Time:</strong> ${date}</div>
+                        <div class="mb-0"><strong>Reason / Note:</strong> <div class="fw-bold text-dark mt-1 p-2 rounded bg-light border">${reason}</div></div>
+                    </div>
+                `,
+                confirmButtonColor: "#021a71",
+                confirmButtonText: "Close"
+            });
+        } else {
+            alert(`Refund Record: ${refId}\nPatient: ${patient}\nAmount: Rs. ${amount}\nRefunded By: ${refundedBy}\nApproved By: ${approver}\nReason: ${reason}`);
+        }
+    });
+
+    function openFullDetailsModal(bookingId) {
+        $('#fdSkeleton').show();
+        $('#fdContent').hide();
+        $('#fdBookingTitle').text('Loading…');
+        $('#fdBadgesRow').html('');
+        $('#fdPrintBtn').attr('href', '/booking/print-details/' + bookingId);
+        $('#fullDetailsModal').modal('show');
+
+        axios.get('/booking/full-details/' + bookingId)
+            .then(function(res) {
+                renderFullDetails(res.data);
+                $('#fdSkeleton').hide();
+                $('#fdContent').show();
+            })
+            .catch(function(err) {
+                $('#fdSkeleton').hide();
+                $('#fdContent').show().html(
+                    '<div class="alert alert-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>' +
+                    (err.response?.data?.error || 'Failed to load booking details.') + '</div>'
+                );
+            });
+    }
+
+    function renderFullDetails(d) {
+        const mrText = d.mr_no || '—';
+        const dispBid = d.display_booking_id || d.booking_id;
+        $('#fdBookingTitle').html('<i class="bi bi-bookmark-fill me-1"></i> Booking #' + dispBid + ' &bull; <span class="text-warning">MR: ' + mrText + '</span>');
+
+        let badges = '';
+        const routeLabel = (d.origin_branch_short && d.dest_branch_short && d.origin_branch_short !== d.dest_branch_short)
+            ? ` &bull; ${d.origin_branch_short} &rarr; ${d.dest_branch_short}`
+            : '';
+        if (d.is_appointment) {
+            badges += '<span class="badge bg-info text-dark me-1"><i class="bi bi-calendar-check me-1"></i>Appointment</span>';
+        }
+        if (d.is_transferred_in) {
+            badges += `<span class="badge bg-warning text-dark me-1"><i class="bi bi-box-arrow-in-right me-1"></i>Transferred In${routeLabel}</span>`;
+        } else if (d.is_transferred_out) {
+            badges += `<span class="badge bg-warning text-dark me-1"><i class="bi bi-box-arrow-up-right me-1"></i>Transferred Out${routeLabel}</span>`;
+        } else if (!d.is_appointment) {
+            badges += '<span class="badge bg-secondary me-1">Normal</span>';
+        }
+
+        if (d.due_amount <= 0) {
+            badges += '<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Paid</span>';
+        } else if (d.paid_amount > 0 && d.due_amount > 0) {
+            badges += '<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-circle me-1"></i>Partial</span>';
+        } else {
+            badges += '<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Unpaid</span>';
+        }
+        $('#fdBadgesRow').html(badges);
+
+        $('#fdPatientName').text(d.patient_name || '—');
+        $('#fdPatientMeta').text((d.age != null ? d.age + ' ' + (d.age_unit || 'Years') : '—') + ' • ' + (d.gender || '—'));
+        $('#fdPatientPhone').text(d.contact_no || '—');
+        $('#fdBookingDate').html('<i class="bi bi-calendar3 me-1"></i>' + (d.created_at || '—'));
+        $('#fdBookingCreatedBy').html('<i class="bi bi-person-check me-1"></i>Created by: <strong>' + (d.created_by_name || '—') + '</strong>');
+        if (d.updated_at) {
+            $('#fdBookingUpdated').html('<i class="bi bi-pencil-square me-1 text-warning"></i>Updated: ' + d.updated_at + (d.updated_by_name ? ' by <strong>' + d.updated_by_name + '</strong>' : '')).show();
+        } else {
+            $('#fdBookingUpdated').text('').hide();
+        }
+        $('#fdBranchName').text(d.branch_name || d.booking_branch_name || '—');
+
+        $('#fdReferredDr').text(d.referred_dr_name || '—');
+        $('#fdReferredDrContact').text(d.referred_dr_contact ? ' (' + d.referred_dr_contact + ')' : '');
+        $('#fdReferredNonDr').text(d.referred_non_dr_name || '—');
+        $('#fdReferredNonDrContact').text(d.referred_non_dr_contact ? ' (' + d.referred_non_dr_contact + ')' : '');
+        $('#fdGiveShareTo').text(d.give_share_to_name || '—');
+
+        let shareHtml = '<span class="text-muted small fst-italic">No referral share record.</span>';
+        if (d.referral_share) {
+            let s = d.referral_share;
+            let chip = s.is_paid
+                ? '<span class="badge bg-success me-1"><i class="bi bi-check2-all me-1"></i>Issued</span>'
+                : '<span class="badge bg-warning text-dark me-1"><i class="bi bi-hourglass-split me-1"></i>Pending</span>';
+            shareHtml = '<div class="d-flex flex-wrap align-items-center gap-2 small">' +
+                chip +
+                '<span>Rs. <strong>' + (s.share_amount || 0).toFixed(2) + '</strong></span>' +
+                '<span class="text-muted">To: <strong>' + (s.issued_to_name || '—') + '</strong></span>' +
+                (s.is_paid ? '<span class="text-muted">on ' + (s.paid_at || '—') + '</span>' : '') +
+                '</div>';
+        }
+        $('#fdShareStatus').html(shareHtml);
+
+        let totalAmt = d.total_amount || 0;
+        let discVal = d.discount_value || 0;
+        let netRec = d.net_receivable || 0;
+        let paidAmt = d.paid_amount || 0;
+        let dueAmt = d.due_amount || 0;
+        let discLabel = (d.discount_type && d.discount_type !== 'None') 
+            ? (d.discount_type === 'Percentage' ? discVal + '%' : 'Rs. ' + discVal.toFixed(2)) 
+            : 'None';
+
+        let tilesHtml = `
+            <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Total</div><div class="fd-stat-value">Rs. ${totalAmt.toFixed(2)}</div></div></div>
+            <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Discount</div><div class="fd-stat-value text-warning">${discLabel}</div></div></div>
+            <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Net</div><div class="fd-stat-value">Rs. ${netRec.toFixed(2)}</div></div></div>
+            <div class="col"><div class="fd-stat-tile bg-success bg-opacity-10 border border-success"><div class="fd-stat-label text-success">Paid</div><div class="fd-stat-value text-success">Rs. ${paidAmt.toFixed(2)}</div></div></div>
+            <div class="col"><div class="fd-stat-tile ${dueAmt > 0 ? 'bg-danger bg-opacity-10 border border-danger' : 'bg-light border'}"><div class="fd-stat-label ${dueAmt > 0 ? 'text-danger' : ''}">Due</div><div class="fd-stat-value ${dueAmt > 0 ? 'text-danger' : ''}">Rs. ${dueAmt.toFixed(2)}</div></div></div>
+        `;
+        $('#fdFinancialTiles').html(tilesHtml);
+
+        let pct = netRec > 0 ? Math.min(100, Math.max(0, (paidAmt / netRec) * 100)) : 0;
+        $('#fdProgressBar').css('width', pct.toFixed(1) + '%');
+        $('#fdProgressLabel').text('Rs. ' + paidAmt.toFixed(2) + ' / Rs. ' + netRec.toFixed(2));
+
+        let payHtml = '';
+        if (d.payment_transactions && d.payment_transactions.length > 0) {
+            d.payment_transactions.forEach(function(t) {
+                let typeBadge = t.transaction_type === 'Initial'
+                    ? '<span class="badge bg-primary">Initial</span>'
+                    : t.transaction_type === 'TransferOut_Held'
+                        ? '<span class="badge bg-warning text-dark">Initial (Held)</span>'
+                        : '<span class="badge bg-info text-dark">Due Clearance</span>';
+                payHtml += `<tr>
+                    <td>${typeBadge}</td>
+                    <td class="fw-bold">Rs. ${(t.amount || 0).toFixed(2)}</td>
+                    <td><span class="badge bg-secondary">${t.payment_type || '—'}</span></td>
+                    <td class="small">${t.payment_date || '—'}</td>
+                    <td class="small">${t.created_by_name || '—'}</td>
+                    <td class="small">${t.branch_name || '—'}</td>
+                </tr>`;
+            });
+        }
+        $('#fdPaymentRows').html(payHtml || '<tr><td colspan="6" class="text-muted text-center fst-italic">No payment records.</td></tr>');
+
+        let testHtml = '';
+        if (d.tests && d.tests.length > 0) {
+            d.tests.forEach(function(t) {
+                let statusBadge = t.film_issued
+                    ? '<span class="badge bg-success">ISSUED</span>'
+                    : '<span class="badge bg-warning text-dark">PENDING</span>';
+                testHtml += `<tr>
+                    <td class="small fw-semibold align-middle">${t.test_name}</td>
+                    <td class="text-end small align-middle">Rs. ${(t.amount || 0).toFixed(2)}</td>
+                    <td class="text-center small align-middle">${t.quantity || 1}</td>
+                    <td class="text-center small align-middle">${t.no_of_films || 0}</td>
+                    <td class="text-center align-middle">${statusBadge}</td>
+                </tr>`;
+            });
+        }
+        $('#fdTestRows').html(testHtml || '<tr><td colspan="5" class="text-muted text-center fst-italic">—</td></tr>');
+        $('#fdFilmsChip').text((d.total_films_used || 0) + ' films used');
+
+        let filmHtml = '';
+        if (d.film_usages && d.film_usages.length > 0) {
+            d.film_usages.forEach(function(f) {
+                filmHtml += `<div class="border-start border-warning border-3 ps-2 mb-2 small">
+                    <div class="fw-semibold">${f.usage_type} — ${f.films_used} film(s)</div>
+                    <div class="text-muted">${f.reason || '—'} &bull; ${f.used_at} &bull; ${f.used_by_name}</div>
+                </div>`;
+            });
+        }
+        $('#fdFilmUsages').html(filmHtml || '<span class="text-muted small fst-italic">No film usage records.</span>');
+
+        let drHtml = '';
+        if (d.doctor_reports && d.doctor_reports.length > 0) {
+            d.doctor_reports.forEach(function(dr) {
+                let statusBadge = dr.status === 'Reported'
+                    ? '<span class="badge bg-success">Reported</span>'
+                    : dr.status === 'Declined'
+                        ? '<span class="badge bg-danger">Declined</span>'
+                        : '<span class="badge bg-warning text-dark">Pending</span>';
+                drHtml += `<div class="border rounded p-2 mb-2 small">
+                    <div class="fw-semibold">${dr.doctor_name} ${statusBadge}</div>
+                    <div class="text-muted">Assigned by: ${dr.assign_by_name} &bull; ${dr.assigned_at}</div>
+                    ${dr.returned_at ? '<div class="text-success mt-1"><i class="bi bi-check-circle me-1"></i>Returned: ' + dr.returned_at + '</div>' : '<div class="text-muted mt-1 fst-italic">Not yet returned</div>'}
+                </div>`;
+            });
+        }
+        $('#fdDoctorReports').html(drHtml || '<span class="text-muted small fst-italic">Not assigned to any doctor.</span>');
+
+        const escFd = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        let actHtml = '';
+        if (Array.isArray(d.activity_timeline) && d.activity_timeline.length > 0) {
+            d.activity_timeline.forEach(function (ev) {
+                const bgClass = 'bg-' + (ev.color || 'primary');
+                const iconClass = ev.icon || 'bi-circle-fill';
+                const branchPill = ev.branch
+                    ? `<span class="badge bg-light text-dark border ms-1" style="font-size:0.66rem;">${escFd(ev.branch)}</span>`
+                    : '';
+                const catPill = ev.category
+                    ? `<span class="badge ${bgClass}-subtle text-dark border ms-1" style="font-size:0.64rem;">${escFd(ev.category)}</span>`
+                    : '';
+                actHtml += `
+                    <div class="timeline-item mb-3 d-flex align-items-start gap-2">
+                        <div class="timeline-dot ${bgClass} text-white"><i class="bi ${iconClass}" style="font-size:0.75rem;"></i></div>
+                        <div class="flex-grow-1">
+                            <div class="small fw-semibold text-dark">${escFd(ev.title)}${branchPill}${catPill}</div>
+                            <div class="text-muted" style="font-size:0.74rem;">${escFd(ev.timestamp || '—')} &bull; by <strong>${escFd(ev.actor || '—')}</strong></div>
+                            ${ev.detail ? `<div class="text-muted small mt-1" style="font-size:0.76rem;">${escFd(ev.detail)}</div>` : ''}
+                        </div>
+                    </div>`;
+            });
+        } else {
+            actHtml = `<div class="timeline-item mb-2 d-flex align-items-start gap-2">
+                <div class="timeline-dot bg-primary text-white"><i class="bi bi-plus-circle-fill" style="font-size:0.75rem;"></i></div>
+                <div>
+                    <div class="small fw-semibold">Booking Created</div>
+                    <div class="text-muted" style="font-size:0.75rem;">${escFd(d.created_at || '—')} &bull; by <strong>${escFd(d.created_by_name || '—')}</strong></div>
+                </div>
+            </div>`;
+        }
+        $('#fdActivityTimeline').html(actHtml);
+    }
+
+    // =====================================================
+    // DELETED BOOKINGS AUDIT LOG MODAL
+    // =====================================================
+    let deletedRecordsCache = [];
+
+    function escDel(s) {
+        return String(s == null ? "" : s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function loadDeletedCases() {
+        $("#deletedCasesBody").html('<tr><td colspan="6" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2 text-danger"></span>Loading deleted entries...</td></tr>');
+        const branchIdsStr = Array.from(selectedBranchIds).join(",");
+        axios.get("/booking/api/deleted-bookings", { params: { branch_ids: branchIdsStr } })
+            .then(res => {
+                const d = res.data || {};
+                deletedRecordsCache = d.data || [];
+                const sum = d.summary || {};
+                $("#delSumCount").text(sum.total_count || 0);
+                $("#delSumCash").text("Rs. " + Number(sum.total_removed_cash || 0).toLocaleString());
+                $("#delSumDue").text("Rs. " + Number(sum.total_removed_due || 0).toLocaleString());
+                $("#delSumShares").text("Rs. " + Number(sum.total_removed_shares || 0).toLocaleString());
+                $("#badgeDeletedCasesCount").text(sum.total_count || 0);
+                renderDeletedCasesTable();
+            })
+            .catch(err => {
+                console.error("Error loading deleted bookings:", err);
+                $("#deletedCasesBody").html('<tr><td colspan="6" class="text-center py-4 text-danger">Failed to load deleted entries.</td></tr>');
+            });
+    }
+
+    function getFilteredDeletedRecords() {
+        const q = ($("#deletedSearchInput").val() || "").trim().toLowerCase();
+        if (!q) return deletedRecordsCache;
+        const qCompact = compactNorm(q);
+        return deletedRecordsCache.filter(r => {
+            const hay = `${r.booking_id} bk-${r.booking_id} bk${r.booking_id} ${r.mr_no} ${r.patient_name} ${r.contact_no} ${r.branch_full} ${r.tests_summary} ${r.referred_dr_name} ${r.referred_non_dr_name} ${r.reason} ${r.deleted_by_name} ${r.booking_created_by_name}`.toLowerCase();
+            if (hay.includes(q)) return true;
+            const hayCompact = compactNorm(`${r.booking_id} bk${r.booking_id} ${r.mr_no} ${r.contact_no} ${r.patient_name}`);
+            return Boolean(qCompact && hayCompact.includes(qCompact));
+        });
+    }
+
+    function renderDeletedCasesTable() {
+        const rows = getFilteredDeletedRecords();
+        if (!rows.length) {
+            $("#deletedCasesBody").html('<tr><td colspan="6" class="text-center py-4 text-muted fst-italic">No deleted booking entries found.</td></tr>');
+            $("#deletedFooterNote").text("Showing 0 deleted entries");
+            return;
+        }
+        $("#deletedCasesBody").html(rows.map(r => `
+            <tr>
+                <td>
+                    <span class="badge bg-danger text-white font-monospace">#${r.booking_id}</span>
+                    ${r.linked_booking_id ? `<span class="badge bg-warning text-dark font-monospace ms-1" style="font-size:0.64rem;">Linked #${r.linked_booking_id}</span>` : ""}
+                    <div class="mt-1"><span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.65rem;">${escDel(r.branch_name)}</span></div>
+                    ${r.is_transferred && r.transfer_info ? `<div class="text-muted mt-1" style="font-size:0.66rem;">${escDel(r.transfer_info)}</div>` : ""}
+                </td>
+                <td>
+                    <div class="fw-bold text-danger"><i class="bi bi-person-fill-lock me-1"></i>${escDel(r.deleted_by_name)}</div>
+                    <div class="text-muted font-monospace" style="font-size:0.70rem;">${escDel(r.deleted_at)}</div>
+                </td>
+                <td>
+                    <div class="fw-bold">${escDel(r.patient_name)}</div>
+                    <div class="text-muted" style="font-size:0.71rem;">MR: <span class="font-monospace">${escDel(r.mr_no)}</span>${r.contact_no && r.contact_no !== "—" ? ` &bull; ${escDel(r.contact_no)}` : ""}</div>
+                    <div class="text-muted mt-1" style="font-size:0.68rem;">Booked: ${escDel(r.booking_created_at)} by <strong>${escDel(r.booking_created_by_name)}</strong></div>
+                </td>
+                <td>
+                    <div class="text-break" style="max-width:200px; font-size:0.74rem;">${escDel(r.tests_summary)}</div>
+                    <div class="text-muted mt-1" style="font-size:0.69rem;">Dr: <strong>${escDel(r.referred_dr_name)}</strong>${r.referred_non_dr_name && r.referred_non_dr_name !== "—" ? ` &bull; Non-Dr: ${escDel(r.referred_non_dr_name)}` : ""}</div>
+                </td>
+                <td class="text-end text-nowrap">
+                    <div class="fw-bold text-danger">Cash Removed: Rs. ${Number(r.removed_payments_total || 0).toLocaleString()}</div>
+                    <div class="text-muted" style="font-size:0.70rem;">Bill: Rs. ${Number(r.total_amount || 0).toLocaleString()}${r.discount_amount > 0 ? ` | Disc: Rs. ${Number(r.discount_amount).toLocaleString()}` : ""}</div>
+                    ${r.due_amount > 0 ? `<div class="text-warning-emphasis fw-semibold" style="font-size:0.70rem;">Due Removed: Rs. ${Number(r.due_amount).toLocaleString()}</div>` : ""}
+                    ${r.removed_referral_share_total > 0 ? `<div class="text-primary fw-semibold" style="font-size:0.70rem;">Cut Removed: Rs. ${Number(r.removed_referral_share_total).toLocaleString()}${r.removed_paid_share_total > 0 ? " (incl. paid)" : ""}</div>` : ""}
+                </td>
+                <td>
+                    <div class="p-2 rounded bg-danger-subtle text-danger-emphasis border border-danger-subtle text-break" style="font-size:0.74rem; max-width:230px;">
+                        ${escDel(r.reason)}
+                    </div>
+                </td>
+            </tr>
+        `).join(""));
+        $("#deletedFooterNote").text(`Showing ${rows.length} deleted entr${rows.length === 1 ? "y" : "ies"}`);
+    }
+
+    $("#btnOpenDeletedCasesModal").on("click", function () {
+        $("#deletedSearchInput").val("");
+        $("#deletedCasesModal").modal("show");
+        loadDeletedCases();
+    });
+
+    $("#deletedSearchInput").on("input", renderDeletedCasesTable);
+
+    $("#btnExportDeletedExcel").on("click", function () {
+        if (typeof XLSX === "undefined") return;
+        const rows = getFilteredDeletedRecords();
+        const wb = XLSX.utils.book_new();
+        const headers = [
+            "S.No", "Booking ID", "MR No", "Branch", "Patient Name", "Contact",
+            "Tests", "Referred Dr", "Original Bill (Rs.)", "Discount (Rs.)",
+            "Cash Quietly Removed (Rs.)", "Due Removed (Rs.)", "Referral Cut Removed (Rs.)",
+            "Original Booked At", "Booked By", "Deleted At", "Deleted By", "Reason for Deletion"
+        ];
+        const aoa = rows.map((r, i) => [
+            i + 1, r.booking_id, r.mr_no, r.branch_full, r.patient_name, r.contact_no,
+            r.tests_summary, r.referred_dr_name, r.total_amount, r.discount_amount,
+            r.removed_payments_total, r.due_amount, r.removed_referral_share_total,
+            r.booking_created_at, r.booking_created_by_name, r.deleted_at, r.deleted_by_name, r.reason
+        ]);
+        const ws = XLSX.utils.aoa_to_sheet([headers, ...aoa]);
+        XLSX.utils.book_append_sheet(wb, ws, "Deleted Entries");
+        XLSX.writeFile(wb, "TMC_Deleted_Bookings_Log.xlsx");
+    });
+
+    $("#btnExportDeletedPDF").on("click", function () {
+        if (!window.jspdf || !window.jspdf.jsPDF) return;
+        const rows = getFilteredDeletedRecords();
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+        doc.setFillColor(185, 28, 28);
+        doc.rect(0, 0, 297, 18, "F");
+        doc.setTextColor(255, 255, 255);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.text("TMC Diagnostic Center — Deleted Booking Entries Audit Log", 10, 11);
+        doc.autoTable({
+            startY: 22,
+            margin: { left: 10, right: 10 },
+            head: [["#", "Booking / MR", "Branch", "Patient", "Tests", "Cash Removed", "Due Removed", "Cut Removed", "Deleted At & By", "Reason"]],
+            body: rows.map((r, i) => [
+                String(i + 1),
+                `#${r.booking_id}\n${r.mr_no}`,
+                r.branch_name,
+                `${r.patient_name}\n${r.contact_no}`,
+                r.tests_summary,
+                `Rs. ${Number(r.removed_payments_total || 0).toLocaleString()}`,
+                `Rs. ${Number(r.due_amount || 0).toLocaleString()}`,
+                `Rs. ${Number(r.removed_referral_share_total || 0).toLocaleString()}`,
+                `${r.deleted_by_name}\n${r.deleted_at}`,
+                r.reason
+            ]),
+            theme: "grid",
+            headStyles: { fillColor: [185, 28, 28], textColor: [255, 255, 255], fontSize: 7.2 },
+            styles: { fontSize: 7, cellPadding: 1.8 }
+        });
+        doc.save("TMC_Deleted_Bookings_Log.pdf");
+    });
+
+    // Initial load (apply omni-search deep-link params if present)
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramQ = (urlParams.get("q") || "").trim();
+    const paramStatus = (urlParams.get("status") || "").trim();
+    const paramDeletedQ = (urlParams.get("deleted_q") || "").trim();
+    if (paramQ) {
+        $("#searchInput").val(paramQ);
+    }
+    if (paramStatus) {
+        const $stBtn = $(`.status-tab-btn[data-status="${paramStatus}"]`);
+        if ($stBtn.length) {
+            $(".status-tab-btn").removeClass("active");
+            $stBtn.addClass("active");
+            currentStatus = paramStatus;
+        }
+    }
+    loadCaseStatuses();
+    if (paramDeletedQ) {
+        $("#deletedSearchInput").val(paramDeletedQ);
+        setTimeout(() => {
+            $("#btnOpenDeletedCasesModal").trigger("click");
+        }, 120);
+    }
+});
+</script>
+{% endblock %}

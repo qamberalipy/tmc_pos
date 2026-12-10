@@ -6,9 +6,9 @@ $(document).ready(function () {
     const baseUrl = window.baseUrl || "";
     let reportTable = null;
 
-    // --- 1. Initialize Dates (1st of current month → today) ---
+    // --- 1. Initialize Dates (1st of current lab month → lab today) ---
     (function initDates() {
-        const today = new Date();
+        const today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
         const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
         $("#from_date").val(formatDate(firstDay));
         $("#to_date").val(formatDate(today));
@@ -20,13 +20,13 @@ $(document).ready(function () {
     // --- 3. Event Listeners ---
     $(".range-btn").on("click", function () {
         const range = $(this).data("range");
-        const today = new Date();
+        const today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
         let fromDate, toDate = formatDate(today);
 
         if (range === "today") {
             fromDate = toDate;
         } else {
-            let d = new Date();
+            let d = new Date(today);
             d.setDate(today.getDate() - parseInt(range));
             fromDate = formatDate(d);
         }
@@ -108,7 +108,7 @@ $(document).ready(function () {
 
         const columnsConfig = [
             { title: "S.No",            data: "s_no" },
-            { title: "Booking ID",      data: "booking_id" },
+            { title: "Booking ID",      data: "display_booking_id", render: (d, t, r) => r.display_booking_id || r.booking_id },
             { title: "Date",            data: "date" },
             { title: "Patient Name",    data: "patient_name" },
             { title: "MR No",           data: "mr_no" },
@@ -205,7 +205,7 @@ $(document).ready(function () {
         const from = $('#from_date').val(), to = $('#to_date').val();
         const fmtMoney = n => 'Rs. ' + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2 });
         let bodyRows = rows.map((r, i) =>
-            `<tr><td>${i + 1}</td><td>${r.booking_id}</td><td>${r.date}</td><td>${r.patient_name}</td>` +
+            `<tr><td>${i + 1}</td><td>${r.display_booking_id || r.booking_id}</td><td>${r.date}</td><td>${r.patient_name}</td>` +
             `<td>${r.mr_no}</td><td>${r.referred_dr || ''}</td><td>${r.referred_non_dr || ''}</td>` +
             `<td>${fmtMoney(r.charge)}</td><td>${fmtMoney(r.discount)}</td><td>${fmtMoney(r.paid)}</td><td>${fmtMoney(r.due)}</td></tr>`
         ).join('');
@@ -244,7 +244,7 @@ $(document).ready(function () {
             [],
             header,
             ...rows.map((r, i) => [
-                i + 1, r.booking_id, r.date, r.patient_name, r.mr_no,
+                i + 1, r.display_booking_id || r.booking_id, r.date, r.patient_name, r.mr_no,
                 r.referred_dr || '', r.referred_non_dr || '',
                 Number(r.charge), Number(r.discount), Number(r.paid), Number(r.due)
             ]),

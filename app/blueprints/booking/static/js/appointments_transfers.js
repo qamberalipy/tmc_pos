@@ -1,7 +1,9 @@
 $(document).ready(function () {
-    // 1. Initial Dates (Last 30 Days)
-    const today = new Date();
-    const thirtyDaysAgo = new Date();
+    const escH = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    // 1. Initial Dates (Last 30 Lab Days)
+    const today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
+    const thirtyDaysAgo = new Date(today);
     thirtyDaysAgo.setDate(today.getDate() - 30);
 
     const formatDate = d => {
@@ -15,15 +17,30 @@ $(document).ready(function () {
     if (!$("#to_date").val()) $("#to_date").val(formatDate(today));
 
     let dtable = null;
+    let historyTable = null;
 
-    // Track tab counts locally from fetched datasets (no extra API calls)
-    let tabCounts = { all: 0, appt: 0, trans: 0, transOut: 0 };
+    // Deep-link highlight state (?tab=Transferred&highlight=<booking_id>)
+    const _initUrlParams = new URLSearchParams(window.location.search);
+    let pendingHighlightBookingId = _initUrlParams.get("highlight") ? String(_initUrlParams.get("highlight")) : null;
+    const _initTabParam = _initUrlParams.get("tab");
+    if (_initTabParam) {
+        const $matchTab = $(`.type-tab[data-type="${_initTabParam}"]`);
+        if ($matchTab.length) {
+            $(".type-tab").removeClass("active");
+            $matchTab.addClass("active");
+            $("#filter_type").val(_initTabParam);
+        }
+    }
+
+    // Track tab counts locally from fetched datasets
+    let tabCounts = { all: 0, appt: 0, trans: 0, transOut: 0, history: 0 };
 
     function updateTabBadges() {
         $("#count_all").text(tabCounts.all);
         $("#count_appt").text(tabCounts.appt);
         $("#count_trans").text(tabCounts.trans);
         $("#count_trans_out").text(tabCounts.transOut);
+        $("#count_history").text(tabCounts.history);
     }
 
     function formatDiscount(discountType, discountValue, totalAmount, netReceivable) {
@@ -69,9 +86,124 @@ $(document).ready(function () {
     }
 
     // 2. Fetch and render data client-side in place (no navigation)
+    function loadTransferHistoryData(params) {
+        $("#records_table_wrap").hide();
+        $("#transfer_history_table_wrap").show();
+        $("#tableCardHeading").html('<i class="bi bi-clock-history me-1"></i> Transfer History');
+
+        const histParams = {
+            from_date: params.from_date || '',
+            to_date: params.to_date || '',
+            search: params.search || ''
+        };
+        if (params.branch_id) histParams.branch_id = params.branch_id;
+
+        axios.get(`${baseUrl}/booking/transfers/data`, { params: histParams })
+        .then(res => {
+            const data = res.data || [];
+            tabCounts.history = data.length;
+            updateTabBadges();
+
+            if ($.fn.DataTable.isDataTable('#transfer_history_table')) {
+                $('#transfer_history_table').DataTable().destroy();
+                historyTable = null;
+            }
+
+            const tbody = $("#transfer_history_body");
+            tbody.empty();
+
+            if (data.length === 0) {
+                tbody.html(`
+                    <tr>
+                        <td colspan="8" class="text-center py-5 border-0">
+                            <div class="d-flex flex-column align-items-center justify-content-center py-3">
+                                <div class="empty-state-icon-circle mb-3">
+                                    <i class="bi bi-clock-history text-secondary" style="font-size: 2rem; opacity: 0.6;"></i>
+                                </div>
+                                <h6 class="fw-bold text-dark mb-1">No transfer history found</h6>
+                                <p class="text-muted small mb-0">No transfers recorded for the selected filters.</p>
+                            </div>
+                        </td>
+                    </tr>
+                `);
+                $("#tableRecordCount").text("0 records found");
+                return;
+            }
+
+            $("#tableRecordCount").text(`${data.length} transfer(s) found`);
+
+            const escH = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            data.forEach(function (r) {
+                const dispId = r.display_booking_id || r.old_booking_id || r.new_booking_id;
+                const targetId = r.booking_id || r.new_booking_id || r.old_booking_id;
+                const viewBtn = targetId
+                    ? `<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 btn-view-full-details" data-id="${targetId}" title="View Full Booking Details">
+                           <i class="bi bi-eye me-1"></i>View
+                       </button>`
+                    : `<span class="text-muted small">—</span>`;
+                const cleanReason = String(r.reason || '').replace(/\s*\(Due carried forward:[^)]*\)/gi, '').trim();
+                const datePart = r.transferred_date || ((r.transferred_at || '').split(' ')[0]) || '—';
+                const timePart = r.transferred_time || ((r.transferred_at || '').split(' ').slice(1).join(' ')) || '';
+
+                tbody.append(`
+                    <tr>
+                        <td>
+                            <div class="fw-bold text-dark">#${dispId || '—'}</div>
+                            <div class="text-muted font-monospace" style="font-size:0.68rem;">Log #${r.log_id}</div>
+                        </td>
+                        <td><span class="badge bg-light text-dark border font-monospace px-2 py-1">${escH(r.mr_no || '—')}</span></td>
+                        <td><div class="fw-bold text-dark">${escH(r.patient_name || '—')}</div></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-1 flex-wrap">
+                                <span class="badge badge-origin px-2 py-1">${escH(r.from_branch_name)}</span>
+                                <i class="bi bi-arrow-right direction-arrow"></i>
+                                <span class="badge badge-target px-2 py-1">${escH(r.to_branch_name)}</span>
+                            </div>
+                        </td>
+                        <td class="text-end fw-bold text-success font-monospace text-nowrap">Rs. ${parseFloat(r.cash_held || 0).toFixed(2)}</td>
+                        <td style="max-width: 190px;"><span class="small text-muted" title="${escH(cleanReason)}">${escH(cleanReason ? (cleanReason.length > 50 ? cleanReason.substring(0, 50) + '…' : cleanReason) : '—')}</span></td>
+                        <td data-order="${escH(r.transferred_at || '')}">
+                            <div class="small fw-semibold text-dark text-nowrap"><i class="bi bi-person me-1 text-muted"></i>${escH(r.transferred_by || '—')}</div>
+                            <div class="text-muted font-monospace text-nowrap" style="font-size:0.75rem;">${escH(datePart)}</div>
+                            ${timePart ? `<div class="text-muted font-monospace text-nowrap" style="font-size:0.72rem;"><i class="bi bi-clock me-1"></i>${escH(timePart)}</div>` : ''}
+                        </td>
+                        <td class="text-center">${viewBtn}</td>
+                    </tr>
+                `);
+            });
+
+            historyTable = $("#transfer_history_table").DataTable({
+                destroy: true,
+                responsive: true,
+                pageLength: 20,
+                ordering: true,
+                order: [[6, 'desc']],
+                lengthChange: false,
+                language: { emptyTable: "No transfers found for the selected period." }
+            });
+        })
+        .catch(err => {
+            console.error("Error loading transfer history:", err);
+            if (typeof showToastMessage === 'function') showToastMessage("error", "Failed to load transfer history.");
+        })
+        .finally(() => {
+            if (typeof myhideLoader === 'function') myhideLoader();
+        });
+    }
+
     function loadData() {
         if (typeof myshowLoader === 'function') myshowLoader();
         let params = getFilterParams();
+        let activeFilterType = ($("#filter_type").val() || 'All').trim().toLowerCase();
+
+        if (activeFilterType === 'transferhistory') {
+            loadTransferHistoryData(params);
+            return;
+        }
+
+        $("#transfer_history_table_wrap").hide();
+        $("#records_table_wrap").show();
+        $("#tableCardHeading").html('<i class="bi bi-list-ul me-1"></i> Records List');
 
         axios.get(`${baseUrl}/booking/appointments-transfers/data`, { params: params })
         .then(res => {
@@ -87,16 +219,17 @@ $(document).ready(function () {
             tbody.empty();
 
             // Update live tab counts from fetched dataset
-            let activeFilterType = ($("#filter_type").val() || 'All').trim().toLowerCase();
             if (activeFilterType === 'all') {
                 tabCounts.all = data.length;
                 tabCounts.appt = data.filter(r => r.is_appointment).length;
                 tabCounts.trans = data.filter(r => r.is_transferred_in).length;
-                // Fetch transferred-out count for the current branch and filters
-                let outParams = Object.assign({}, params, { type: 'TransferredOut' });
-                axios.get(`${baseUrl}/booking/appointments-transfers/data`, { params: outParams })
-                    .then(outRes => {
-                        tabCounts.transOut = (outRes.data || []).length;
+                tabCounts.transOut = data.filter(r => r.is_transferred_out).length;
+                // Refresh Transfer History tab count quietly in parallel
+                const histParams = { from_date: params.from_date || '', to_date: params.to_date || '', search: params.search || '' };
+                if (params.branch_id) histParams.branch_id = params.branch_id;
+                axios.get(`${baseUrl}/booking/transfers/data`, { params: histParams })
+                    .then(hRes => {
+                        tabCounts.history = (hRes.data || []).length;
                         updateTabBadges();
                     })
                     .catch(() => {});
@@ -112,7 +245,7 @@ $(document).ready(function () {
             if (data.length === 0) {
                 tbody.html(`
                     <tr>
-                        <td colspan="12" class="text-center py-5 border-0">
+                        <td colspan="11" class="text-center py-5 border-0">
                             <div class="d-flex flex-column align-items-center justify-content-center py-3">
                                 <div class="empty-state-icon-circle mb-3">
                                     <i class="bi bi-calendar-x text-secondary" style="font-size: 2rem; opacity: 0.6;"></i>
@@ -143,9 +276,13 @@ $(document).ready(function () {
                         : '';
                     typeBadge = `<span class="badge badge-pill-soft badge-trans-out-soft"><i class="bi bi-box-arrow-up-right"></i> Transferred Out</span>${toNote}`;
                 } else if (r.type === 'both') {
+                    let qPill = (r.is_queued === false)
+                        ? `<span class="badge bg-warning text-dark border border-warning mt-1" style="font-size:0.66rem;"><i class="bi bi-hourglass-split me-1"></i>Pending Queue</span>`
+                        : `<span class="badge bg-success-subtle text-success border border-success-subtle mt-1" style="font-size:0.66rem;"><i class="bi bi-check2-circle me-1"></i>In Queue</span>`;
                     typeBadge = `<div class="d-flex flex-column align-items-center gap-1">` +
                                 `<span class="badge badge-pill-soft badge-appt-soft"><i class="bi bi-calendar-event"></i> Appointment</span>` +
                                 `<span class="badge badge-pill-soft badge-trans-soft"><i class="bi bi-box-arrow-in-right"></i> Transferred In</span>` +
+                                qPill +
                                 `</div>`;
                 } else if (r.type === 'Appointment') {
                     typeBadge = `<span class="badge badge-pill-soft badge-appt-soft"><i class="bi bi-calendar-event"></i> Appointment</span>`;
@@ -153,7 +290,10 @@ $(document).ready(function () {
                     let fromNote = (r.transfer_log && r.transfer_log.from_branch_name)
                         ? `<div class="origin-branch-text"><i class="bi bi-geo-alt opacity-75"></i> From: ${r.transfer_log.from_branch_name}</div>`
                         : '';
-                    typeBadge = `<span class="badge badge-pill-soft badge-trans-soft"><i class="bi bi-box-arrow-in-right"></i> Transferred In</span>${fromNote}`;
+                    let qPill = (r.is_queued === false)
+                        ? `<div class="mt-1"><span class="badge bg-warning text-dark border border-warning" style="font-size:0.66rem;"><i class="bi bi-hourglass-split me-1"></i>Pending Queue</span></div>`
+                        : `<div class="mt-1"><span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.66rem;"><i class="bi bi-check2-circle me-1"></i>In Queue</span></div>`;
+                    typeBadge = `<span class="badge badge-pill-soft badge-trans-soft"><i class="bi bi-box-arrow-in-right"></i> Transferred In</span>${fromNote}${qPill}`;
                 } else {
                     typeBadge = `<span class="badge badge-pill-soft bg-light text-secondary border">${r.type || 'Normal'}</span>`;
                 }
@@ -173,36 +313,92 @@ $(document).ready(function () {
                 let dueAmount = dueVal.toFixed(2);
                 let dueValClass = dueVal > 0 ? 'text-danger' : 'text-muted';
 
-                let amountHtml = `
-                    <div class="amount-stack">
-                        <div class="d-flex justify-content-between align-items-center gap-2">
-                            <span class="amount-stack-label">Total:</span>
-                            <span class="amount-stack-val text-dark">Rs. ${totalAmount}</span>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center gap-2">
-                            <span class="amount-stack-label">Paid:</span>
-                            <span class="amount-stack-val text-success">Rs. ${paidAmount}</span>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center gap-2">
-                            <span class="amount-stack-label">Due:</span>
-                            <span class="amount-stack-val ${dueValClass}">Rs. ${dueAmount}</span>
-                        </div>
-                    </div>`;
+                let amountHtml = '';
+                if (r.is_refunded && r.refund_info) {
+                    let refAmt = parseFloat(r.refund_info.refund_amount || r.total_amount || 0).toFixed(2);
+                    amountHtml = `
+                        <div class="amount-stack">
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="amount-stack-label">Total:</span>
+                                <span class="amount-stack-val text-muted text-decoration-line-through">Rs. ${totalAmount}</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="amount-stack-label text-danger fw-semibold">Refunded:</span>
+                                <span class="amount-stack-val text-danger fw-bold">-Rs. ${refAmt}</span>
+                            </div>
+                        </div>`;
+                } else {
+                    amountHtml = `
+                        <div class="amount-stack">
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="amount-stack-label">Total:</span>
+                                <span class="amount-stack-val text-dark">Rs. ${totalAmount}</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="amount-stack-label">Paid:</span>
+                                <span class="amount-stack-val text-success">Rs. ${paidAmount}</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="amount-stack-label">Due:</span>
+                                <span class="amount-stack-val ${dueValClass}">Rs. ${dueAmount}</span>
+                            </div>
+                        </div>`;
+                }
 
                 let discFormatted = formatDiscount(r.discount_type, r.discount_value, r.total_amount, r.net_receivable);
 
-                // Status badge: consistent sizing and padding with Type badge
+                // Status badge: include Refunded / Pending Approval / Deleted attribution
                 let statusBadge = '';
-                if (r.status === 'Paid') {
-                    statusBadge = `<span class="badge badge-pill-soft status-pill-paid"><i class="bi bi-check-circle-fill" style="font-size: 0.65rem;"></i> Paid</span>`;
-                } else if (r.status === 'Partial') {
-                    statusBadge = `<span class="badge badge-pill-soft status-pill-partial"><i class="bi bi-pie-chart-fill" style="font-size: 0.65rem;"></i> Partial</span>`;
+                if (r.is_refunded || r.status === 'Refunded') {
+                    const ri = r.refund_info || {};
+                    const byLine = ri.refunded_by ? `<div class="text-muted mt-1" style="font-size:0.68rem; line-height:1.25;"><i class="bi bi-person me-1"></i>By: <strong>${escH(ri.refunded_by)}</strong></div>` : '';
+                    const atLine = ri.refunded_at ? `<div class="text-muted font-monospace" style="font-size:0.66rem; line-height:1.25;"><i class="bi bi-clock me-1"></i>${escH(ri.refunded_at)}</div>` : '';
+                    const apprLine = ri.approved_by ? `<div class="text-success" style="font-size:0.67rem; line-height:1.25;"><i class="bi bi-shield-check me-1"></i>Approved: <strong>${escH(ri.approved_by)}</strong></div>` : '';
+                    statusBadge = `<span class="badge badge-pill-soft bg-danger text-white border border-danger"><i class="bi bi-arrow-counterclockwise" style="font-size: 0.65rem;"></i> Refunded</span>${byLine}${atLine}${apprLine}`;
+                } else if (r.is_deleted || r.status === 'Deleted') {
+                    const di = r.deleted_info || {};
+                    const dMeta = di.deleted_by ? `<div class="text-muted mt-1" style="font-size:0.67rem; line-height:1.25;">By: ${escH(di.deleted_by)}<br>${escH(di.deleted_at || '')}</div>` : '';
+                    statusBadge = `<span class="badge badge-pill-soft bg-dark text-white"><i class="bi bi-trash3-fill" style="font-size: 0.65rem;"></i> Deleted</span>${dMeta}`;
                 } else {
-                    statusBadge = `<span class="badge badge-pill-soft status-pill-unpaid"><i class="bi bi-exclamation-circle-fill" style="font-size: 0.65rem;"></i> Unpaid</span>`;
+                    if (r.status === 'Paid') {
+                        statusBadge = `<span class="badge badge-pill-soft status-pill-paid"><i class="bi bi-check-circle-fill" style="font-size: 0.65rem;"></i> Paid</span>`;
+                    } else if (r.status === 'Partial') {
+                        statusBadge = `<span class="badge badge-pill-soft status-pill-partial"><i class="bi bi-pie-chart-fill" style="font-size: 0.65rem;"></i> Partial</span>`;
+                    } else {
+                        statusBadge = `<span class="badge badge-pill-soft status-pill-unpaid"><i class="bi bi-exclamation-circle-fill" style="font-size: 0.65rem;"></i> Unpaid</span>`;
+                    }
+                    if (r.refund_info && r.refund_info.status === 'PendingApproval') {
+                        const pi = r.refund_info;
+                        statusBadge += `
+                            <div class="mt-1">
+                                <span class="badge bg-warning text-dark border border-warning" style="font-size:0.66rem;">
+                                    <i class="bi bi-hourglass-split me-1"></i>Refund Approval Pending
+                                </span>
+                                <div class="text-muted mt-1" style="font-size:0.66rem; line-height:1.25;">
+                                    Req by: <strong>${escH(pi.requested_by || 'Staff')}</strong><br>
+                                    <span class="font-monospace">${escH(pi.requested_at || '')}</span>
+                                </div>
+                            </div>`;
+                    }
                 }
 
-                // Action buttons: View link to view_booking + Convert button
-                // Terminal transfer rule: is_transferred_in or is_transferred_out bookings NEVER show convert actions
+                // Action buttons: Add to Queue (for pending Transferred In) + View + Convert (for normal Appointments)
+                let queueBtnHtml = '';
+                let dispBid = r.display_booking_id || r.booking_id;
+                if (r.is_transferred_in && r.is_queued === false) {
+                    const safePt = String(r.patient_name || 'Patient').replace(/"/g, '&quot;');
+                    queueBtnHtml = `
+                        <button type="button" class="btn btn-sm btn-success fw-semibold btn-add-to-queue"
+                                data-id="${r.booking_id}"
+                                data-display-id="${dispBid}"
+                                data-patient="${safePt}"
+                                data-films="${r.films_to_deduct || 0}"
+                                data-transfer-log-id="${(r.transfer_log && r.transfer_log.log_id) || ''}"
+                                title="Add patient to View Bookings & Technician Drive (deducts films)">
+                            <i class="bi bi-plus-circle-fill me-1"></i>Add to Queue
+                        </button>`;
+                }
+
                 let convertBtnHtml = '';
                 if (r.is_appointment && !r.is_transferred_in && !r.is_transferred_out) {
                     convertBtnHtml = `
@@ -214,15 +410,25 @@ $(document).ready(function () {
                 }
 
                 let viewBtnHtml = `
-                    <a href="${baseUrl}/booking/view/view-booking" 
-                       class="btn btn-sm btn-outline-primary" 
-                       title="View Booking Details">
+                    <button type="button" 
+                       class="btn btn-sm btn-outline-primary btn-view-full-details" 
+                       data-id="${r.booking_id}"
+                       title="View Full Booking Details">
                         <i class="bi bi-eye me-1"></i>View
-                    </a>`;
+                    </button>`;
+
+                let rawReason = (r.transfer_log && r.transfer_log.reason) || r.transfer_reason || '';
+                let cleanReason = String(rawReason).replace(/\s*\(Due carried forward:[^)]*\)/gi, '').trim();
+                let reasonHtml = cleanReason
+                    ? `<span class="small text-dark">${cleanReason.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>`
+                    : `<span class="text-muted small">—</span>`;
+
+                let dateStr = r.date || ((r.datetime || r.created_at || '').split(' ')[0]) || '—';
+                let timeStr = r.time || ((r.datetime || r.created_at || '').split(' ').slice(1).join(' ')) || '';
 
                 let rowHtml = `
-                    <tr>
-                        <td><span class="fw-bold text-dark">#${r.booking_id}</span></td>
+                    <tr data-booking-id="${r.booking_id}" data-display-booking-id="${dispBid}">
+                        <td><span class="fw-bold text-dark">#${dispBid}</span></td>
                         <td><span class="badge bg-light text-dark border font-monospace px-2 py-1">${r.mr_no || 'N/A'}</span></td>
                         <td>
                             <div class="fw-bold text-dark">${r.patient_name || '—'}</div>
@@ -230,14 +436,18 @@ $(document).ready(function () {
                         </td>
                         <td>${branchCellHtml}</td>
                         <td class="text-center">${typeBadge}</td>
-                        <td><span class="small text-secondary">${r.date || '—'}</span></td>
+                        <td style="max-width: 220px;">${reasonHtml}</td>
                         <td>${amountHtml}</td>
                         <td><span class="${discFormatted !== '-' ? 'fw-bold text-dark font-monospace' : 'text-muted'}">${discFormatted}</span></td>
                         <td class="text-center">${statusBadge}</td>
-                        <td><span class="small fw-semibold text-dark"><i class="bi bi-person me-1 text-muted"></i>${r.created_by || '—'}</span></td>
-                        <td><span class="small text-muted font-monospace">${r.datetime || r.created_at || '—'}</span></td>
+                        <td data-order="${r.sort_ts || r.datetime || r.created_at || ''}">
+                            <div class="small fw-semibold text-dark text-nowrap"><i class="bi bi-person me-1 text-muted"></i>${r.created_by || '—'}</div>
+                            <div class="text-muted font-monospace text-nowrap" style="font-size:0.75rem;">${dateStr}</div>
+                            ${timeStr ? `<div class="text-muted font-monospace text-nowrap" style="font-size:0.72rem;"><i class="bi bi-clock me-1"></i>${timeStr}</div>` : ''}
+                        </td>
                         <td class="text-center">
-                            <div class="d-flex justify-content-center align-items-center gap-1 action-btn-group" style="min-width: 140px;">
+                            <div class="d-flex justify-content-center align-items-center gap-1 flex-wrap action-btn-group" style="min-width: 140px;">
+                                ${queueBtnHtml}
                                 ${viewBtnHtml}
                                 ${convertBtnHtml}
                             </div>
@@ -253,7 +463,7 @@ $(document).ready(function () {
                 responsive: true,
                 pageLength: 20,
                 ordering: true,
-                order: [[10, 'desc']], // Sort by Timestamp descending
+                order: [[9, 'desc']], // Sort by Created By / Timestamp descending
                 lengthChange: false,
                 language: {
                     emptyTable: `
@@ -265,6 +475,27 @@ $(document).ready(function () {
                     `
                 }
             });
+
+            // Trigger 10-second orange flashing highlight if navigated via notification banner
+            if (pendingHighlightBookingId) {
+                const targetBid = pendingHighlightBookingId;
+                pendingHighlightBookingId = null;
+                let $targetRow = $(`#appointments_transfers_table tbody tr[data-booking-id="${targetBid}"]`);
+                if (!$targetRow.length) {
+                    $targetRow = $(`#appointments_transfers_table tbody tr[data-display-booking-id="${targetBid}"]`);
+                }
+                if ($targetRow.length) {
+                    $targetRow[0].scrollIntoView({ behavior: "smooth", block: "center" });
+                    $targetRow.addClass("flash-orange-highlight");
+                    setTimeout(() => {
+                        $targetRow.removeClass("flash-orange-highlight");
+                    }, 10000);
+                }
+                // Clean query params so page refresh doesn't re-trigger flash
+                try {
+                    window.history.replaceState({}, "", window.location.pathname);
+                } catch (e) {}
+            }
         })
         .catch(err => {
             console.error("Error loading appointments and transfers:", err);
@@ -304,6 +535,41 @@ $(document).ready(function () {
     });
 
     // Search Button
+    
+    // Quick Date Range Filters
+    $(document).on("click", ".date-quick-btn", function() {
+        $(".date-quick-btn").removeClass("active btn-outline-primary").addClass("btn-outline-secondary");
+        $(this).removeClass("btn-outline-secondary").addClass("active btn-outline-primary");
+
+        const range = $(this).data("range");
+        const today = new Date();
+        let fromDate = new Date();
+        let toDate = new Date();
+
+        if (range === "today") {
+            // today
+        } else if (range === "yesterday") {
+            fromDate.setDate(today.getDate() - 1);
+            toDate.setDate(today.getDate() - 1);
+        } else if (range === "7days") {
+            fromDate.setDate(today.getDate() - 6);
+        } else if (range === "month") {
+            fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
+        }
+
+        const formatDateVal = (d) => {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        };
+
+        $("#from_date").val(formatDateVal(fromDate));
+        $("#to_date").val(formatDateVal(toDate));
+
+        loadData();
+    });
+
     $("#searchBtn").on("click", function (e) {
         e.preventDefault();
         loadData();
@@ -378,36 +644,386 @@ $(document).ready(function () {
     });
 
     // =============================================================
-    // 5. EXCEL EXPORT (SheetJS - copied from film_usage_log.js)
+    // 5. FULL BOOKING DETAILS MODAL (In-Place View)
     // =============================================================
-    $("#exportExcel").on("click", function (e) {
+    function openFullDetailsModal(bookingId) {
+        if (!bookingId) return;
+        $('#fdSkeleton').show();
+        $('#fdContent').hide();
+        $('#fdBookingTitle').text('Loading…');
+        $('#fdBadgesRow').html('');
+        $('#fdPrintBtn').attr('href', `${baseUrl}/booking/print-details/${bookingId}`);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('fullDetailsModal')).show();
+
+        axios.get(`${baseUrl}/booking/full-details/${bookingId}`)
+            .then(function (res) {
+                renderFullDetails(res.data);
+                $('#fdSkeleton').hide();
+                $('#fdContent').show();
+            })
+            .catch(function (err) {
+                $('#fdSkeleton').hide();
+                $('#fdContent').show();
+                $('#fdBookingTitle').text('Booking Details Unavailable');
+                $('#fdActivityTimeline').html(
+                    '<div class="alert alert-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>' +
+                    (err.response?.data?.error || 'Failed to load booking details.') + '</div>'
+                );
+            });
+    }
+
+    function renderFullDetails(d) {
+        const escFd = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const mrText = d.mr_no || '—';
+        const dispBid = d.display_booking_id || d.booking_id;
+        $('#fdBookingTitle').html('<i class="bi bi-bookmark-fill me-1"></i> Booking #' + dispBid + ' &bull; <span class="text-warning">MR: ' + escFd(mrText) + '</span>');
+
+        let badges = '';
+        const routeLabel = (d.origin_branch_short && d.dest_branch_short && d.origin_branch_short !== d.dest_branch_short)
+            ? ` &bull; ${escFd(d.origin_branch_short)} &rarr; ${escFd(d.dest_branch_short)}`
+            : '';
+        if (d.is_appointment) {
+            badges += '<span class="badge bg-info text-dark me-1"><i class="bi bi-calendar-check me-1"></i>Appointment</span>';
+        }
+        if (d.is_transferred_in) {
+            badges += `<span class="badge bg-warning text-dark me-1"><i class="bi bi-box-arrow-in-right me-1"></i>Transferred In${routeLabel}</span>`;
+        } else if (d.is_transferred_out) {
+            badges += `<span class="badge bg-warning text-dark me-1"><i class="bi bi-box-arrow-up-right me-1"></i>Transferred Out${routeLabel}</span>`;
+        } else if (!d.is_appointment) {
+            badges += '<span class="badge bg-secondary me-1">Normal</span>';
+        }
+
+        if (d.is_refunded) {
+            badges += '<span class="badge bg-danger me-1"><i class="bi bi-arrow-counterclockwise me-1"></i>REFUNDED</span>';
+        } else if (d.is_deleted) {
+            badges += '<span class="badge bg-dark border border-danger text-danger me-1"><i class="bi bi-trash3-fill me-1"></i>DELETED</span>';
+        } else {
+            if (d.due_amount <= 0) {
+                badges += '<span class="badge bg-success me-1"><i class="bi bi-check-circle me-1"></i>Paid</span>';
+            } else if (d.paid_amount > 0 && d.due_amount > 0) {
+                badges += '<span class="badge bg-warning text-dark me-1"><i class="bi bi-exclamation-circle me-1"></i>Partial</span>';
+            } else {
+                badges += '<span class="badge bg-danger me-1"><i class="bi bi-x-circle me-1"></i>Unpaid</span>';
+            }
+            if (d.refund_info && d.refund_info.status === 'PendingApproval') {
+                badges += '<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Refund Approval Pending</span>';
+            }
+        }
+        $('#fdBadgesRow').html(badges);
+
+        // Refund / Pending Refund Approval / Deleted Banner at top of Full Details
+        $('#fdRefundStatusBanner').remove();
+        if (d.is_refunded && d.refund_info) {
+            const ri = d.refund_info;
+            $('#fdContent').prepend(`
+                <div id="fdRefundStatusBanner" class="alert alert-danger border-danger shadow-sm mb-3 py-2 px-3 small">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                        <div class="fw-bold fs-6">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Case Refunded &mdash; Rs. ${Number(ri.refund_amount || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}
+                        </div>
+                        <span class="badge bg-success"><i class="bi bi-shield-check me-1"></i>Approved by ${escFd(ri.approved_by || 'Admin')} (${escFd(ri.approval_source || 'Admin PIN')})</span>
+                    </div>
+                    <div class="row g-2 mt-1">
+                        <div class="col-md-4"><i class="bi bi-person-fill me-1"></i><strong>Refunded By:</strong> ${escFd(ri.refunded_by || 'Staff')}</div>
+                        <div class="col-md-4"><i class="bi bi-clock-fill me-1"></i><strong>Refund Time:</strong> ${escFd(ri.refunded_at || '—')}</div>
+                        <div class="col-md-4"><i class="bi bi-building me-1"></i><strong>Refunding Branch:</strong> ${escFd(ri.refunding_branch || '—')}</div>
+                    </div>
+                    ${ri.reason ? `<div class="mt-2 pt-2 border-top border-danger border-opacity-25"><strong>Reason:</strong> ${escFd(ri.reason)}</div>` : ''}
+                </div>
+            `);
+        } else if (d.refund_info && d.refund_info.status === 'PendingApproval') {
+            const pi = d.refund_info;
+            $('#fdContent').prepend(`
+                <div id="fdRefundStatusBanner" class="alert alert-warning border-warning shadow-sm mb-3 py-2 px-3 small">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                        <div class="fw-bold fs-6 text-dark">
+                            <i class="bi bi-hourglass-split me-1"></i>Refund Approval Pending (REQ-${escFd(pi.request_id || '')}) &mdash; Rs. ${Number(pi.refund_amount || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}
+                        </div>
+                        <span class="badge bg-warning text-dark border border-dark">Awaiting Admin Approval</span>
+                    </div>
+                    <div class="row g-2 mt-1 text-dark">
+                        <div class="col-md-4"><i class="bi bi-person-fill me-1"></i><strong>Requested By:</strong> ${escFd(pi.requested_by || 'Staff')}</div>
+                        <div class="col-md-4"><i class="bi bi-clock-fill me-1"></i><strong>Requested At:</strong> ${escFd(pi.requested_at || '—')}</div>
+                        <div class="col-md-4"><i class="bi bi-building me-1"></i><strong>Branch:</strong> ${escFd(pi.refunding_branch || '—')}</div>
+                    </div>
+                    ${pi.reason ? `<div class="mt-2 pt-2 border-top border-dark border-opacity-25 text-dark"><strong>Reason:</strong> ${escFd(pi.reason)}</div>` : ''}
+                </div>
+            `);
+        } else if (d.is_deleted && d.deleted_info) {
+            const di = d.deleted_info;
+            $('#fdContent').prepend(`
+                <div id="fdRefundStatusBanner" class="alert alert-dark border-danger shadow-sm mb-3 py-2 px-3 small">
+                    <div class="fw-bold text-danger mb-1"><i class="bi bi-trash3-fill me-1"></i>Booking Permanently Deleted</div>
+                    <div><strong>Deleted By:</strong> ${escFd(di.deleted_by || 'Admin')} &bull; <strong>Time:</strong> ${escFd(di.deleted_at || '—')}</div>
+                    ${di.reason ? `<div class="mt-1"><strong>Reason:</strong> ${escFd(di.reason)}</div>` : ''}
+                </div>
+            `);
+        }
+
+        $('#fdPatientName').text(d.patient_name || '—');
+        $('#fdPatientMeta').text((d.age != null ? d.age + ' ' + (d.age_unit || 'Years') : '—') + ' • ' + (d.gender || '—'));
+        $('#fdPatientPhone').text(d.contact_no || '—');
+        $('#fdBookingDate').html('<i class="bi bi-calendar3 me-1"></i>' + escFd(d.created_at || '—'));
+        $('#fdBookingCreatedBy').html('<i class="bi bi-person-check me-1"></i>Created by: <strong>' + escFd(d.created_by_name || '—') + '</strong>');
+        if (d.updated_at) {
+            $('#fdBookingUpdated').html('<i class="bi bi-pencil-square me-1 text-warning"></i>Updated: ' + escFd(d.updated_at) + (d.updated_by_name ? ' by <strong>' + escFd(d.updated_by_name) + '</strong>' : '')).show();
+        } else {
+            $('#fdBookingUpdated').text('').hide();
+        }
+        $('#fdBranchName').text(d.branch_name || d.booking_branch_name || '—');
+
+        $('#fdReferredDr').text(d.referred_dr_name || '—');
+        $('#fdReferredDrContact').text(d.referred_dr_contact ? ' (' + d.referred_dr_contact + ')' : '');
+        $('#fdReferredNonDr').text(d.referred_non_dr_name || '—');
+        $('#fdReferredNonDrContact').text(d.referred_non_dr_contact ? ' (' + d.referred_non_dr_contact + ')' : '');
+        $('#fdGiveShareTo').text(d.give_share_to_name || '—');
+
+        let shareHtml = '<span class="text-muted small fst-italic">No referral share record.</span>';
+        if (d.referral_share) {
+            let s = d.referral_share;
+            let chip = s.is_paid
+                ? '<span class="badge bg-success me-1"><i class="bi bi-check2-all me-1"></i>Issued</span>'
+                : '<span class="badge bg-warning text-dark me-1"><i class="bi bi-hourglass-split me-1"></i>Pending</span>';
+            shareHtml = '<div class="d-flex flex-wrap align-items-center gap-2 small">' +
+                chip +
+                '<span>Rs. <strong>' + Number(s.share_amount || 0).toFixed(2) + '</strong></span>' +
+                '<span class="text-muted">To: <strong>' + escFd(s.issued_to_name || '—') + '</strong></span>' +
+                (s.is_paid ? '<span class="text-muted">on ' + escFd(s.paid_at || '—') + '</span>' : '') +
+                '</div>';
+        }
+        $('#fdShareStatus').html(shareHtml);
+
+        let totalAmt = Number(d.total_amount || 0);
+        let discVal = Number(d.discount_value || 0);
+        let netRec = Number(d.net_receivable || 0);
+        let paidAmt = Number(d.paid_amount || 0);
+        let dueAmt = Number(d.due_amount || 0);
+        let discLabel = (d.discount_type && d.discount_type !== 'None')
+            ? (d.discount_type === 'Percentage' ? discVal + '%' : 'Rs. ' + discVal.toFixed(2))
+            : 'None';
+
+        if (d.is_refunded && d.refund_info) {
+            let refAmt = Number(d.refund_info.refund_amount || 0);
+            $('#fdFinancialTiles').html(`
+                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Original Total</div><div class="fd-stat-value text-decoration-line-through text-muted">Rs. ${totalAmt.toFixed(2)}</div></div></div>
+                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Discount</div><div class="fd-stat-value text-warning">${discLabel}</div></div></div>
+                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Original Net</div><div class="fd-stat-value">Rs. ${netRec.toFixed(2)}</div></div></div>
+                <div class="col"><div class="fd-stat-tile bg-danger bg-opacity-10 border border-danger"><div class="fd-stat-label text-danger">Refunded</div><div class="fd-stat-value text-danger">-Rs. ${refAmt.toFixed(2)}</div></div></div>
+                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Status</div><div class="fd-stat-value text-danger">Cancelled</div></div></div>
+            `);
+        } else {
+            $('#fdFinancialTiles').html(`
+                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Total</div><div class="fd-stat-value">Rs. ${totalAmt.toFixed(2)}</div></div></div>
+                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Discount</div><div class="fd-stat-value text-warning">${discLabel}</div></div></div>
+                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Net</div><div class="fd-stat-value">Rs. ${netRec.toFixed(2)}</div></div></div>
+                <div class="col"><div class="fd-stat-tile bg-success bg-opacity-10 border border-success"><div class="fd-stat-label text-success">Paid</div><div class="fd-stat-value text-success">Rs. ${paidAmt.toFixed(2)}</div></div></div>
+                <div class="col"><div class="fd-stat-tile ${dueAmt > 0 ? 'bg-danger bg-opacity-10 border border-danger' : 'bg-light border'}"><div class="fd-stat-label ${dueAmt > 0 ? 'text-danger' : ''}">Due</div><div class="fd-stat-value ${dueAmt > 0 ? 'text-danger' : ''}">Rs. ${dueAmt.toFixed(2)}</div></div></div>
+            `);
+        }
+
+        let pct = netRec > 0 ? Math.min(100, Math.max(0, (paidAmt / netRec) * 100)) : 0;
+        $('#fdProgressBar').css('width', pct.toFixed(1) + '%');
+        $('#fdProgressLabel').text('Rs. ' + paidAmt.toFixed(2) + ' / Rs. ' + netRec.toFixed(2));
+
+        let payHtml = '';
+        if (d.payment_transactions && d.payment_transactions.length > 0) {
+            d.payment_transactions.forEach(function (t) {
+                let typeBadge = t.transaction_type === 'Initial'
+                    ? '<span class="badge bg-primary">Initial</span>'
+                    : t.transaction_type === 'TransferOut_Held'
+                        ? '<span class="badge bg-warning text-dark">Initial (Held)</span>'
+                        : '<span class="badge bg-info text-dark">Due Clearance</span>';
+                payHtml += `<tr>
+                    <td>${typeBadge}</td>
+                    <td class="fw-bold">Rs. ${Number(t.amount || 0).toFixed(2)}</td>
+                    <td><span class="badge bg-secondary">${escFd(t.payment_type || '—')}</span></td>
+                    <td class="small">${escFd(t.payment_date || '—')}</td>
+                    <td class="small">${escFd(t.created_by_name || '—')}</td>
+                    <td class="small">${escFd(t.branch_name || '—')}</td>
+                </tr>`;
+            });
+        }
+        $('#fdPaymentRows').html(payHtml || '<tr><td colspan="6" class="text-muted text-center fst-italic">No payment records.</td></tr>');
+
+        let testHtml = '';
+        if (d.tests && d.tests.length > 0) {
+            d.tests.forEach(function (t) {
+                let statusBadge = t.film_issued
+                    ? '<span class="badge bg-success">ISSUED</span>'
+                    : '<span class="badge bg-warning text-dark">PENDING</span>';
+                testHtml += `<tr>
+                    <td class="small fw-semibold align-middle">${escFd(t.test_name)}</td>
+                    <td class="text-end small align-middle">Rs. ${Number(t.amount || 0).toFixed(2)}</td>
+                    <td class="text-center small align-middle">${t.quantity || 1}</td>
+                    <td class="text-center small align-middle">${t.no_of_films || 0}</td>
+                    <td class="text-center align-middle">${statusBadge}</td>
+                </tr>`;
+            });
+        }
+        $('#fdTestRows').html(testHtml || '<tr><td colspan="5" class="text-muted text-center fst-italic">—</td></tr>');
+        $('#fdFilmsChip').text((d.total_films_used || 0) + ' films used');
+
+        let filmHtml = '';
+        if (d.film_usages && d.film_usages.length > 0) {
+            d.film_usages.forEach(function (f) {
+                filmHtml += `<div class="border-start border-warning border-3 ps-2 mb-2 small">
+                    <div class="fw-semibold">${escFd(f.usage_type)} — ${f.films_used} film(s)</div>
+                    <div class="text-muted">${escFd(f.reason || '—')} &bull; ${escFd(f.used_at)} &bull; ${escFd(f.used_by_name)}</div>
+                </div>`;
+            });
+        }
+        $('#fdFilmUsages').html(filmHtml || '<span class="text-muted small fst-italic">No film usage records.</span>');
+
+        let drHtml = '';
+        if (d.doctor_reports && d.doctor_reports.length > 0) {
+            d.doctor_reports.forEach(function (dr) {
+                let statusBadge = dr.status === 'Reported'
+                    ? '<span class="badge bg-success">Reported</span>'
+                    : dr.status === 'Declined'
+                        ? '<span class="badge bg-danger">Declined</span>'
+                        : '<span class="badge bg-warning text-dark">Pending</span>';
+                drHtml += `<div class="border rounded p-2 mb-2 small">
+                    <div class="fw-semibold">${escFd(dr.doctor_name)} ${statusBadge}</div>
+                    <div class="text-muted">Assigned by: ${escFd(dr.assign_by_name)} &bull; ${escFd(dr.assigned_at)}</div>
+                    ${dr.returned_at ? '<div class="text-success mt-1"><i class="bi bi-check-circle me-1"></i>Returned: ' + escFd(dr.returned_at) + '</div>' : '<div class="text-muted mt-1 fst-italic">Not yet returned</div>'}
+                </div>`;
+            });
+        }
+        $('#fdDoctorReports').html(drHtml || '<span class="text-muted small fst-italic">Not assigned to any doctor.</span>');
+
+        let actHtml = '';
+        if (Array.isArray(d.activity_timeline) && d.activity_timeline.length > 0) {
+            d.activity_timeline.forEach(function (ev) {
+                const bgClass = 'bg-' + (ev.color || 'primary');
+                const iconClass = ev.icon || 'bi-circle-fill';
+                const branchPill = ev.branch
+                    ? `<span class="badge bg-light text-dark border ms-1" style="font-size:0.66rem;">${escFd(ev.branch)}</span>`
+                    : '';
+                const catPill = ev.category
+                    ? `<span class="badge ${bgClass}-subtle text-dark border ms-1" style="font-size:0.64rem;">${escFd(ev.category)}</span>`
+                    : '';
+                actHtml += `
+                    <div class="timeline-item mb-3 d-flex align-items-start gap-2">
+                        <div class="timeline-dot ${bgClass} text-white"><i class="bi ${iconClass}" style="font-size:0.75rem;"></i></div>
+                        <div class="flex-grow-1">
+                            <div class="small fw-semibold text-dark">${escFd(ev.title)}${branchPill}${catPill}</div>
+                            <div class="text-muted" style="font-size:0.74rem;">${escFd(ev.timestamp || '—')} &bull; by <strong>${escFd(ev.actor || '—')}</strong></div>
+                            ${ev.detail ? `<div class="text-muted small mt-1" style="font-size:0.76rem;">${escFd(ev.detail)}</div>` : ''}
+                        </div>
+                    </div>`;
+            });
+        } else {
+            actHtml = `<div class="timeline-item mb-2 d-flex align-items-start gap-2">
+                <div class="timeline-dot bg-primary text-white"><i class="bi bi-plus-circle-fill" style="font-size:0.75rem;"></i></div>
+                <div>
+                    <div class="small fw-semibold">Booking Created</div>
+                    <div class="text-muted" style="font-size:0.75rem;">${escFd(d.created_at || '—')} &bull; by <strong>${escFd(d.created_by_name || '—')}</strong></div>
+                </div>
+            </div>`;
+        }
+        $('#fdActivityTimeline').html(actHtml);
+    }
+
+    $(document).on("click", ".btn-view-full-details", function (e) {
         e.preventDefault();
-        let table = document.getElementById("appointments_transfers_table");
-        if (!table) return;
-        let wb = XLSX.utils.table_to_book(table, { sheet: "Appointments & Transfers" });
-        XLSX.writeFile(wb, "Appointments_and_Transfers.xlsx");
+        openFullDetailsModal($(this).data("id"));
     });
 
     // =============================================================
-    // 6. PDF EXPORT (jsPDF + autoTable - copied from film_usage_log.js)
+    // 5b. ADD TO QUEUE ACTION (Pending Transferred In -> Active Queue)
+    // =============================================================
+    $(document).on("click", ".btn-add-to-queue", function (e) {
+        e.preventDefault();
+        const $btn = $(this);
+        const bookingId = $btn.data("id");
+        const displayId = $btn.data("display-id") || bookingId;
+        const patientName = $btn.data("patient") || "Patient";
+        const filmsCount = Number($btn.data("films") || 0);
+        const transferLogId = $btn.data("transfer-log-id");
+        if (!bookingId) return;
+
+        const filmNote = filmsCount > 0
+            ? `<div class="mt-2 small text-muted"><i class="bi bi-film me-1 text-warning"></i><strong>${filmsCount} film(s)</strong> will be deducted from this branch's printer inventory.</div>`
+            : `<div class="mt-2 small text-muted">No films required for this test.</div>`;
+
+        Swal.fire({
+            title: `Add #${displayId} to Active Queue?`,
+            html: `<div class="text-start small">
+                <div>Patient: <strong>${patientName}</strong></div>
+                <div class="mt-1">This will move the patient into today's <strong>View Bookings</strong> and <strong>Technician Drive</strong>.</div>
+                ${filmNote}
+            </div>`,
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonColor: "#198754",
+            confirmButtonText: '<i class="bi bi-plus-circle me-1"></i>Yes, Add to Queue',
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                return axios.post(`${baseUrl}/booking/add-to-queue/${bookingId}`)
+                    .then(res => res.data)
+                    .catch(err => {
+                        const msg = err.response?.data?.error || err.message || "Failed to add to queue.";
+                        Swal.showValidationMessage(msg);
+                    });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then((result) => {
+            if (result.isConfirmed) {
+                if (transferLogId && typeof window.ackIncomingTransfer === "function") {
+                    window.ackIncomingTransfer(transferLogId);
+                }
+                const d = result.value || {};
+                Swal.fire({
+                    title: "Added to Queue!",
+                    text: d.message || `Booking #${displayId} is now in View Bookings & Technician Drive.`,
+                    icon: "success",
+                    timer: 2200,
+                    showConfirmButton: false
+                });
+                loadData();
+            }
+        });
+    });
+
+    // =============================================================
+    // 6. EXCEL EXPORT (SheetJS - exports active tab table)
+    // =============================================================
+    $("#exportExcel").on("click", function (e) {
+        e.preventDefault();
+        const isHist = ($("#filter_type").val() || '').toLowerCase() === 'transferhistory';
+        const tableId = isHist ? "transfer_history_table" : "appointments_transfers_table";
+        const sheetName = isHist ? "Transfer History" : "Appointments & Transfers";
+        const fileName = isHist ? "Transfer_History.xlsx" : "Appointments_and_Transfers.xlsx";
+        let table = document.getElementById(tableId);
+        if (!table) return;
+        let wb = XLSX.utils.table_to_book(table, { sheet: sheetName });
+        XLSX.writeFile(wb, fileName);
+    });
+
+    // =============================================================
+    // 7. PDF EXPORT (jsPDF + autoTable - exports active tab table)
     // =============================================================
     $("#exportPDF").on("click", function (e) {
         e.preventDefault();
+        const isHist = ($("#filter_type").val() || '').toLowerCase() === 'transferhistory';
+        const tableSel = isHist ? "#transfer_history_table" : "#appointments_transfers_table";
+        const title = isHist ? "Transfer History Report" : "Appointments & Transfers Report";
+        const fileName = isHist ? "Transfer_History.pdf" : "Appointments_and_Transfers.pdf";
         const { jsPDF } = window.jspdf;
         let doc = new jsPDF("landscape");
 
         doc.setFontSize(14);
-        doc.text("Appointments & Transfers Report", 14, 15);
+        doc.text(title, 14, 15);
 
         doc.autoTable({
-            html: "#appointments_transfers_table",
+            html: tableSel,
             startY: 20,
             theme: "grid",
             styles: { fontSize: 8 },
             headStyles: { fillColor: [31, 73, 125] }
         });
 
-        doc.save("Appointments_and_Transfers.pdf");
+        doc.save(fileName);
     });
 
     // 7. Initial Setup & Load on DOM ready

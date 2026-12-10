@@ -1,17 +1,19 @@
 $(document).ready(function () {
-    // 1. Set Default Dates (Current Month)
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1); 
-    
-    $("#to_date").val(today.toISOString().split('T')[0]);
-    $("#from_date").val(firstDay.toISOString().split('T')[0]);
+    // 1. Set Default Dates (Current Lab Month)
+    const labToday = typeof getGlobalLabDate === "function" ? getGlobalLabDate(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+    const labMonthStart = typeof getGlobalLabMonthStart === "function" ? getGlobalLabMonthStart() : `${labToday.slice(0, 7)}-01`;
+
+    $("#to_date").val(labToday);
+    $("#from_date").val(labMonthStart);
 
     // 2. Load Data immediately
     getDuesList();
+    getDueClearanceLog();
 
     // 3. Bind Search Button
     $("#searchBtn").on("click", function() {
         getDuesList();
+        getDueClearanceLog();
     });
 
     // 4. Bind Confirm Payment Button
@@ -55,6 +57,8 @@ function getDuesList() {
             let responseData = res.data; 
             let data = responseData.dues || [];
             let totalOutstanding = responseData.total_outstanding_amount || 0;
+            window.__lastDuesData = data;
+            window.__lastTotalOutstanding = totalOutstanding;
 
             let dtable = $("#duesTable").DataTable({
                 destroy: true,
@@ -69,7 +73,8 @@ function getDuesList() {
 
             $.each(data, function (i, item) {
                 // A. Booking Info
-                let bookingIdHtml = `<span class="fw-bold text-primary">#${item.booking_id}</span>`;
+                let dispBid = item.display_booking_id || item.booking_id;
+                let bookingIdHtml = `<span class="fw-bold text-primary">#${dispBid}</span>${item.is_transferred_in ? ' <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.62rem;">Transferred</span>' : ''}`;
                 
                 // B. Patient Info
                 let patientHtml = `
@@ -91,7 +96,7 @@ function getDuesList() {
                                 ${dueVal.toFixed(2)}
                                </span>`;
                 } else {
-                    dueHtml = `<span class="badge bg-success p-2">PAID</span>`;
+                    dueHtml = item.due_cleared_at ? `<span class="badge bg-success p-2 shadow-sm" title="Cleared by ${item.due_cleared_by || 'Staff'}"><i class="bi bi-check-circle-fill me-1"></i>Cleared - ${item.due_cleared_at}</span>` : `<span class="badge bg-success p-2">PAID</span>`;
                 }
 
                 // E. Action Button (UPDATED LOGIC)
@@ -123,10 +128,17 @@ function getDuesList() {
                     }
                 }
 
+                let dateColHtml = `
+                    <div>
+                        <div class="fw-bold text-dark font-monospace">${item.date || '-'}</div>
+                        <div class="text-muted font-monospace" style="font-size:0.75rem;"><i class="bi bi-clock me-1"></i>${item.time || ''}</div>
+                        <div class="small mt-1 text-primary"><i class="bi bi-person me-1"></i><span class="fw-semibold">${item.created_by || 'Staff'}</span></div>${item.booking_branch ? `<div class="text-muted" style="font-size:0.72rem;"><i class="bi bi-building me-1"></i>${item.booking_branch}</div>` : ''}
+                    </div>`;
+
                 rowsToAdd.push([
                     bookingIdHtml,
                     patientHtml,
-                    item.date || '-',
+                    dateColHtml,
                     totalHtml,
                     paidHtml,
                     dueHtml,
@@ -205,6 +217,7 @@ function submitClearDue() {
             // --- NEW CODE ENDS HERE ---
 
             getDuesList(); // Refresh list to update status/amount
+            getDueClearanceLog();
         })
         .catch(err => {
             console.error(err);
@@ -214,4 +227,206 @@ function submitClearDue() {
         .finally(() => {
             if (typeof myhideLoader === 'function') myhideLoader();
         });
+}
+
+// Quick Date Filter Buttons for Dues
+$(document).on("click", ".date-quick-btn", function() {
+    $(".date-quick-btn").removeClass("active btn-outline-primary").addClass("btn-outline-secondary");
+    $(this).removeClass("btn-outline-secondary").addClass("active btn-outline-primary");
+
+    const range = $(this).data("range");
+    const today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
+    let fromDate = new Date(today);
+    let toDate = new Date(today);
+
+    if (range === "today") {
+        // today
+    } else if (range === "yesterday") {
+        fromDate.setDate(today.getDate() - 1);
+        toDate.setDate(today.getDate() - 1);
+    } else if (range === "7days") {
+        fromDate.setDate(today.getDate() - 6);
+    } else if (range === "month") {
+        fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
+    }
+
+    const formatDateVal = (d) => {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    };
+
+    $("#from_date").val(formatDateVal(fromDate));
+    $("#to_date").val(formatDateVal(toDate));
+
+    getDuesList();
+});
+
+// Excel Export for Dues
+$(document).on("click", "#btnExportExcel", function() {
+    const rows = window.__lastDuesData || [];
+    if (!rows.length) {
+        showToastMessage("warning", "No dues data to export.");
+        return;
+    }
+
+    const aoa = [
+        ["TMC Diagnostic Center — Outstanding Dues Report"],
+        [`Date Range: ${$("#from_date").val()} to ${$("#to_date").val()}`],
+        [],
+        ["Booking ID", "MR No", "Patient Name", "Contact", "Date", "Total Amount", "Paid Amount", "Due Amount"]
+    ];
+
+    rows.forEach(r => {
+        aoa.push([
+            r.display_booking_id || r.booking_id,
+            r.mr_no || "-",
+            r.patient_name || "-",
+            r.contact_no || "-",
+            r.create_at || "-",
+            Number(r.total_amount || 0),
+            Number(r.paid_amount || 0),
+            Number(r.due_amount || 0)
+        ]);
+    });
+
+    aoa.push([]);
+    aoa.push(["", "", "", "", "Total Outstanding:", "", "", window.__lastTotalOutstanding || 0]);
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    XLSX.utils.book_append_sheet(wb, ws, "Dues");
+    XLSX.writeFile(wb, `TMC_Dues_${$("#from_date").val()}_${$("#to_date").val()}.xlsx`);
+    showToastMessage("success", "Exported dues to Excel.");
+});
+
+// PDF Export for Dues
+$(document).on("click", "#btnExportPDF", function() {
+    const rows = window.__lastDuesData || [];
+    if (!rows.length) {
+        showToastMessage("warning", "No dues data to export.");
+        return;
+    }
+
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToastMessage("error", "PDF library not loaded.");
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+
+    doc.setFontSize(14);
+    doc.setTextColor(2, 26, 113);
+    doc.text("TMC Diagnostic Center — Outstanding Dues Report", 40, 40);
+
+    doc.setFontSize(9);
+    doc.setTextColor(100);
+    doc.text(`Filter: ${$("#from_date").val()} to ${$("#to_date").val()} | Status: ${$("#status_filter").val()}`, 40, 56);
+
+    const body = rows.map(r => [
+        `#${r.display_booking_id || r.booking_id}`,
+        r.mr_no || "-",
+        r.patient_name || "-",
+        r.create_at ? r.create_at.split('T')[0] : "-",
+        `Rs. ${Number(r.total_amount || 0).toLocaleString()}`,
+        `Rs. ${Number(r.paid_amount || 0).toLocaleString()}`,
+        `Rs. ${Number(r.due_amount || 0).toLocaleString()}`
+    ]);
+
+    doc.autoTable({
+        startY: 70,
+        head: [["ID", "MR No", "Patient", "Date", "Total", "Paid", "Due Amount"]],
+        body: body,
+        theme: "grid",
+        headStyles: { fillColor: [220, 53, 69], textColor: 255, fontStyle: "bold", fontSize: 9 },
+        bodyStyles: { fontSize: 8 },
+        foot: [["", "", "", "Total Due:", "", "", `Rs. ${Number(window.__lastTotalOutstanding || 0).toLocaleString()}`]],
+        footStyles: { fillColor: [248, 215, 218], textColor: [114, 28, 36], fontStyle: "bold" },
+        margin: { left: 30, right: 30 }
+    });
+
+    doc.save(`TMC_Dues_${$("#from_date").val()}.pdf`);
+    showToastMessage("success", "Exported dues to PDF.");
+});
+
+
+
+
+// =======================================================
+// 📋 FETCH & RENDER DUE CLEARANCE AUDIT LOG
+// =======================================================
+function getDueClearanceLog() {
+    let fromDate = $("#from_date").val();
+    let toDate = $("#to_date").val();
+    const params = new URLSearchParams();
+    if (fromDate) params.append("from_date", fromDate);
+    if (toDate) params.append("to_date", toDate);
+
+    axios.get(`${baseUrl}/booking/dues/clearance-log?` + params.toString())
+        .then(res => {
+            let payload = res.data || {};
+            let logs = payload.logs || [];
+            let totalCleared = Number(payload.total_cleared || 0);
+
+            $("#clearanceLogCountBadge").text(logs.length);
+            $("#footer_total_cleared").text("Rs. " + totalCleared.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+            let ctable = $("#clearanceLogTable").DataTable({
+                destroy: true,
+                responsive: true,
+                pageLength: 15,
+                ordering: false,
+                language: { emptyTable: "No due clearances recorded for this period." }
+            });
+            ctable.clear();
+
+            let rows = [];
+            logs.forEach(item => {
+                let recBookHtml = `
+                    <div>
+                        <span class="fw-bold text-primary">#${item.display_booking_id || item.booking_id || '-'}</span>
+                        <div class="text-muted font-monospace" style="font-size:0.72rem;">Receipt #${item.transaction_id}</div>
+                    </div>`;
+
+                let trBadge = item.transfer_note
+                    ? `<div class="mt-1"><span class="badge bg-warning text-dark" style="font-size:0.65rem;"><i class="bi bi-arrow-left-right me-1"></i>${item.transfer_note}</span></div>`
+                    : ``;
+
+                let patHtml = `
+                    <div>
+                        <div class="fw-bold">${item.patient_name}</div>
+                        <small class="text-muted">MR: ${item.mr_no || '-'}</small>
+                        <div class="text-muted" style="font-size:0.70rem;"><i class="bi bi-building me-1"></i>Booked: ${item.booking_branch}</div>
+                        ${trBadge}
+                    </div>`;
+
+                let amtHtml = `
+                    <div>
+                        <span class="fw-bold text-success">Rs. ${Number(item.amount_cleared || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                        <div><span class="badge bg-light text-dark border" style="font-size:0.68rem;">${item.payment_type}</span></div>
+                    </div>`;
+
+                let clearedByHtml = `<span class="fw-semibold text-primary"><i class="bi bi-person-check me-1"></i>${item.cleared_by}</span>`;
+                let branchHtml = `<span class="badge bg-info-subtle text-dark border border-info-subtle">${item.cleared_at_branch}</span>`;
+                let dtHtml = `<span class="font-monospace small">${item.datetime}</span>`;
+
+                let remDue = Number(item.remaining_due || 0);
+                let statusHtml = remDue <= 0.01
+                    ? `<span class="badge bg-success shadow-sm px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i>Cleared - ${item.date_short}</span>`
+                    : `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Rem: Rs. ${remDue.toLocaleString()}</span>`;
+
+                let receiptBtn = `
+                    <a href="${baseUrl}/booking/receipt/due/${item.transaction_id}" target="_blank" class="btn btn-sm btn-outline-success shadow-sm" title="Print Due Clearance Receipt">
+                        <i class="bi bi-printer-fill me-1"></i>Receipt
+                    </a>`;
+
+                rows.push([recBookHtml, patHtml, amtHtml, clearedByHtml, branchHtml, dtHtml, statusHtml, receiptBtn]);
+            });
+
+            if (rows.length > 0) ctable.rows.add(rows);
+            ctable.draw(false);
+        })
+        .catch(err => console.error("Error loading due clearance log:", err));
 }
