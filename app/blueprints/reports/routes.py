@@ -453,7 +453,7 @@ def get_doctor_assigned_reports():
         from_date = request.args.get("from_date")
         to_date = request.args.get("to_date")
         status = request.args.getlist("status")
-        print("Status Params:", status,from_date,to_date,branch_id)
+        date_by = request.args.get("date_by", "assigned")
         if not status:
             status = None
 
@@ -462,7 +462,8 @@ def get_doctor_assigned_reports():
             branch_id=branch_id,
             status=status,
             from_date=from_date,
-            to_date=to_date
+            to_date=to_date,
+            date_by=date_by
         )
 
         if isinstance(result, tuple):

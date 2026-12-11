@@ -296,6 +296,8 @@ def assign_bookings_to_doctor(bookings_payload, doctor_id, assigned_by, branch_i
     newly_assigned_pairs = []
 
     # 4. Nested Loop: Booking -> Test IDs
+    from app.models.test_booking_details import TestBookingDetails
+    from sqlalchemy import or_
     for item in bookings_payload:
         b_id = str(item['booking_id'])
         t_ids = item.get('test_ids', []) # Get list, default to empty
@@ -303,6 +305,14 @@ def assign_bookings_to_doctor(bookings_payload, doctor_id, assigned_by, branch_i
         for t_id in t_ids:
             # Ensure t_id is an integer
             t_id_int = int(t_id)
+
+            # Enforce pending-only rule: skip tests whose film is already issued
+            detail = TestBookingDetails.query.filter(
+                TestBookingDetails.booking_id == int(b_id),
+                or_(TestBookingDetails.test_id == t_id_int, TestBookingDetails.id == t_id_int),
+            ).first()
+            if detail and detail.film_issued:
+                continue
 
             # Check if this specific Booking+Test combination exists
             if (b_id, t_id_int) not in existing_combinations:
@@ -332,7 +342,7 @@ def assign_bookings_to_doctor(bookings_payload, doctor_id, assigned_by, branch_i
 
     return assigned_count, newly_assigned_pairs
 
-def get_doctor_assigned_reports_service(branch_id=None, status=None, from_date=None, to_date=None):
+def get_doctor_assigned_reports_service(branch_id=None, status=None, from_date=None, to_date=None, date_by="assigned"):
     try:
         # --- 1. NEW LOGIC: Use Shift Bounds ---
         start_utc = None
@@ -359,6 +369,9 @@ def get_doctor_assigned_reports_service(branch_id=None, status=None, from_date=N
             DoctorReportingdetails.report_at.label("assigned_at"),
             DoctorReportingdetails.report_details_id,
             DoctorReportingdetails.id.label("reported_id"),
+            DoctorReportData.created_at.label("reported_created_at"),
+            DoctorReportData.report_file_url.label("report_file_url"),
+            DoctorReportData.report_file_name.label("report_file_name"),
             
             # Patient Details
             TestBooking.due_amount.label("booking_balance"),
@@ -376,6 +389,8 @@ def get_doctor_assigned_reports_service(branch_id=None, status=None, from_date=N
             DoctorUser, cast(DoctorReportingdetails.doctor_id, Integer) == DoctorUser.id
         ).outerjoin(
             AssignerUser, DoctorReportingdetails.assign_by == AssignerUser.id
+        ).outerjoin(
+            DoctorReportData, DoctorReportData.id == DoctorReportingdetails.report_details_id
         )
 
         # --- 4. Filters ---
@@ -389,12 +404,15 @@ def get_doctor_assigned_reports_service(branch_id=None, status=None, from_date=N
                 query = query.filter(DoctorReportingdetails.status == status)
 
         # --- APPLY UTC BOUNDS HERE ---
-        if start_utc and end_utc:
-            # Note: Verify if your model uses report_at or created_at. I'm using report_at based on your previous code.
-            query = query.filter(DoctorReportingdetails.report_at.between(start_utc, end_utc))
-
-        # --- 5. Execute ---
-        results = query.order_by(DoctorReportingdetails.report_at.desc()).all()
+        if date_by == "reported":
+            query = query.filter(DoctorReportingdetails.status == "Reported")
+            if start_utc and end_utc:
+                query = query.filter(DoctorReportData.created_at.between(start_utc, end_utc))
+            results = query.order_by(DoctorReportData.created_at.desc()).all()
+        else:
+            if start_utc and end_utc:
+                query = query.filter(DoctorReportingdetails.report_at.between(start_utc, end_utc))
+            results = query.order_by(DoctorReportingdetails.report_at.desc()).all()
 
         response_data = []
         for row in results:
@@ -409,6 +427,9 @@ def get_doctor_assigned_reports_service(branch_id=None, status=None, from_date=N
                 "assign_to": row.doctor_name,
                 "assign_by": row.assign_by if row.assign_by else "System",
                 "assigned_at": to_local(row.assigned_at, '%Y-%m-%d %I:%M:%S %p') if row.assigned_at else None,
+                "reported_at": to_local(row.reported_created_at, '%d-%b-%Y %I:%M %p') if row.reported_created_at else None,
+                "report_file_url": row.report_file_url,
+                "report_file_name": row.report_file_name,
                 "report_details_id": row.report_details_id,
                 "id": row.reported_id,
                 
@@ -445,6 +466,42 @@ def delete_doctor_assignment(assignment_id):
     except Exception as e:
         db.session.rollback()
         return {"error": str(e)}, 500    
+def _get_booking_zip_files_map(booking_ids):
+    """Return {booking_id_int: [{'url': ..., 'name': ...}]} for ZIP/archive attachments."""
+    if not booking_ids:
+        return {}
+    from app.models.test_booking import TechnicianBookingMedia
+    clean_ids = []
+    for bid in booking_ids:
+        try:
+            clean_ids.append(int(bid))
+        except (TypeError, ValueError):
+            pass
+    if not clean_ids:
+        return {}
+
+    rows = (
+        TechnicianBookingMedia.query
+        .filter(TechnicianBookingMedia.booking_id.in_(clean_ids))
+        .order_by(TechnicianBookingMedia.uploaded_at.desc(), TechnicianBookingMedia.id.desc())
+        .all()
+    )
+    zip_map = {}
+    for m in rows:
+        fname = (m.file_name or "").lower()
+        fmime = (m.file_mime_type or "").lower()
+        is_archive = (
+            fname.endswith((".zip", ".rar", ".7z", ".tar", ".gz"))
+            or any(k in fmime for k in ("zip", "rar", "7z", "compressed"))
+        )
+        if is_archive and m.file_url:
+            zip_map.setdefault(int(m.booking_id), []).append({
+                "url": m.file_url,
+                "name": m.file_name or "scan.zip",
+            })
+    return zip_map
+
+
 def get_doctor_pending_bookings(doctor_id):
     doctor_id_str = str(doctor_id)
     results = (
@@ -467,10 +524,12 @@ def get_doctor_pending_bookings(doctor_id):
         .all()
     )
 
+    zip_map = _get_booking_zip_files_map([dr_detail.booking_id for dr_detail, _, _, _, _ in results])
     output = []
     
     # Unpack the 5 items returned by the query
     for dr_detail, booking, user, test_name, referred_by in results:
+        b_int = int(dr_detail.booking_id) if str(dr_detail.booking_id).isdigit() else None
         output.append({
             "reporting_id": dr_detail.id,
             "booking_id": dr_detail.booking_id,
@@ -479,12 +538,16 @@ def get_doctor_pending_bookings(doctor_id):
             "status": dr_detail.status,
             "assigned_by": user.name,
             "assigned_at": to_local(dr_detail.report_at, "%Y-%m-%d %H:%M:%S") if dr_detail.report_at else None,
+            "assigned_at_display": to_local(dr_detail.report_at, "%d-%b-%Y %I:%M %p") if dr_detail.report_at else None,
+            "scan_date": to_local(booking.tech_done_at or booking.create_at, "%d-%b-%Y") if (booking.tech_done_at or booking.create_at) else "",
             "patient_name": booking.patient_name,
             "mr_no": booking.mr_no,
+            "contact_no": booking.contact_no or "",
             "age": booking.age,
             "age_unit": booking.age_unit or "Years",
             "gender": booking.gender,
             "technician_comments": booking.technician_comments,
+            "zip_files": zip_map.get(b_int, []) if b_int is not None else [],
             "test_name": test_name, # The specific name for this assigned row
             "test_id": dr_detail.test_id,
             "referred_by": referred_by or "Self"
@@ -505,9 +568,11 @@ def get_doctor_reported_bookings(doctor_id):
         .all()
     )
 
+    zip_map = _get_booking_zip_files_map([details.booking_id for _, details, _, _, _ in records])
     result = []
 
     for report, details, test, user, booking in records:
+        b_int = int(details.booking_id) if str(details.booking_id).isdigit() else None
 
         result.append({
             "booking_id": details.booking_id,
@@ -517,13 +582,19 @@ def get_doctor_reported_bookings(doctor_id):
             "report_details_id": details.report_details_id,
 
             "patient_name": report.patient_name,
+            "contact_no": (booking.contact_no if booking else "") or "",
             "gender": report.gender,
             "age": report.age,
             "age_unit": "Years",  # DoctorReportData doesn't store age_unit; default safe
 
             "assigned_by": user.name if hasattr(user, "name") else None,
             "assigned_at": to_local(details.report_at, "%Y-%m-%d %H:%M:%S") if details.report_at else None,
+            "assigned_at_display": to_local(details.report_at, "%d-%b-%Y %I:%M %p") if details.report_at else None,
             "reported_at": to_local(report.created_at, "%Y-%m-%d %H:%M:%S") if report.created_at else None,
+            "reported_at_display": to_local(report.created_at, "%d-%b-%Y %I:%M %p") if report.created_at else None,
+            "scan_date": to_local(booking.tech_done_at or booking.create_at, "%d-%b-%Y") if (booking and (booking.tech_done_at or booking.create_at)) else "",
+            "reporting_date": to_local(report.created_at, "%d-%b-%Y") if report.created_at else "",
+            "zip_files": zip_map.get(b_int, []) if b_int is not None else [],
 
             "tests": {
                 "test_id": test.id,

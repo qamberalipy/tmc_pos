@@ -82,28 +82,47 @@ $(document).ready(function () {
     // Only proceed if the switcher element exists and user is admin
     if (branchSwitcher && typeof userRole !== 'undefined' && userRole === 'admin') {
         
-        // 1. Fetch the list of branches to populate the dropdown
-        fetch(`${baseUrl}/admin/branch/list`)
-            .then(res => {
-                if (!res.ok) throw new Error('Failed to load branches');
-                return res.json();
-            })
-            .then(branches => {
-                branches.forEach(branch => {
-                    const option = document.createElement('option');
-                    option.value = branch.id;
-                    option.textContent = branch.name;
-                    // Pre-select the currently active branch in the session
-                    if (branch.id == currentSessionBranchId) {
-                        option.selected = true;
-                    }
-                    branchSwitcher.appendChild(option);
-                });
-            })
-            .catch(err => {
-                console.error("Error fetching branch list:", err);
-                showToastMessage('error', 'Could not load branches.');
+        // 1. Fetch the list of branches to populate the dropdown (with retry + sessionStorage fallback)
+        const renderBranchOptions = (branches) => {
+            if (!Array.isArray(branches) || branches.length === 0) return false;
+            branchSwitcher.innerHTML = '';
+            branches.forEach(branch => {
+                const option = document.createElement('option');
+                option.value = branch.id;
+                option.textContent = branch.name;
+                if (branch.id == currentSessionBranchId) {
+                    option.selected = true;
+                }
+                branchSwitcher.appendChild(option);
             });
+            return true;
+        };
+
+        const fetchBranchesWithRetry = async () => {
+            const delays = [0, 600, 1200];
+            let lastErr = null;
+            for (let i = 0; i < delays.length; i++) {
+                if (delays[i] > 0) await new Promise(r => setTimeout(r, delays[i]));
+                try {
+                    const res = await fetch(`${baseUrl}/admin/branch/list`);
+                    if (!res.ok) throw new Error('Failed to load branches (' + res.status + ')');
+                    const branches = await res.json();
+                    if (renderBranchOptions(branches)) {
+                        try { sessionStorage.setItem('tmc_branches_cache', JSON.stringify(branches)); } catch (e) {}
+                        return;
+                    }
+                } catch (err) {
+                    lastErr = err;
+                }
+            }
+            try {
+                const cached = JSON.parse(sessionStorage.getItem('tmc_branches_cache') || 'null');
+                if (renderBranchOptions(cached)) return;
+            } catch (e) {}
+            console.error("Error fetching branch list:", lastErr);
+            showToastMessage('error', 'Could not load branches.');
+        };
+        fetchBranchesWithRetry();
 
         // 2. Event listener for changing the branch context
         branchSwitcher.addEventListener('change', function () {

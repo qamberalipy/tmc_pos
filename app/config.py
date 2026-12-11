@@ -57,4 +57,11 @@ class Config:
         "pool_timeout": 30,     # Wait up to 30 seconds for a connection during cold starts
         "pool_size": 10,        # Standard connection pool size
         "max_overflow": 5,      # Allow 5 extra connections during traffic spikes
+        "connect_args": {
+            "connect_timeout": 15,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 5,
+        },
     }

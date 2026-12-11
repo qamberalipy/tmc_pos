@@ -93,7 +93,7 @@
   </style>
 </head>
 
-<body class="{{ 'no-sidebar-layout' if session_user_role == 'techician' else ('admin-console-theme' if session_user_role == 'admin' else '') }}">
+<body class="{{ 'no-sidebar-layout' if session_user_role in ('techician', 'doctor') else ('admin-console-theme' if session_user_role == 'admin' else '') }}">
 
   {% if session_user_role == 'admin' %}
   <!-- Ultra-Lightweight Architectural Glass Canvas (160x100 low-cost optical SVG — Zero CSS Gradients, 60fps smooth) -->
@@ -118,10 +118,10 @@
   <header id="header" class="header fixed-top d-flex align-items-center">
 
     <div class="d-flex align-items-center header-left-brand">
-      {% if session_user_role != 'techician' %}
+      {% if session_user_role not in ('techician', 'doctor') %}
       <i class="bi bi-list toggle-sidebar-btn"></i>
       {% endif %}
-      <a href="{{ url_for('booking.view_technician_drive') if session_user_role == 'techician' else '#' }}" class="logo d-flex align-items-center">
+      <a href="{{ url_for('booking.view_technician_drive') if session_user_role == 'techician' else (url_for('reports.view_doctor_portal') if session_user_role == 'doctor' else '#') }}" class="logo d-flex align-items-center">
         <img src="{{ url_for('static', filename='fulllogo.png') }}" alt="logo" height="40">
       </a>
       {% if session_user_role == 'techician' and request.endpoint != 'booking.view_technician_drive' %}
@@ -251,7 +251,7 @@
     </nav>
   </header>
 
-  {% if session_user_role != 'techician' %}
+  {% if session_user_role not in ('techician', 'doctor') %}
   <aside id="sidebar" class="sidebar {{ 'staff-sidebar-lg' if session_user_role == 'staff' else '' }}">
 
     <ul class="sidebar-nav" id="sidebar-nav">
@@ -392,7 +392,7 @@
       }
     })();
   </script>
-  <script src="{{ url_for('static', filename='js/main.js') }}?v=4.9"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}?v=5.0"></script>
 
   {% block javascript %}
   {% endblock %}

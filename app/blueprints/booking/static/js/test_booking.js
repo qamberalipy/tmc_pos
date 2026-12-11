@@ -383,13 +383,23 @@ async function loadDropdowns() {
     try {
         myshowLoader();
 
-        const [referredRes, testRes] = await Promise.all([
-            axios.get(baseUrl + "/registrations/referred"), 
-            axios.get(baseUrl + "/registrations/test/list")
-        ]);
-
-        populateReferredDropdowns(referredRes.data || []);
-        populateTestDropdown(testRes.data || []);
+        const delays = [0, 600, 1200];
+        let lastErr = null;
+        for (let i = 0; i < delays.length; i++) {
+            if (delays[i] > 0) await new Promise(r => setTimeout(r, delays[i]));
+            try {
+                const [referredRes, testRes] = await Promise.all([
+                    axios.get(baseUrl + "/registrations/referred"),
+                    axios.get(baseUrl + "/registrations/test/list")
+                ]);
+                populateReferredDropdowns(referredRes.data || []);
+                populateTestDropdown(testRes.data || []);
+                return;
+            } catch (err) {
+                lastErr = err;
+            }
+        }
+        throw lastErr || new Error("Failed to load dropdown data");
 
     } catch (err) {
         console.error("❌ Error loading dropdowns:", err);
