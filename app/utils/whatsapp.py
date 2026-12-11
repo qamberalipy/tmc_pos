@@ -27,7 +27,7 @@ else:
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_TIMEOUT = (3, 5)  # (connect timeout: 3s, read timeout: 5s)
+DEFAULT_TIMEOUT = (5, 10)  # (connect timeout: 5s, read timeout: 10s)
 BRAND_NAME = "TMC Diagnostic Center"
 
 

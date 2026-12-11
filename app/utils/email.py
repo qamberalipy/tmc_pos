@@ -543,3 +543,66 @@ def build_refund_request_email(
     text_body = "\n".join(text_lines)
 
     return full_html, text_body
+
+
+def build_referral_share_issued_email(
+    booking_id,
+    mr_no: str,
+    patient_name: str,
+    provider_name: str,
+    share_amount,
+    branch_name: str,
+    issued_by_name: str,
+    issued_at_str: str,
+    tests_summary: str = "",
+    description: str = "",
+) -> tuple[str, str]:
+    """
+    Email sent to active Admins only when a referral share is issued/paid.
+    Returns (html_body, text_body).
+    """
+    esc = html.escape
+    amt_txt = f"Rs. {float(share_amount or 0):,.2f}"
+
+    rows = [
+        ("Booking #", str(booking_id)),
+        ("MR No", mr_no or "-"),
+        ("Patient", patient_name or "-"),
+        ("Tests", tests_summary or "-"),
+        ("Paid To (Referred By)", provider_name or "-"),
+        ("Branch", branch_name or "-"),
+        ("Issued By", issued_by_name or "Staff"),
+        ("Issued At", issued_at_str or "-"),
+    ]
+    if description and description.strip():
+        rows.append(("Description", description.strip()))
+
+    rows_html = "".join(
+        f"""<tr>
+              <td style="padding: 8px 12px; border-bottom: 1px solid #edf2f7; color: #64748b; font-size: 13px; width: 42%;">{esc(k)}</td>
+              <td style="padding: 8px 12px; border-bottom: 1px solid #edf2f7; color: #1e293b; font-size: 13px; font-weight: 600;">{esc(str(v))}</td>
+            </tr>"""
+        for k, v in rows
+    )
+
+    body_html = f"""
+      <h2 style="margin: 0 0 6px 0; color: {BRAND_PRIMARY_COLOR}; font-size: 20px;">Referral Share Issued</h2>
+      <p style="margin: 0 0 16px 0; color: #475569; font-size: 14px;">
+        A referral commission payout has been recorded at <strong>{esc(branch_name or 'Main Branch')}</strong>.
+      </p>
+      <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 12px 16px; margin-bottom: 18px; text-align: center;">
+        <div style="font-size: 12px; color: #065f46; text-transform: uppercase; letter-spacing: 0.5px;">Share Amount Paid</div>
+        <div style="font-size: 24px; font-weight: 800; color: #047857;">{esc(amt_txt)}</div>
+      </div>
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border: 1px solid #e2e8f0; border-radius: 6px; border-collapse: separate;">
+        {rows_html}
+      </table>
+    """
+
+    full_html = render_email_layout(f"Referral Share Issued - Booking #{booking_id}", body_html)
+
+    text_lines = ["REFERRAL SHARE ISSUED", f"Share Amount Paid: {amt_txt}", ""]
+    text_lines += [f"{k}: {v}" for k, v in rows]
+    text_body = "\n".join(text_lines)
+
+    return full_html, text_body

@@ -1868,7 +1868,7 @@ def approve_doctor_message(msg_id, admin_user_id, custom_message=None):
             sibs.append(row)
         default_text = _dm_bundle_text(sibs) if len(sibs) > 1 else row.message_text
         final_text = (custom_message or "").strip() or default_text
-        ok, detail = send_whatsapp_message(row.normalized_phone, final_text)
+        ok, detail = send_whatsapp_message(row.normalized_phone or row.doctor_phone, final_text)
 
         now_utc = datetime.now(timezone.utc)
         for x in sibs:

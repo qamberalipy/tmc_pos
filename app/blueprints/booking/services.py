@@ -202,6 +202,75 @@ def _dispatch_referral_change_whatsapp(booking: TestBooking, doctor: Referred):
 
 
 
+def _notify_admins_referral_share_issued(booking, share, provider, branch_id, user_id, description=None):
+    """
+    Send an asynchronous email to active Admins only when a referral share is issued/paid.
+    Never raises an exception; failures must never affect share issuance.
+    """
+    try:
+        from app.models.user import User
+        from app.models.branch import Branch
+        from app.utils.email import send_email_async, build_referral_share_issued_email
+        from app.utils.timezone import to_local
+
+        active_admins = User.query.filter(
+            User.role_id == 1,
+            User.is_active.is_(True),
+        ).all()
+        admin_emails = [
+            u.email.strip()
+            for u in active_admins
+            if u.email and u.email.strip()
+        ]
+        if not admin_emails:
+            logger.warning("Skipping referral share email: No active admin emails configured.")
+            return
+
+        branch = db.session.get(Branch, branch_id) if branch_id else None
+        branch_name = branch.branch_name if branch and branch.branch_name else f"Branch #{branch_id}"
+
+        issuer = db.session.get(User, user_id) if user_id else None
+        issued_by_name = issuer.name if issuer and issuer.name else f"User #{user_id}"
+
+        test_rows = (
+            db.session.query(Test_registration.test_name)
+            .join(TestBookingDetails, TestBookingDetails.test_id == Test_registration.id)
+            .filter(TestBookingDetails.booking_id == booking.id)
+            .all()
+        ) if booking else []
+        tests_summary = ", ".join([r[0] for r in test_rows if r[0]]) if test_rows else "-"
+
+        provider_name = provider.name if provider and provider.name else "Referred Provider"
+        disp_bid = (booking.display_id if booking else None) or (booking.id if booking else share.booking_id)
+        mr_no = booking.mr_no if booking and booking.mr_no else "-"
+        patient_name = booking.patient_name if booking and booking.patient_name else "-"
+        issued_at_str = to_local(share.paid_at or datetime.now(timezone.utc), "%d %b %Y, %I:%M:%S %p")
+        amt_float = float(share.share_amount or 0)
+
+        html_body, text_body = build_referral_share_issued_email(
+            booking_id=disp_bid,
+            mr_no=mr_no,
+            patient_name=patient_name,
+            provider_name=provider_name,
+            share_amount=amt_float,
+            branch_name=branch_name,
+            issued_by_name=issued_by_name,
+            issued_at_str=issued_at_str,
+            tests_summary=tests_summary,
+            description=description or "",
+        )
+
+        subject = f"Referral Share Issued – Rs. {amt_float:,.0f} ({provider_name})"
+        send_email_async(
+            to=admin_emails,
+            subject=subject,
+            html_body=html_body,
+            text_body=text_body,
+        )
+    except Exception as exc:
+        logger.warning("Error dispatching referral share admin email: %s", exc)
+
+
 def to_decimal(value, field_name="Value"):
     if value is None:
         return Decimal("0.00")
@@ -888,6 +957,15 @@ def issue_booking_referral_share(booking_id, share_amount, user_id, branch_id, p
         share.paid_at = datetime.now(timezone.utc)
         share.expense_id = new_expense.id
         db.session.commit()
+
+        _notify_admins_referral_share_issued(
+            booking=booking,
+            share=share,
+            provider=provider,
+            branch_id=branch_id,
+            user_id=user_id,
+            description=custom_description or final_desc,
+        )
 
         return {
             "message": f"Referral share of Rs. {share.share_amount:,.2f} successfully issued at {curr_branch_name}!",
@@ -3305,6 +3383,20 @@ def toggle_share_payment_service(share_id, user_id, branch_id, custom_descriptio
             msg = "Payment Reversed"
 
         db.session.commit()
+
+        if share.is_paid:
+            from app.models.referred import Referred
+            booking_obj = TestBooking.query.get(share.booking_id)
+            provider_obj = db.session.get(Referred, share.referred_id) if share.referred_id else None
+            _notify_admins_referral_share_issued(
+                booking=booking_obj,
+                share=share,
+                provider=provider_obj,
+                branch_id=branch_id,
+                user_id=user_id,
+                description=custom_description,
+            )
+
         return {"message": msg, "new_status": share.is_paid}, 200
 
     except Exception as e:
