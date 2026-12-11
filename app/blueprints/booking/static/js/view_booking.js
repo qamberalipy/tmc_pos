@@ -2613,6 +2613,11 @@ $(document).on('click', '.btn-toggle-refund-details, .btn-toggle-refund-row', fu
             if (b.contact_no && b.contact_no !== "-") patientLines.push(`Ph: ${safeAscii(b.contact_no)}`);
             if (isTrOut) patientLines.push(`Out -> ${toBrPdf}`);
             else if (isTrIn) patientLines.push(`In <- ${fromBrPdf}`);
+            if (!isRefunded && !isAppt && !isTrOut) {
+                const isTechAttended = Boolean(b.tech_attended || b.tech_work_status === "Attended" || b.tech_work_status === "Done");
+                const techWho = safeAscii(b.tech_done_by_name || "");
+                patientLines.push(isTechAttended ? `Tech: Attended${techWho ? " (" + techWho + ")" : ""}` : "Tech: Waiting");
+            }
 
             // REFUNDED ENTRY ROW
             if (isRefunded) {
