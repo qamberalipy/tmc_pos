@@ -26,12 +26,29 @@
 
 {% block user_page %}
 <div class="main-div">
-    <div class="jumbotron jumbotron-fluid rounded bg-white border-0 shadow-sm border-left py-3 px-4">
+    <div class="jumbotron jumbotron-fluid rounded border-0 shadow-sm border-left py-3 px-4">
         
         <div class="justify-content-between mb-3 row align-items-center">
             <div class="col-6 col-md-6">
-                <h5 class="text-pos">Outstanding Dues Management</h5>
+                <h5 class="text-pos mb-0">Outstanding Dues Management</h5>
             </div>
+            <div class="col-6 col-md-6 text-end">
+                <button type="button" class="btn btn-outline-success btn-sm shadow-sm" id="btnExportExcel" title="Export to Excel">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Excel
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm shadow-sm" id="btnExportPDF" title="Export to PDF">
+                    <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                </button>
+            </div>
+        </div>
+
+        <!-- Quick Date Range Filters -->
+        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+            <span class="text-muted small fw-bold me-1"><i class="bi bi-calendar3 me-1"></i>Quick Filter:</span>
+            <button type="button" class="btn btn-sm btn-outline-primary date-quick-btn" data-range="today">Today</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="yesterday">Yesterday</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="7days">Last 7 Days</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn active" data-range="month">This Month</button>
         </div>
 
        <div class="row g-3 mb-4 align-items-end">
@@ -61,29 +78,75 @@
             </div>
         </div>
 
-        <div class="text-dark">
-            <div class="table-responsive">
-                <table id="duesTable" class="table table-bordered table-hover dataTable no-footer" style="width:100%">
-                    <thead>
-                        <tr class="bg-light">
-                            <th>Booking ID</th>
-                            <th>Patient Details</th>
-                            <th>Date</th>
-                            <th>Total</th>
-                            <th>Paid</th>
-                            <th>Due Amount</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                    <tfoot>
-                        <tr>
-                            <th colspan="5" style="text-align:right">Total Outstanding:</th>
-                            <th id="footer_total_due">0.00</th>
-                            <th></th>
-                        </tr>
-                    </tfoot>
-                </table>
+        <!-- Tabs: Dues Register vs Due Clearance Log -->
+        <ul class="nav nav-tabs mb-3" id="duesPageTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-semibold" id="tab-dues-list" data-bs-toggle="tab" data-bs-target="#pane-dues-list" type="button" role="tab">
+                    <i class="bi bi-cash-stack me-1 text-danger"></i>Outstanding &amp; Paid Dues
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold" id="tab-clearance-log" data-bs-toggle="tab" data-bs-target="#pane-clearance-log" type="button" role="tab">
+                    <i class="bi bi-journal-check me-1 text-success"></i>Due Clearance Log
+                    <span class="badge bg-success-subtle text-success border border-success-subtle ms-1" id="clearanceLogCountBadge">0</span>
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="duesPageTabsContent">
+            <!-- Tab 1: Dues Register -->
+            <div class="tab-pane fade show active text-dark" id="pane-dues-list" role="tabpanel">
+                <div class="table-responsive">
+                    <table id="duesTable" class="table table-bordered table-hover dataTable no-footer" style="width:100%">
+                        <thead>
+                            <tr class="bg-light">
+                                <th>Booking ID</th>
+                                <th>Patient Details</th>
+                                <th>Date, Time &amp; Creator</th>
+                                <th>Total</th>
+                                <th>Paid</th>
+                                <th>Due Amount</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="5" style="text-align:right">Total Outstanding:</th>
+                                <th id="footer_total_due">0.00</th>
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tab 2: Due Clearance Audit Log -->
+            <div class="tab-pane fade text-dark" id="pane-clearance-log" role="tabpanel">
+                <div class="table-responsive">
+                    <table id="clearanceLogTable" class="table table-bordered table-hover dataTable no-footer" style="width:100%">
+                        <thead>
+                            <tr class="bg-light">
+                                <th>Receipt / Booking</th>
+                                <th>Patient Details</th>
+                                <th>Amount Cleared</th>
+                                <th>Cleared By</th>
+                                <th>Cleared At Branch</th>
+                                <th>Date &amp; Time</th>
+                                <th>Status</th>
+                                <th class="text-center">Receipt</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="2" style="text-align:right">Total Cleared (Period):</th>
+                                <th id="footer_total_cleared" class="text-success">Rs. 0.00</th>
+                                <th colspan="5"></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -131,10 +194,13 @@
 {% endblock %}
 
 {% block javascript %}
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
 <script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/responsive/2.2.6/js/dataTables.responsive.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
-<script src="{{ url_for('booking.static', filename='js/manage_dues.js') }}"></script>
+<script src="{{ url_for('booking.static', filename='js/manage_dues.js') }}?v=2.1"></script>
 {% endblock %}

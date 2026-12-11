@@ -4,74 +4,147 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
 
 <style>
+  /* --- Admin Branch Filter Bar (matches Financials, zero gradients) --- */
+  .mel-branch-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 14px;
+  }
+  .mel-branch-bar-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #64748b;
+      margin-right: 4px;
+  }
+  .mel-branch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+  }
+  .mel-branch-btn:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+  }
+  .mel-branch-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+  }
+  .mel-branch-btn.is-consolidated.active {
+      background: #059669;
+      border-color: #059669;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.25);
+  }
+
   /* --- Controls --- */
   .mel-controls {
       display: flex;
       justify-content: space-between;
       gap: 1rem;
-      align-items: center;
-      margin-bottom: 0.75rem;
+      align-items: flex-end;
+      margin-bottom: 1rem;
       flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
   }
   .mel-controls .left-group {
       display: flex;
       gap: 10px;
-      align-items: end;
+      align-items: flex-end;
+      flex-wrap: wrap;
   }
   .mel-controls .right-group {
       display: flex;
       gap: 8px;
       align-items: center;
   }
-  input[type="month"] { min-height: 42px; }
+  .mel-controls input[type="month"],
+  .mel-controls select {
+      min-height: 38px;
+  }
 
   /* --- Report Styling --- */
   #reportRoot { margin-top: 10px; }
 
   .mel-title {
       text-align: center;
-      font-size: 1.3rem;
+      font-size: 1.25rem;
       font-weight: 700;
       margin-bottom: 4px;
       text-transform: uppercase;
-      color: #222;
+      color: #0f172a;
+      letter-spacing: 0.3px;
   }
   .mel-subtitle {
       text-align: center;
-      font-size: 0.85rem;
-      color: #666;
+      font-size: 0.86rem;
+      color: #64748b;
       margin-bottom: 18px;
   }
 
-  /* --- Summary Cards --- */
+  /* --- Summary Cards (solid surface + accent border, zero gradients) --- */
   .mel-summary-cards {
       display: flex;
-      gap: 16px;
+      gap: 14px;
       flex-wrap: wrap;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
   }
   .mel-card {
       flex: 1;
       min-width: 200px;
       border-radius: 10px;
-      padding: 18px 20px;
-      color: #fff;
-      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+      padding: 16px 18px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      color: #0f172a;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   }
-  .mel-card .label { font-size: 0.78rem; opacity: .85; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
-  .mel-card .value { font-size: 1.55rem; font-weight: 700; }
-  .mel-card-1 { background: linear-gradient(135deg, #6366f1, #818cf8); }
-  .mel-card-2 { background: linear-gradient(135deg, #0ea5e9, #38bdf8); }
-  .mel-card-3 { background: linear-gradient(135deg, #10b981, #34d399); }
+  .mel-card .label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+  }
+  .mel-card .value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+  }
+  .mel-card-1 { border-left: 4px solid #2563eb; }
+  .mel-card-1 .value { color: #2563eb; }
+  .mel-card-2 { border-left: 4px solid #0284c7; }
+  .mel-card-2 .value { color: #0284c7; }
+  .mel-card-3 { border-left: 4px solid #16a34a; }
+  .mel-card-3 .value { color: #16a34a; }
 
-  /* --- Head Breakdown --- */
+  /* --- Tables & Sections --- */
   .mel-section-title {
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 700;
       margin: 20px 0 8px;
-      color: #333;
-      border-bottom: 2px solid #e5e7eb;
-      padding-bottom: 4px;
+      color: #1e293b;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 5px;
   }
   .mel-table {
       width: 100%;
@@ -81,6 +154,7 @@
   }
   .mel-table th {
       background: #f1f5f9;
+      color: #334155;
       padding: 8px 10px;
       text-align: center;
       font-weight: 700;
@@ -89,47 +163,119 @@
   }
   .mel-table td {
       padding: 7px 10px;
-      border: 1px solid #d1d5db;
+      border: 1px solid #e2e8f0;
       text-align: center;
       vertical-align: middle;
+      color: #1e293b;
   }
   .mel-table .text-end { text-align: right !important; }
   .mel-table .text-start { text-align: left !important; }
+
+  .mel-head-link {
+      cursor: pointer;
+      color: #2563eb;
+      font-weight: 600;
+      text-decoration: none;
+      background: none;
+      border: 0;
+      padding: 0;
+      text-align: left;
+  }
+  .mel-head-link:hover { text-decoration: underline; }
 
   /* --- Day Section --- */
   .mel-day-header {
       font-size: 0.92rem;
       font-weight: 700;
       margin: 18px 0 6px;
-      color: #1e40af;
+      color: #1d4ed8;
       display: flex;
       align-items: center;
       gap: 6px;
   }
   .mel-day-header i { font-size: 1rem; }
 
-  /* Subtotal row */
   .mel-subtotal-row td {
       background: #fef3c7 !important;
       font-weight: 700;
-      color: #92400e;
+      color: #92400e !important;
   }
-
-  /* Grand total row */
   .mel-grand-total-row td {
-      background: #1e3a5f !important;
-      color: #fff !important;
+      background: #0f172a !important;
+      color: #ffffff !important;
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
   }
 
-  /* Empty state */
   .mel-empty {
       text-align: center;
       padding: 40px;
-      color: #888;
-      font-size: 1rem;
+      color: #64748b;
+      font-size: 0.98rem;
   }
+
+  /* --- Dark Mode Parity --- */
+  [data-bs-theme="dark"] .mel-branch-bar {
+      background: #141821;
+      border-color: #27272a;
+  }
+  [data-bs-theme="dark"] .mel-branch-bar-label { color: #94a3b8; }
+  [data-bs-theme="dark"] .mel-branch-btn {
+      background: #1c2230;
+      border-color: #334155;
+      color: #cbd5e1;
+  }
+  [data-bs-theme="dark"] .mel-branch-btn:hover {
+      background: #273043;
+      border-color: #475569;
+  }
+  [data-bs-theme="dark"] .mel-branch-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+  }
+  [data-bs-theme="dark"] .mel-branch-btn.is-consolidated.active {
+      background: #059669;
+      border-color: #10b981;
+      color: #ffffff;
+  }
+  [data-bs-theme="dark"] .mel-controls { border-bottom-color: #27272a; }
+  [data-bs-theme="dark"] .mel-title { color: #f8fafc; }
+  [data-bs-theme="dark"] .mel-subtitle { color: #94a3b8; }
+  [data-bs-theme="dark"] .mel-card {
+      background: #141821;
+      border-color: #27272a;
+      color: #f1f5f9;
+  }
+  [data-bs-theme="dark"] .mel-card .label { color: #94a3b8; }
+  [data-bs-theme="dark"] .mel-card-1 .value { color: #60a5fa; }
+  [data-bs-theme="dark"] .mel-card-2 .value { color: #38bdf8; }
+  [data-bs-theme="dark"] .mel-card-3 .value { color: #34d399; }
+  [data-bs-theme="dark"] .mel-section-title {
+      color: #e2e8f0;
+      border-bottom-color: #27272a;
+  }
+  [data-bs-theme="dark"] .mel-table th {
+      background: #181e29;
+      color: #cbd5e1;
+      border-color: #2d3748;
+  }
+  [data-bs-theme="dark"] .mel-table td {
+      color: #e2e8f0;
+      border-color: #27272a;
+      background: rgba(15, 20, 31, 0.45);
+  }
+  [data-bs-theme="dark"] .mel-head-link { color: #60a5fa; }
+  [data-bs-theme="dark"] .mel-day-header { color: #60a5fa; }
+  [data-bs-theme="dark"] .mel-subtotal-row td {
+      background: rgba(217, 119, 6, 0.16) !important;
+      color: #fbbf24 !important;
+  }
+  [data-bs-theme="dark"] .mel-grand-total-row td {
+      background: #1e293b !important;
+      color: #f8fafc !important;
+  }
+  [data-bs-theme="dark"] .mel-empty { color: #94a3b8; }
 </style>
 {% endblock stylesheets %}
 
@@ -138,22 +284,53 @@
 {% block user_page %}
 <div class="container-fluid py-3 rounded bg-white shadow-sm border-0">
 
+    {% if is_admin %}
+    <div class="mel-branch-bar" id="melBranchBar">
+        <span class="mel-branch-bar-label"><i class="bi bi-building me-1"></i>Branch:</span>
+        <button type="button" class="mel-branch-btn is-consolidated active" data-branch-id="">
+            <i class="bi bi-layers-fill"></i> All Branches (Consolidated)
+        </button>
+        {% for b in branches %}
+        <button type="button" class="mel-branch-btn" data-branch-id="{{ b.id }}" data-branch-name="{{ b.branch_name }}">
+            <i class="bi bi-geo-alt-fill"></i> {{ b.branch_name }}
+        </button>
+        {% endfor %}
+    </div>
+    {% endif %}
+
     <div class="mel-controls">
         <div class="left-group">
             <div>
-                <label class="form-label small mb-1 fw-bold text-muted">Month</label>
+                <label class="form-label small mb-1 fw-bold text-muted" for="expenseHeadSelect">
+                    Expense Head
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1 d-none" id="melAllDatesBadge">Showing all dates</span>
+                </label>
+                <select id="expenseHeadSelect" class="form-select" style="min-width: 240px;">
+                    <option value="">All Expense Heads (Monthly)</option>
+                    {% for h in expense_heads %}
+                    <option value="{{ h.id }}">{{ h.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label small mb-1 fw-bold text-muted" for="monthPicker">Month</label>
                 <input type="month" id="monthPicker" class="form-control">
             </div>
             <button class="btn btn-dark" id="searchBtn" title="Search">
-                <i class="bi bi-search"></i> Search
+                <i class="bi bi-search me-1"></i>Search
             </button>
         </div>
         <div class="right-group">
+            {% if is_admin %}
+            <a href="{{ url_for('admin.view_financials') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>Financials
+            </a>
+            {% endif %}
             <button class="btn btn-danger btn-sm" id="btnPrintPdf">
-                <i class="bi bi-file-earmark-pdf"></i> PDF
+                <i class="bi bi-file-earmark-pdf me-1"></i>PDF
             </button>
             <button class="btn btn-success btn-sm" id="btnExportExcel">
-                <i class="bi bi-file-earmark-excel"></i> Excel
+                <i class="bi bi-file-earmark-excel me-1"></i>Excel
             </button>
         </div>
     </div>
@@ -161,7 +338,7 @@
     <div id="reportRoot">
         <div class="mel-empty">
             <i class="bi bi-journal-text" style="font-size:2.5rem;"></i>
-            <p class="mt-2">Select a month and click <strong>Search</strong> to generate the report.</p>
+            <p class="mt-2">Loading expense report...</p>
         </div>
     </div>
 
@@ -169,6 +346,12 @@
 {% endblock %}
 
 {% block javascript %}
+<script>
+window.MEL_CONFIG = {
+    isAdmin: {{ 'true' if is_admin else 'false' }},
+    currentBranchId: {{ current_branch_id|tojson }}
+};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="{{ url_for('transactions.static', filename='js/monthly_expense_log.js') }}"></script>
+<script src="{{ url_for('transactions.static', filename='js/monthly_expense_log.js') }}?v=2.2"></script>
 {% endblock %}

@@ -6,9 +6,9 @@ $(document).ready(function () {
     const baseUrl = window.baseUrl || "";
     let reportTable = null;
 
-    // --- 1. Initialize Dates (1st of current month → today) ---
+    // --- 1. Initialize Dates (1st of current lab month → lab today) ---
     (function initDates() {
-        const today = new Date();
+        const today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
         const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
         $("#from_date").val(formatDate(firstDay));
         $("#to_date").val(formatDate(today));
@@ -20,13 +20,13 @@ $(document).ready(function () {
     // --- 3. Event Listeners ---
     $(".range-btn").on("click", function () {
         const range = $(this).data("range");
-        const today = new Date();
+        const today = typeof getGlobalLabDateObj === "function" ? getGlobalLabDateObj(0) : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
         let fromDate, toDate = formatDate(today);
 
         if (range === "today") {
             fromDate = toDate;
         } else {
-            let d = new Date();
+            let d = new Date(today);
             d.setDate(today.getDate() - parseInt(range));
             fromDate = formatDate(d);
         }
@@ -94,7 +94,7 @@ $(document).ready(function () {
             $('#report_table').empty().append(
                 '<thead>' +
                 '<tr>' +
-                '<th>S.No</th><th>Booking ID</th><th>Date</th><th>Patient Name</th><th>MR No</th>' +
+                '<th>S.No</th><th>Booking ID</th><th>Date</th><th>Patient Name</th><th>MR No</th><th>Test Name</th>' +
                 '<th>Referred Dr</th><th>Referred Non-Dr</th>' +
                 '<th class="text-end">Charge</th><th class="text-end">Discount</th>' +
                 '<th class="text-end">Paid</th><th class="text-end">Due</th>' +
@@ -103,15 +103,16 @@ $(document).ready(function () {
             );
         }
 
-        // Column indices for monetary columns (0-indexed): 7=Charge, 8=Discount, 9=Paid, 10=Due
-        const MONEY_COLS = { 7: "charge", 8: "discount", 9: "paid", 10: "due" };
+        // Column indices for monetary columns (0-indexed): 8=Charge, 9=Discount, 10=Paid, 11=Due
+        const MONEY_COLS = { 8: "charge", 9: "discount", 10: "paid", 11: "due" };
 
         const columnsConfig = [
             { title: "S.No",            data: "s_no" },
-            { title: "Booking ID",      data: "booking_id" },
+            { title: "Booking ID",      data: "display_booking_id", render: (d, t, r) => r.display_booking_id || r.booking_id },
             { title: "Date",            data: "date" },
             { title: "Patient Name",    data: "patient_name" },
             { title: "MR No",           data: "mr_no" },
+            { title: "Test Name",       data: "tests", render: d => d || "-" },
             { title: "Referred Dr",     data: "referred_dr" },
             { title: "Referred Non-Dr", data: "referred_non_dr" },
             { title: "Charge",   data: "charge",   className: "text-end", render: d => fmt(d) },
@@ -205,11 +206,11 @@ $(document).ready(function () {
         const from = $('#from_date').val(), to = $('#to_date').val();
         const fmtMoney = n => 'Rs. ' + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2 });
         let bodyRows = rows.map((r, i) =>
-            `<tr><td>${i + 1}</td><td>${r.booking_id}</td><td>${r.date}</td><td>${r.patient_name}</td>` +
-            `<td>${r.mr_no}</td><td>${r.referred_dr || ''}</td><td>${r.referred_non_dr || ''}</td>` +
+            `<tr><td>${i + 1}</td><td>${r.display_booking_id || r.booking_id}</td><td>${r.date}</td><td>${r.patient_name}</td>` +
+            `<td>${r.mr_no}</td><td>${r.tests || '-'}</td><td>${r.referred_dr || ''}</td><td>${r.referred_non_dr || ''}</td>` +
             `<td>${fmtMoney(r.charge)}</td><td>${fmtMoney(r.discount)}</td><td>${fmtMoney(r.paid)}</td><td>${fmtMoney(r.due)}</td></tr>`
         ).join('');
-        let footerRow = `<tr style="font-weight:bold;"><td colspan="7">GRAND TOTAL</td>` +
+        let footerRow = `<tr style="font-weight:bold;"><td colspan="8">GRAND TOTAL</td>` +
             `<td>${fmtMoney(totals.charge)}</td><td>${fmtMoney(totals.discount)}</td><td>${fmtMoney(totals.paid)}</td><td>${fmtMoney(totals.due)}</td></tr>`;
         const win = window.open('', '_blank');
         win.document.write(`
@@ -224,7 +225,7 @@ $(document).ready(function () {
             </style></head><body>
             <h3>Monthly Case Logs</h3>
             <div class="meta">Referred Dr: ${refDr} &nbsp;|&nbsp; Referred Non-Dr: ${refNonDr} &nbsp;|&nbsp; Period: ${from} to ${to}</div>
-            <table><thead><tr><th>S.No</th><th>Booking ID</th><th>Date</th><th>Patient Name</th><th>MR No</th><th>Referred Dr</th><th>Referred Non-Dr</th><th>Charge</th><th>Discount</th><th>Paid</th><th>Due</th></tr></thead>
+            <table><thead><tr><th>S.No</th><th>Booking ID</th><th>Date</th><th>Patient Name</th><th>MR No</th><th>Test Name</th><th>Referred Dr</th><th>Referred Non-Dr</th><th>Charge</th><th>Discount</th><th>Paid</th><th>Due</th></tr></thead>
             <tbody>${bodyRows}${footerRow}</tbody></table>
             </body></html>`);
         win.document.close();
@@ -237,18 +238,18 @@ $(document).ready(function () {
         const refDr    = $('#referred_dr_filter option:selected').text();
         const refNonDr = $('#referred_non_dr_filter option:selected').text();
         const from = $('#from_date').val(), to = $('#to_date').val();
-        const header = ["S.No", "Booking ID", "Date", "Patient Name", "MR No", "Referred Dr", "Referred Non-Dr", "Charge", "Discount", "Paid", "Due"];
+        const header = ["S.No", "Booking ID", "Date", "Patient Name", "MR No", "Test Name", "Referred Dr", "Referred Non-Dr", "Charge", "Discount", "Paid", "Due"];
         const data = [
             ["Monthly Case Logs"],
             [`Referred Dr: ${refDr}`, `Referred Non-Dr: ${refNonDr}`, `Period: ${from} to ${to}`],
             [],
             header,
             ...rows.map((r, i) => [
-                i + 1, r.booking_id, r.date, r.patient_name, r.mr_no,
+                i + 1, r.display_booking_id || r.booking_id, r.date, r.patient_name, r.mr_no, r.tests || '-',
                 r.referred_dr || '', r.referred_non_dr || '',
                 Number(r.charge), Number(r.discount), Number(r.paid), Number(r.due)
             ]),
-            ["", "", "", "", "", "", "GRAND TOTAL", totals.charge, totals.discount, totals.paid, totals.due]
+            ["", "", "", "", "", "", "", "GRAND TOTAL", totals.charge, totals.discount, totals.paid, totals.due]
         ];
         const ws = XLSX.utils.aoa_to_sheet(data);
         const wb = XLSX.utils.book_new();

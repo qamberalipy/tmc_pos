@@ -200,7 +200,7 @@
         <div class="patient-header">
             <div class="info-row">
                 <span class="label">I.D #:</span>
-                <span class="value">{{ report.booking_id }}</span>
+                <span class="value">{{ report.display_booking_id or report.booking_id }}</span>
             </div>
             <div class="info-row">
                 <span class="label">Reporting Date:</span>

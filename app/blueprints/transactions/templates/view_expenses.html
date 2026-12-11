@@ -5,19 +5,66 @@
 <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.2.6/css/responsive.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/select/1.3.1/css/select.dataTables.min.css">
 <link rel="stylesheet" href="{{ url_for('transactions.static', filename='css/style.css') }}">
+<style>
+  .receipt-drop-box {
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    padding: 12px 14px;
+  }
+  .receipt-thumb-preview {
+    max-height: 150px;
+    max-width: 100%;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    object-fit: contain;
+    cursor: pointer;
+  }
+  #expenseCameraVideo {
+    width: 100%;
+    max-height: 360px;
+    border-radius: 10px;
+    background: #0f172a;
+    object-fit: cover;
+  }
+  .hist-action-chip {
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  [data-bs-theme="dark"] .receipt-drop-box {
+    background: #1a1f2b;
+    border-color: #334155;
+  }
+</style>
 {% endblock stylesheets %}
 
 {% block user_page %}
 <div class="main-div">
-  <div class="jumbotron jumbotron-fluid rounded bg-white border-0 shadow-sm border-left py-3 px-4">
-    
-    <div class="row justify-content-between mb-3">
-      <div class="col-6">
-        <h5 class="text-pos">Expenses</h5>
+  <div class="jumbotron jumbotron-fluid rounded border-0 shadow-sm border-left py-3 px-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h5 class="text-pos mb-0 fw-bold">Expenses</h5>
       </div>
-      <div class="col-6 text-end">
-        <button class="btn btn-primary" id="trigger_add_expense">Add Expense</button>
+      <div class="d-flex flex-wrap gap-2">
+        {% if session_user_role == 'admin' %}
+        <button type="button" class="btn btn-outline-dark btn-sm fw-semibold shadow-sm" id="btnOpenExpenseHistory">
+          <i class="bi bi-clock-history me-1"></i>Expense History
+        </button>
+        {% endif %}
+        <button class="btn btn-primary btn-sm fw-semibold shadow-sm" id="trigger_add_expense">
+          <i class="bi bi-plus-circle me-1"></i>Add Expense
+        </button>
       </div>
+    </div>
+
+    <!-- Quick Date Range Filters -->
+    <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+        <span class="text-muted small fw-bold me-1"><i class="bi bi-calendar3 me-1"></i>Quick Filter:</span>
+        <button type="button" class="btn btn-sm btn-outline-primary date-quick-btn active" data-range="today">Today</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="yesterday">Yesterday</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="7days">Last 7 Days</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="month">This Month</button>
     </div>
 
     <div class="row g-2 mb-3 align-items-end">
@@ -58,7 +105,8 @@
               <th>Description</th>
               <th>Payment Method</th>
               <th>Branch</th>
-              <th>Created By</th>
+              <th>Approved By</th>
+              <th>Receipt</th>
               <th>Created At</th>
               <th>Action</th>
             </tr>
@@ -70,6 +118,9 @@
   </div>
 </div>
 
+<!-- =========================================================
+     ADD / EDIT EXPENSE MODAL (with Photo Upload & Camera)
+     ========================================================= -->
 <div class="modal fade" id="expenseModal" tabindex="-1" aria-labelledby="expenseModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
@@ -86,13 +137,54 @@
                 <label for="expense_head_id" class="form-label">Expense Head</label>
                 <select class="form-select" id="expense_head_id" name="expense_head_id" required>
                   <option value="">Select Expense Head</option>
-                  </select>
+                </select>
               </div>
-              <div class="mb-2">
-                <label for="amount" class="form-label">Amount</label>
+              <div class="mb-2 p-3 rounded-3 border bg-light" id="employee_advance_group" style="display:none;">
+                <label for="advance_employee_id" class="form-label small fw-bold text-dark mb-1" id="emp_exp_label">
+                  Employee <span class="text-danger">*</span>
+                </label>
+                <select class="form-select form-select-sm mb-2" id="advance_employee_id" name="employee_id">
+                  <option value="">-- Select Employee --</option>
+                </select>
+                <div class="text-muted small mb-0" id="emp_exp_hint" style="font-size:0.73rem;">
+                  Deducted from this employee's monthly salary.
+                </div>
+
+                <!-- Clean Minimal Overtime Panel (Shown only for Employee Overtime) -->
+                <div id="overtime_calc_panel" class="mt-2 pt-2 border-top" style="display:none;">
+                  <div class="d-grid gap-2 mb-2" style="grid-template-columns: 1fr 1fr;">
+                    <button type="button" class="btn btn-sm fw-semibold btn-primary exp-ot-payout-btn text-nowrap" data-payout="CASH_EXPENSE" style="font-size:0.77rem;">
+                      <i class="bi bi-cash-coin me-1"></i>Pay Cash Today
+                    </button>
+                    <button type="button" class="btn btn-sm fw-semibold btn-outline-secondary exp-ot-payout-btn text-nowrap" data-payout="MONTH_END_REQUEST" style="font-size:0.77rem;">
+                      <i class="bi bi-calendar-plus me-1"></i>Month-End Salary
+                    </button>
+                  </div>
+
+                  <div class="row g-2 mb-2">
+                    <div class="col-6">
+                      <label class="form-label mb-1 text-muted fw-semibold" style="font-size:0.72rem;">Hours</label>
+                      <input type="number" min="0" max="24" step="1" class="form-control form-control-sm fw-semibold" id="expOtHoursSel" value="1" placeholder="0">
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label mb-1 text-muted fw-semibold" style="font-size:0.72rem;">Minutes (0&ndash;59)</label>
+                      <input type="number" min="0" max="59" step="1" class="form-control form-control-sm fw-semibold" id="expOtMinsSel" value="0" placeholder="0">
+                    </div>
+                  </div>
+
+                  <div class="text-muted" id="expOtFormulaBox" style="font-size:0.71rem; line-height:1.35;">
+                    <i class="bi bi-info-circle me-1"></i>Formula: Hourly Rate &times; 1.5 &times; OT Hours
+                  </div>
+                </div>
+              </div>
+              <div class="mb-2" id="expAmountGroup">
+                <label for="amount" class="form-label" id="expAmountLabel">Amount</label>
                 <input type="number" class="form-control" id="amount" name="amount" required>
+                <div class="form-text text-muted" id="expAmountManualHint" style="display:none; font-size:0.71rem;">
+                  Auto-filled at 1.5&times; &mdash; edit manually if needed.
+                </div>
               </div>
-              <div class="mb-2">
+              <div class="mb-2" id="expPaymentMethodGroup">
                 <label for="payment_method" class="form-label">Payment Method</label>
                 <select class="form-select" id="payment_method" name="payment_method" required>
                   <option value="Cash">Cash</option>
@@ -101,7 +193,7 @@
                   <option value="Other">Other</option>
                 </select>
               </div>
-              <div class="mb-2">
+              <div class="mb-2" id="expRefNoGroup">
                 <label for="ref_no" class="form-label">Ref No</label>
                 <input type="text" class="form-control" id="ref_no" name="ref_no">
               </div>
@@ -112,12 +204,62 @@
                 <input type="text" class="form-control" id="paid_to" name="paid_to">
               </div>
               <div class="mb-2">
+                <label for="approved_by" class="form-label">Approved By <span class="text-muted">(Admin / Manager / Dr.)</span></label>
+                <input type="text" class="form-control" id="approved_by" name="approved_by" placeholder="e.g. Admin / Dr. Naveed / Manager" list="approver_suggestions">
+                <datalist id="approver_suggestions">
+                  <option value="Admin">
+                  <option value="Dr. Naveed">
+                  <option value="Manager">
+                  <option value="Accounts Head">
+                </datalist>
+              </div>
+              <div class="mb-2">
                 <label for="description" class="form-label">Description</label>
-                <textarea class="form-control" id="description" name="description" rows="8"></textarea>
+                <textarea class="form-control" id="description" name="description" rows="4"></textarea>
               </div>
             </div>
+
+            <!-- Optional Receipt / Bill Photo Attachment -->
+            <div class="col-12 mt-1">
+              <div class="receipt-drop-box">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <div>
+                    <div class="fw-bold small"><i class="bi bi-receipt me-1 text-primary"></i>Receipt / Bill Photo <span class="text-muted fw-normal">(Optional — can also attach later)</span></div>
+                    <div class="text-muted" style="font-size:0.74rem;">Attach a bill image from device or capture directly using camera (JPG/PNG/WEBP, max 10MB).</div>
+                  </div>
+                  <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" id="btnChooseExpensePhoto">
+                      <i class="bi bi-upload me-1"></i>Attach Photo
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success fw-semibold" id="btnCaptureExpensePhoto">
+                      <i class="bi bi-camera-fill me-1"></i>Take Photo
+                    </button>
+                  </div>
+                </div>
+                <input type="file" id="expense_photo_file" accept="image/*" class="d-none">
+                <input type="file" id="expense_photo_camera_fallback" accept="image/*" capture="environment" class="d-none">
+
+                <div id="expense_photo_preview_wrap" class="mt-2 pt-2 border-top d-none">
+                  <div class="d-flex flex-wrap align-items-center gap-3">
+                    <img id="expense_photo_preview_img" src="" alt="Receipt Preview" class="receipt-thumb-preview">
+                    <div class="small flex-grow-1">
+                      <div class="fw-semibold" id="expense_photo_status_text">Receipt photo selected</div>
+                      <div class="mt-2 d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-xs btn-sm btn-outline-secondary" id="btnViewFormPhotoFull">
+                          <i class="bi bi-arrows-fullscreen me-1"></i>View Full
+                        </button>
+                        <button type="button" class="btn btn-xs btn-sm btn-outline-danger" id="btnRemoveFormPhoto">
+                          <i class="bi bi-trash me-1"></i>Remove Photo
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
           </div>
-          <div class="modal-footer">
+          <div class="modal-footer mt-2">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
             <button id="save_expense" type="submit" class="btn btn-primary">Save</button>
           </div>
@@ -126,6 +268,186 @@
     </div>
   </div>
 </div>
+
+<!-- =========================================================
+     ATTACH / REPLACE PHOTO LATER MODAL (1-Click from Table)
+     ========================================================= -->
+<div class="modal fade" id="attachPhotoLaterModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold"><i class="bi bi-camera-fill text-primary me-1"></i>Attach Receipt Photo — <span id="attachLaterTitle">Expense</span></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="attachLaterExpenseId" value="">
+        <input type="file" id="attachLaterFileInput" accept="image/*" class="d-none">
+        <input type="file" id="attachLaterCameraFallback" accept="image/*" capture="environment" class="d-none">
+
+        <div class="d-grid gap-2 d-sm-flex justify-content-sm-center mb-3">
+          <button type="button" class="btn btn-outline-primary fw-semibold flex-fill" id="btnAttachLaterChoose">
+            <i class="bi bi-upload me-1"></i>Upload from Device
+          </button>
+          <button type="button" class="btn btn-outline-success fw-semibold flex-fill" id="btnAttachLaterCamera">
+            <i class="bi bi-camera-fill me-1"></i>Take Photo (Camera)
+          </button>
+        </div>
+
+        <div id="attachLaterPreviewWrap" class="text-center d-none p-2 border rounded">
+          <img id="attachLaterPreviewImg" src="" alt="Preview" class="receipt-thumb-preview mb-2">
+          <div class="small text-muted" id="attachLaterFileName"></div>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm fw-semibold" id="btnSaveAttachLater" disabled>
+          <i class="bi bi-cloud-arrow-up me-1"></i>Save Receipt Photo
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     LIVE CAMERA CAPTURE MODAL (Desktop Webcam + Mobile Rear Cam)
+     ========================================================= -->
+<div class="modal fade" id="expenseCameraModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold"><i class="bi bi-camera-video-fill text-success me-1"></i>Capture Receipt Photo</h6>
+        <button type="button" class="btn-close" id="btnCloseCameraModal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center">
+        <video id="expenseCameraVideo" autoplay playsinline muted></video>
+        <canvas id="expenseCameraCanvas" class="d-none"></canvas>
+        <div id="expenseCameraError" class="alert alert-danger small mt-2 mb-0 d-none"></div>
+      </div>
+      <div class="modal-footer py-2 d-flex justify-content-between">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSwitchExpenseCamera">
+          <i class="bi bi-arrow-repeat me-1"></i>Flip Camera
+        </button>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCancelCameraModal">Cancel</button>
+          <button type="button" class="btn btn-success btn-sm fw-bold px-3" id="btnSnapExpensePhoto">
+            <i class="bi bi-camera-fill me-1"></i>Capture
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     RECEIPT PHOTO VIEWER LIGHTBOX MODAL
+     ========================================================= -->
+<div class="modal fade" id="expensePhotoViewerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold"><i class="bi bi-image text-primary me-1"></i><span id="photoViewerTitle">Expense Receipt</span></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center bg-dark bg-opacity-10">
+        <img id="photoViewerImg" src="" alt="Receipt Photo" class="img-fluid rounded shadow-sm" style="max-height:72vh;">
+      </div>
+      <div class="modal-footer py-2 d-flex justify-content-between flex-wrap gap-2">
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-primary btn-sm d-none" id="btnViewerReplacePhoto">
+            <i class="bi bi-camera me-1"></i>Replace Photo
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm d-none" id="btnViewerRemovePhoto">
+            <i class="bi bi-trash me-1"></i>Remove Photo
+          </button>
+        </div>
+        <div class="d-flex gap-2">
+          <a id="photoViewerOpenOriginal" href="#" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Open Original
+          </a>
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     ADMIN ONLY: EXPENSE AUDIT HISTORY LOG MODAL
+     ========================================================= -->
+{% if session_user_role == 'admin' %}
+<div class="modal fade" id="expenseHistoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2 px-3 bg-dark text-white">
+        <div>
+          <h6 class="modal-title fw-bold mb-0"><i class="bi bi-clock-history me-2 text-warning"></i>Expense Audit History Log (Admin Only)</h6>
+          <div class="small text-white-50" style="font-size:0.74rem;">Complete trail of every expense added, edited, deleted, restored, or photo attached by staff &amp; admins.</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3">
+        <!-- Action Filter Chips -->
+        <div class="d-flex flex-wrap gap-1 mb-3 align-items-center justify-content-between">
+          <div class="btn-group btn-group-sm flex-wrap" role="group">
+            <button type="button" class="btn btn-dark hist-action-chip active" data-act="all">All (<span id="histCntAll">0</span>)</button>
+            <button type="button" class="btn btn-outline-success hist-action-chip" data-act="CREATED">Created (<span id="histCntCreated">0</span>)</button>
+            <button type="button" class="btn btn-outline-primary hist-action-chip" data-act="UPDATED">Edited (<span id="histCntUpdated">0</span>)</button>
+            <button type="button" class="btn btn-outline-danger hist-action-chip" data-act="DELETED">Deleted (<span id="histCntDeleted">0</span>)</button>
+            <button type="button" class="btn btn-outline-info hist-action-chip" data-act="RESTORED">Restored (<span id="histCntRestored">0</span>)</button>
+            <button type="button" class="btn btn-outline-secondary hist-action-chip" data-act="PHOTO">Photos (<span id="histCntPhoto">0</span>)</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-dark" id="btnRefreshExpenseHistory">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+          </button>
+        </div>
+
+        <!-- Secondary Filters -->
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-md-2">
+            <select id="histFilterBranch" class="form-select form-select-sm">
+              <option value="">All Branches</option>
+              {% for b in branches %}
+              <option value="{{ b.id }}">{{ b.branch_name.replace(' Branch', '') }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <input type="date" id="histFromDate" class="form-control form-control-sm" title="From Date">
+          </div>
+          <div class="col-6 col-md-2">
+            <input type="date" id="histToDate" class="form-control form-control-sm" title="To Date">
+          </div>
+          <div class="col-12 col-md-6">
+            <input type="text" id="histSearch" class="form-control form-control-sm" placeholder="Search staff name, expense #, head, paid to, delete reason...">
+          </div>
+        </div>
+
+        <!-- Audit Log Table -->
+        <div class="table-responsive">
+          <table class="table table-hover table-bordered align-middle small mb-0">
+            <thead class="table-light">
+              <tr>
+                <th style="min-width:140px;">Date &amp; Time</th>
+                <th style="min-width:110px;">Action</th>
+                <th style="min-width:120px;">Expense &amp; Branch</th>
+                <th style="min-width:155px;">Head &amp; Amount</th>
+                <th style="min-width:130px;">Performed By</th>
+                <th style="min-width:220px;">Details &amp; Receipt</th>
+              </tr>
+            </thead>
+            <tbody id="expenseHistoryBody">
+              <tr><td colspan="6" class="text-center py-4 text-muted">Loading expense history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block javascript %}
@@ -133,5 +455,5 @@
 <script src="https://cdn.datatables.net/responsive/2.2.6/js/dataTables.responsive.min.js"></script>
 <script src="https://cdn.datatables.net/select/1.3.1/js/dataTables.select.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="{{ url_for('transactions.static', filename='js/expenses.js') }}"></script>
+<script src="{{ url_for('transactions.static', filename='js/expenses.js') }}?v=5.4"></script>
 {% endblock %}

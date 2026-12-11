@@ -1,3 +1,6 @@
+let activeQuickFilter = 'all';
+let currentReportedRows = [];
+
 $(document).ready(function () {
     
     // Default One Month Filter using Global Lab Date (from main.js)
@@ -16,9 +19,62 @@ $(document).ready(function () {
     getAssignedReports();
 
     $("#searchBtn").on("click", function() {
+        activeQuickFilter = 'all';
+        updateQuickFilterButtons();
         getAssignedReports();
     });
 });
+
+function updateQuickFilterButtons() {
+    const map = {
+        today: '#quickFilterToday',
+        yesterday: '#quickFilterYesterday',
+        all: '#quickFilterAll'
+    };
+    Object.entries(map).forEach(([key, sel]) => {
+        const $btn = $(sel);
+        if (key === activeQuickFilter) {
+            $btn.removeClass('btn-outline-primary').addClass('btn-primary');
+        } else {
+            $btn.removeClass('btn-primary').addClass('btn-outline-primary');
+        }
+    });
+    if (activeQuickFilter === 'today' || activeQuickFilter === 'yesterday') {
+        $('#btnDownloadAllReports').removeClass('d-none');
+    } else {
+        $('#btnDownloadAllReports').addClass('d-none');
+    }
+}
+
+function applyReturnedQuickFilter(mode) {
+    activeQuickFilter = mode;
+    updateQuickFilterButtons();
+
+    const getDate = (offset) => {
+        if (typeof getGlobalLabDate === 'function') return getGlobalLabDate(offset);
+        const d = new Date();
+        d.setDate(d.getDate() + offset);
+        return d.toISOString().split('T')[0];
+    };
+
+    if (mode === 'today') {
+        const dStr = getDate(0);
+        $("#from_date").val(dStr);
+        $("#to_date").val(dStr);
+        $("#status_filter").val(['Reported']).trigger('change');
+    } else if (mode === 'yesterday') {
+        const dStr = getDate(-1);
+        $("#from_date").val(dStr);
+        $("#to_date").val(dStr);
+        $("#status_filter").val(['Reported']).trigger('change');
+    } else {
+        $("#from_date").val(getDate(-30));
+        $("#to_date").val(getDate(0));
+        $("#status_filter").val(null).trigger('change');
+    }
+
+    getAssignedReports();
+}
 
 // =======================================================
 // 1. FETCH DATA AND RENDER TABLE
@@ -36,10 +92,19 @@ function getAssignedReports() {
     if (statuses && statuses.length > 0) {
         statuses.forEach(status => params.append('status', status));
     }
+    if (activeQuickFilter === 'today' || activeQuickFilter === 'yesterday') {
+        params.append('date_by', 'reported');
+    }
 
     axios.get(baseUrl + `/reports/assigned-reports?${params.toString()}`)
         .then(res => {
-            let data = res.data;
+            let data = res.data || [];
+            currentReportedRows = data.filter(item => item.status === 'Reported');
+
+            const downloadableCount = currentReportedRows.filter(item => !!item.report_file_url).length;
+            const $dlAllBtn = $('#btnDownloadAllReports');
+            $dlAllBtn.html(`<i class="bi bi-cloud-arrow-down-fill me-1"></i> Download All (${downloadableCount})`);
+            $dlAllBtn.prop('disabled', downloadableCount === 0);
             let table = $("#assignedReportsTable").DataTable({
                 destroy: true,
                 responsive: true,
@@ -57,7 +122,8 @@ function getAssignedReports() {
             table.clear().draw();
 
             $.each(data, function (i, item) {
-                let bookingHtml = `<span class="badge bg-light text-dark border">B#${item.booking_id}</span>`;
+                let dispBid = item.display_booking_id || item.booking_id;
+                let bookingHtml = `<span class="badge bg-light text-dark border">B#${dispBid}</span>${item.is_transferred_in ? ' <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.65rem;">Transferred</span>' : ''}`;
                 
                 let patientHtml = `
                     <div class="d-flex flex-column">
@@ -88,9 +154,15 @@ function getAssignedReports() {
                 let actionBtn = "";
                 if (item.status === "Reported") {
                     actionBtn = `
-                        <button class="btn btn-sm btn-primary shadow-sm" onclick="printReport(${item.report_details_id}, ${item.balance})" title="View / Print Document">
-                            <i class="bi bi-printer"></i> View
-                        </button>`;
+                        <div class="d-flex flex-column align-items-center">
+                            <button class="btn btn-sm btn-primary shadow-sm" onclick="printReport(${item.report_details_id}, ${item.balance})" title="View / Print Document">
+                                <i class="bi bi-printer"></i> View
+                            </button>
+                            <div class="text-muted mt-1 text-center" style="font-size: 0.70rem; line-height: 1.25;">
+                                <div class="fw-semibold text-dark">${item.assign_to || '-'}</div>
+                                <div>${item.reported_at || ''}</div>
+                            </div>
+                        </div>`;
                 } else {
                     actionBtn = `
                         <button class="btn btn-sm btn-outline-danger shadow-sm" onclick="deleteAssignment(${item.id})" title="Revoke Assignment">
@@ -108,6 +180,39 @@ function getAssignedReports() {
         .finally(() => {
             if (typeof myhideLoader === 'function') myhideLoader();
         });
+}
+
+function downloadAllFilteredReports() {
+    const files = currentReportedRows.filter(item => !!item.report_file_url);
+    if (files.length === 0) {
+        return Swal.fire('No Files', 'No downloadable report files found for this day.', 'info');
+    }
+
+    files.forEach((item, idx) => {
+        setTimeout(() => {
+            const a = document.createElement('a');
+            a.href = item.report_file_url;
+            if (item.report_file_name) {
+                a.download = item.report_file_name;
+            }
+            a.target = '_blank';
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }, idx * 350);
+    });
+
+    const skipped = currentReportedRows.length - files.length;
+    const extraMsg = skipped > 0 ? ` (${skipped} legacy text-only report(s) skipped)` : '';
+    Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: `Downloading ${files.length} report(s)${extraMsg}`,
+        showConfirmButton: false,
+        timer: 3000
+    });
 }
 
 // =======================================================

@@ -4,8 +4,76 @@
 <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.2.6/css/responsive.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/select/1.3.1/css/select.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/buttons/1.6.5/css/buttons.dataTables.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/1.6.5/css/buttons.dataTables.min.css">
 <link rel="stylesheet" href="{{ url_for('registrations.static', filename='css/style.css') }}">
+<style>
+  .ref-tabs-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-bottom: 1.5px solid #e2e8f0;
+    margin-bottom: 1rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ref-tab-btn {
+    position: relative;
+    background: transparent;
+    border: none;
+    border-bottom: 2.5px solid transparent;
+    margin-bottom: -1.5px;
+    padding: 0.55rem 1.05rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .ref-tab-btn:hover {
+    color: #021a71;
+  }
+  .ref-tab-btn.active {
+    color: #021a71;
+    border-bottom-color: #021a71;
+  }
+  .ref-tab-count {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.12rem 0.48rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    line-height: 1.25;
+  }
+  .ref-tab-btn.active .ref-tab-count {
+    background: rgba(2, 26, 113, 0.1);
+    color: #021a71;
+  }
+  [data-bs-theme="dark"] .ref-tabs-bar {
+    border-bottom-color: rgba(255, 255, 255, 0.12);
+  }
+  [data-bs-theme="dark"] .ref-tab-btn {
+    color: #94a3b8;
+  }
+  [data-bs-theme="dark"] .ref-tab-btn:hover,
+  [data-bs-theme="dark"] .ref-tab-btn.active {
+    color: #93c5fd;
+  }
+  [data-bs-theme="dark"] .ref-tab-btn.active {
+    border-bottom-color: #60a5fa;
+  }
+  [data-bs-theme="dark"] .ref-tab-count {
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+  }
+  [data-bs-theme="dark"] .ref-tab-btn.active .ref-tab-count {
+    background: rgba(96, 165, 250, 0.2);
+    color: #bfdbfe;
+  }
+</style>
 {% endblock stylesheets %}
 
 {% block content %}
@@ -20,8 +88,34 @@
               <h5 class="text-pos">Referred Person Registration</h5>
             </div>
             <div class="col-6 col-md-6 text-end">
-              <button class="btn btn-primary" id="trigger_add_referred">Add Person</button>
+              <div class="d-inline-flex gap-2 align-items-center">
+                {% if session.get('user_role') == 'admin' %}
+                <button type="button" id="btnExportReferredExcel" class="btn btn-success btn-sm shadow-sm">
+                  <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+                </button>
+                <button type="button" id="btnExportReferredPDF" class="btn btn-danger btn-sm shadow-sm">
+                  <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
+                </button>
+                {% endif %}
+                <button class="btn btn-primary btn-sm shadow-sm" id="trigger_add_referred">Add Person</button>
+              </div>
             </div>
+    </div>
+    <div class="ref-tabs-bar" role="tablist" aria-label="Filter referred persons by type">
+      <button type="button" class="ref-tab-btn active" role="tab" aria-selected="true" data-tab="all">
+        <span>All</span>
+        <span class="ref-tab-count" id="refCntAll">0</span>
+      </button>
+      <button type="button" class="ref-tab-btn" role="tab" aria-selected="false" data-tab="doctor">
+        <i class="bi bi-heart-pulse"></i>
+        <span>Referred Dr.</span>
+        <span class="ref-tab-count" id="refCntDoctor">0</span>
+      </button>
+      <button type="button" class="ref-tab-btn" role="tab" aria-selected="false" data-tab="non_doctor">
+        <i class="bi bi-people"></i>
+        <span>Non-Dr.</span>
+        <span class="ref-tab-count" id="refCntNonDoctor">0</span>
+      </button>
     </div>
     <div class="text-dark">
         <div class="table-responsive">
@@ -110,7 +204,15 @@
 <script src="https://cdn.datatables.net/responsive/2.2.6/js/dataTables.responsive.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/1.6.5/js/dataTables.buttons.min.js"></script>
 <script src="https://cdn.datatables.net/select/1.3.1/js/dataTables.select.min.js"></script>
-<script src="{{ url_for('registrations.static', filename='js/referred_reg.js') }}"></script>
+<script>
+  window.IS_ADMIN_USER = {{ 'true' if session.get('user_role') == 'admin' else 'false' }};
+</script>
+{% if session.get('user_role') == 'admin' %}
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+{% endif %}
+<script src="{{ url_for('registrations.static', filename='js/referred_reg.js') }}?v=2.0"></script>
 
 
 

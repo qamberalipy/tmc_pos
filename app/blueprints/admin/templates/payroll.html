@@ -1,0 +1,1242 @@
+{% extends "base.html" %}
+
+{% block stylesheets %}
+<style>
+    .pr-page-shell {
+        padding: 4px 2px;
+    }
+
+    /* Glassy KPI Tiles */
+    .pr-kpi-card {
+        border-radius: 14px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        background: rgba(255, 255, 255, 0.72);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 15px 17px;
+        height: 100%;
+        transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .pr-kpi-card:hover {
+        border-color: rgba(37, 99, 235, 0.25);
+    }
+    .pr-kpi-label {
+        font-size: 0.70rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #64748b;
+    }
+    .pr-kpi-value {
+        font-size: 1.42rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        margin-top: 4px;
+        line-height: 1.18;
+    }
+    .pr-kpi-sub {
+        font-size: 0.74rem;
+        color: #64748b;
+        margin-top: 5px;
+    }
+
+    /* Clean Single-Row Segmented Tabs */
+    .pr-tabs-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 5px;
+        border-radius: 12px;
+        background: rgba(241, 245, 249, 0.75);
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        margin-bottom: 14px;
+        -webkit-overflow-scrolling: touch;
+    }
+    .pr-tab-pill {
+        border: 1px solid transparent;
+        background: transparent;
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.83rem;
+        padding: 8px 14px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+    .pr-tab-pill:hover {
+        background: rgba(255, 255, 255, 0.7);
+        color: #0f172a;
+    }
+    .pr-tab-pill.active {
+        background: #0f172a;
+        color: #ffffff;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    }
+    .pr-tab-pill .tab-count {
+        font-size: 0.70rem;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.08);
+        color: #334155;
+    }
+    .pr-tab-pill.active .tab-count {
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+    }
+
+    /* Branch Filter Bar */
+    .pr-branch-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.65);
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        margin-bottom: 16px;
+    }
+    .pr-branch-pills {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+    .pr-branch-btn {
+        border: 1px solid rgba(15, 23, 42, 0.12);
+        background: rgba(255, 255, 255, 0.85);
+        color: #334155;
+        font-weight: 600;
+        font-size: 0.79rem;
+        padding: 5px 12px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .pr-branch-btn:hover { border-color: #2563eb; color: #2563eb; }
+    .pr-branch-btn.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+    .pr-branch-btn.is-all.active { background: #0284c7; border-color: #0284c7; }
+
+    /* Branch Section Cards */
+    .branch-section-card {
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.78);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        overflow: hidden;
+        margin-bottom: 18px;
+    }
+    .branch-section-head {
+        padding: 12px 16px;
+        background: rgba(248, 250, 252, 0.75);
+        border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    .branch-accent-0 { border-top: 3px solid #2563eb; }
+    .branch-accent-1 { border-top: 3px solid #0891b2; }
+    .branch-accent-2 { border-top: 3px solid #059669; }
+    .branch-accent-3 { border-top: 3px solid #d97706; }
+
+    .adv-item-chip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        background: rgba(254, 243, 199, 0.65);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        border-left: 3px solid #f59e0b;
+        border-radius: 7px;
+        padding: 4px 8px;
+        margin-bottom: 4px;
+        font-size: 0.74rem;
+    }
+    .adv-item-chip:last-child { margin-bottom: 0; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    .pr-table thead th {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+        font-weight: 700;
+        padding: 10px 12px !important;
+        white-space: nowrap;
+        background: rgba(248, 250, 252, 0.75);
+    }
+    .pr-table tbody td {
+        padding: 11px 12px !important;
+        vertical-align: middle;
+        font-size: 0.85rem;
+    }
+    .pr-table tfoot td {
+        padding: 10px 12px !important;
+        background: rgba(248, 250, 252, 0.78);
+        font-weight: 700;
+    }
+
+    /* Clean Modal Form Sections */
+    .pr-form-section {
+        border: 1px solid rgba(15, 23, 42, 0.09);
+        border-radius: 12px;
+        background: rgba(248, 250, 252, 0.72);
+        padding: 14px;
+    }
+    .pr-step-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 21px;
+        height: 21px;
+        border-radius: 50%;
+        background: #0f172a;
+        color: #ffffff;
+        font-size: 0.70rem;
+        font-weight: 700;
+        margin-right: 6px;
+        flex-shrink: 0;
+    }
+
+    /* Segmented Toggle Tabs inside Modals */
+    .pr-mode-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        padding: 4px;
+        border-radius: 10px;
+        background: rgba(226, 232, 240, 0.65);
+    }
+    .pr-mode-tab-btn {
+        border: 1px solid transparent;
+        background: transparent;
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.82rem;
+        padding: 8px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        text-align: center;
+        transition: all 0.15s ease;
+    }
+    .pr-mode-tab-btn.active {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: rgba(15, 23, 42, 0.08);
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Quick Preset Chips (8h / 10h / 12h or 1h / 2h / 3h / 4h) */
+    .pr-preset-chip {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    .pr-preset-chip:hover { border-color: #2563eb; color: #2563eb; }
+    .pr-preset-chip.active {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+    }
+
+    /* Selectable Payout Cards */
+    .pr-payout-option {
+        border: 1.5px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 10px 12px;
+        background: #ffffff;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        height: 100%;
+    }
+    .pr-payout-option:hover { border-color: #64748b; }
+    .pr-payout-option.active-accrued {
+        border-color: #059669;
+        background: rgba(16, 185, 129, 0.07);
+    }
+    .pr-payout-option.active-cash {
+        border-color: #2563eb;
+        background: rgba(37, 99, 235, 0.07);
+    }
+
+    /* Big Transparent Calculation Box */
+    .pr-calc-box {
+        border: 1px solid rgba(37, 99, 235, 0.22);
+        border-left: 4px solid #2563eb;
+        border-radius: 10px;
+        background: #ffffff;
+        padding: 11px 14px;
+    }
+
+    /* Dark Mode Refinements */
+    [data-bs-theme="dark"] .pr-kpi-card,
+    [data-bs-theme="dark"] .branch-section-card,
+    [data-bs-theme="dark"] .pr-branch-bar {
+        background: rgba(15, 20, 31, 0.74);
+        border-color: rgba(255, 255, 255, 0.09);
+        color: #e2e8f0;
+    }
+    [data-bs-theme="dark"] .pr-tabs-bar {
+        background: rgba(15, 23, 42, 0.65);
+        border-color: rgba(255, 255, 255, 0.08);
+    }
+    [data-bs-theme="dark"] .pr-tab-pill { color: #94a3b8; }
+    [data-bs-theme="dark"] .pr-tab-pill:hover { background: rgba(255, 255, 255, 0.06); color: #f8fafc; }
+    [data-bs-theme="dark"] .pr-tab-pill.active { background: #2563eb; color: #ffffff; }
+    [data-bs-theme="dark"] .pr-tab-pill .tab-count { background: rgba(255, 255, 255, 0.1); color: #cbd5e1; }
+    [data-bs-theme="dark"] .branch-section-head,
+    [data-bs-theme="dark"] .pr-table thead th,
+    [data-bs-theme="dark"] .pr-table tfoot td {
+        background: rgba(255, 255, 255, 0.03) !important;
+        border-color: rgba(255, 255, 255, 0.08) !important;
+        color: #cbd5e1 !important;
+    }
+    [data-bs-theme="dark"] .pr-branch-btn,
+    [data-bs-theme="dark"] .pr-preset-chip,
+    [data-bs-theme="dark"] .pr-payout-option,
+    [data-bs-theme="dark"] .pr-calc-box {
+        background: rgba(30, 41, 59, 0.65);
+        border-color: rgba(255, 255, 255, 0.12);
+        color: #e2e8f0;
+    }
+    [data-bs-theme="dark"] .pr-form-section {
+        background: rgba(255, 255, 255, 0.03);
+        border-color: rgba(255, 255, 255, 0.09);
+    }
+    [data-bs-theme="dark"] .pr-mode-tabs { background: rgba(255, 255, 255, 0.06); }
+    [data-bs-theme="dark"] .pr-mode-tab-btn { color: #94a3b8; }
+    [data-bs-theme="dark"] .pr-mode-tab-btn.active { background: #1e293b; color: #ffffff; }
+    [data-bs-theme="dark"] .pr-branch-btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    [data-bs-theme="dark"] .pr-branch-btn.is-all.active { background: #0891b2; border-color: #06b6d4; color: #fff; }
+    [data-bs-theme="dark"] .adv-item-chip {
+        background: rgba(245, 158, 11, 0.12);
+        border-color: rgba(245, 158, 11, 0.35);
+        color: #fde68a;
+    }
+
+    @media (max-width: 767.98px) {
+        .pr-kpi-value { font-size: 1.15rem; }
+        .pr-top-actions > button { width: 100%; justify-content: center; }
+        .pr-table tbody td { font-size: 0.79rem; padding: 8px 6px !important; }
+        .pr-table thead th { font-size: 0.68rem; padding: 8px 6px !important; }
+    }
+</style>
+{% endblock stylesheets %}
+
+{% block user_page %}
+<div class="main-div pr-page-shell">
+    <div class="jumbotron jumbotron-fluid rounded bg-white border-0 shadow-sm py-3 px-4">
+
+        <!-- Clean Page Header -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="text-pos mb-0 fw-bold">
+                    <i class="bi bi-people-fill me-2 text-primary"></i>Employees &amp; Monthly Payroll
+                </h4>
+                <div class="text-muted small" id="prSubtitle">
+                    Manage staff duty hours, overtime, counter advances &amp; monthly salary payouts.
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn btn-primary btn-sm fw-semibold px-3" id="btnOpenLogOvertimeTop">
+                    <i class="bi bi-clock-history me-1"></i>Log Overtime
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#prHowItWorksGuide" aria-expanded="false">
+                    <i class="bi bi-question-circle me-1"></i>How It Works
+                </button>
+                <button type="button" class="btn btn-outline-success btn-sm" id="btnExportPayrollExcel">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Excel
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPrRefresh" title="Refresh">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Collapsible Plain-English Guide (Hidden by Default for Cleanliness) -->
+        <div class="collapse mb-3" id="prHowItWorksGuide">
+            <div class="p-3 rounded-3 border bg-light small">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="fw-bold text-primary mb-1"><i class="bi bi-1-circle-fill me-1"></i>Duty Shift &amp; Auto OT Rate</div>
+                        <div class="text-muted">Set each employee's Shift Start/End time (e.g. 09:00 AM &ndash; 05:00 PM = 8h/day) in the <strong>Employees</strong> tab. Hourly OT rate auto-calculates as <code>Salary &divide; Days/Mo &divide; Hours/Day</code>.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="fw-bold text-success mb-1"><i class="bi bi-2-circle-fill me-1"></i>Month-End Accrued Overtime (+)</div>
+                        <div class="text-muted">Log via <strong>Log Overtime &rarr; Add to Month-End Salary</strong>. It adds to <code>Net Dispatchable = Base + Accrued OT &minus; Advances</code> and prints on the Dispatch Sheet.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="fw-bold text-info-emphasis mb-1"><i class="bi bi-3-circle-fill me-1"></i>Same-Day Cash Overtime</div>
+                        <div class="text-muted">Staff can record <strong>Employee Overtime</strong> in <em>Transactions &rarr; Expenses</em> (no approval needed), or Admin can log it here. Paid from branch cash today and <strong>never deducted</strong> from monthly salary.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Clean Single-Row Segmented Tabs -->
+        <div class="pr-tabs-bar" role="tablist">
+            <button type="button" class="pr-tab-pill active" data-tab="payroll">
+                <i class="bi bi-cash-coin"></i> Salary Cycle
+                <span class="tab-count" id="badgeOpenCycleDisp">Rs. 0</span>
+            </button>
+            <button type="button" class="pr-tab-pill" data-tab="overtime">
+                <i class="bi bi-clock-fill"></i> Overtime Log
+                <span class="tab-count" id="badgeOvertimeCount">0</span>
+            </button>
+            <button type="button" class="pr-tab-pill" data-tab="directory">
+                <i class="bi bi-people-fill"></i> Employees
+                <span class="tab-count" id="badgeTotalEmployees">0</span>
+            </button>
+            <button type="button" class="pr-tab-pill" data-tab="history">
+                <i class="bi bi-journal-check"></i> Issued Payouts
+                <span class="tab-count" id="badgeHistoryCount">0</span>
+            </button>
+            <button type="button" class="pr-tab-pill" data-tab="increments">
+                <i class="bi bi-graph-up-arrow"></i> Increments
+                <span class="tab-count" id="badgeIncrementCount">0</span>
+            </button>
+            <button type="button" class="pr-tab-pill" data-tab="attendance">
+                <i class="bi bi-fingerprint"></i> Attendance Machine
+                <span class="tab-count" id="badgeAttendanceDevices">0</span>
+            </button>
+        </div>
+
+        <!-- Branch Filter Bar -->
+        <div class="pr-branch-bar">
+            <div class="pr-branch-pills">
+                <span class="small fw-bold text-uppercase text-muted me-1" style="font-size:0.70rem;">
+                    <i class="bi bi-building me-1"></i>Branch:
+                </span>
+                <button type="button" class="pr-branch-btn is-all active" data-branch-id="">
+                    <i class="bi bi-layers-fill"></i> All Branches
+                </button>
+                {% for b in branches %}
+                <button type="button" class="pr-branch-btn" data-branch-id="{{ b.id }}" data-branch-name="{{ b.branch_name }}">
+                    <i class="bi bi-geo-alt-fill"></i> {{ b.branch_name | replace(' Branch', '') }}
+                </button>
+                {% endfor %}
+            </div>
+            <span class="small text-muted fw-semibold" id="prCycleBannerLabel">Open Salary Cycle</span>
+        </div>
+
+        <!-- =====================================================
+             TAB 1: CURRENT SALARY CYCLE
+             ===================================================== -->
+        <div id="panePayroll">
+            <!-- 4 KPI Cards -->
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-xl-3">
+                    <div class="pr-kpi-card" style="border-left:4px solid #2563eb;">
+                        <div class="pr-kpi-label">Base Salaries</div>
+                        <div class="pr-kpi-value text-primary" id="kpiPrGross">Rs. 0</div>
+                        <div class="pr-kpi-sub" id="kpiPrEmpSub">0 active employees</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="pr-kpi-card" style="border-left:4px solid #0891b2;">
+                        <div class="pr-kpi-label">Accrued Overtime (+)</div>
+                        <div class="pr-kpi-value" style="color:#0891b2;" id="kpiPrOvertime">Rs. 0</div>
+                        <div class="pr-kpi-sub" id="kpiPrOvertimeSub">Cash OT (31d): Rs. 0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="pr-kpi-card" style="border-left:4px solid #f59e0b;">
+                        <div class="pr-kpi-label">Counter Advances (&minus;)</div>
+                        <div class="pr-kpi-value text-warning-emphasis" id="kpiPrAdvances">Rs. 0</div>
+                        <div class="pr-kpi-sub">Deducted from cycle salary</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="pr-kpi-card" style="border-left:4px solid #059669;">
+                        <div class="pr-kpi-label">Net Dispatchable</div>
+                        <div class="pr-kpi-value text-success" id="kpiPrDispatchable">Rs. 0</div>
+                        <div class="pr-kpi-sub">Base + Accrued OT &minus; Advances</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Bar -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 mb-3 rounded-3 border bg-light">
+                <div class="small text-muted">
+                    <strong class="text-body">Ready to dispatch salaries?</strong> Print the Accountant Dispatch Sheet or issue payouts to settle advances &amp; accrued overtime.
+                </div>
+                <div class="d-flex flex-wrap gap-2 pr-top-actions">
+                    <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3" id="btnOpenLogOvertime">
+                        <i class="bi bi-clock-history me-1"></i>Log Overtime
+                    </button>
+                    <button type="button" class="btn btn-outline-dark btn-sm fw-semibold px-3" id="btnPrintDispatchSheet">
+                        <i class="bi bi-printer-fill me-1"></i>Print Dispatch Sheet
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm fw-bold px-4" id="btnOpenIssueAllModal">
+                        <i class="bi bi-check2-circle me-1"></i>Issue All Salaries
+                    </button>
+                </div>
+            </div>
+
+            <!-- Branch-Divided Salary Table -->
+            <div id="payrollBranchSections">
+                <div class="text-center py-4 text-muted">Loading current salary cycle...</div>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 2: OVERTIME LOG
+             ===================================================== -->
+        <div id="paneOvertime" style="display:none;">
+            <div class="branch-section-card">
+                <div class="branch-section-head">
+                    <div>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-clock-fill text-primary me-2"></i>Overtime Audit Log</h6>
+                        <div class="text-muted small">All Same-Day Cash Overtime expenses and Month-End Accrued Overtime entries with formulas.</div>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="input-group input-group-sm" style="width:230px;">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" class="form-control" id="otSearchInput" placeholder="Search employee, reason...">
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary fw-semibold" id="btnOpenLogOvertimeTab">
+                            <i class="bi bi-plus-circle me-1"></i>Log Overtime
+                        </button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 pr-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Employee &amp; Branch</th>
+                                <th>Payout Mode</th>
+                                <th class="text-center">Time / Type</th>
+                                <th>Calculation &amp; Reason</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-center">Status / Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="overtimeHistoryBody">
+                            <tr><td colspan="7" class="text-center py-4 text-muted">No overtime entries recorded yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 3: EMPLOYEES DIRECTORY
+             ===================================================== -->
+        <div id="paneDirectory" style="display:none;">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 mb-3 rounded-3 border bg-light">
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <div class="input-group input-group-sm" style="width:240px;">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="empSearchInput" placeholder="Search employee, role...">
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="chkShowInactive">
+                        <label class="form-check-label small fw-semibold" for="chkShowInactive">Show Inactive</label>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 pr-top-actions">
+                    <button type="button" class="btn btn-outline-warning text-dark btn-sm fw-bold px-3" id="btnOpenJointIncrement">
+                        <i class="bi bi-graph-up-arrow me-1"></i>Bulk Increment
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm fw-bold px-3" id="btnOpenAddEmployee">
+                        <i class="bi bi-person-plus-fill me-1"></i>Add Employee
+                    </button>
+                </div>
+            </div>
+
+            <div id="directoryBranchSections">
+                <div class="text-center py-4 text-muted">Loading employee directory...</div>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 4: PAST ISSUED PAYOUTS
+             ===================================================== -->
+        <div id="paneHistory" style="display:none;">
+            <div class="branch-section-card">
+                <div class="branch-section-head">
+                    <div>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-journal-check text-success me-2"></i>Issued Salary Payouts</h6>
+                        <div class="text-muted small">Frozen historical salary payouts with printable Accountant Dispatch Sheet &amp; reverse option.</div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 pr-table">
+                        <thead>
+                            <tr>
+                                <th>Salary Period</th>
+                                <th>Branch</th>
+                                <th>Issued Date &amp; By</th>
+                                <th class="text-center">Staff</th>
+                                <th class="text-end">Base Salary</th>
+                                <th class="text-end">Advances Deducted</th>
+                                <th class="text-end">Net Dispatched</th>
+                                <th>Method</th>
+                                <th class="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="issuedHistoryBody">
+                            <tr><td colspan="9" class="text-center py-4 text-muted">No salary payouts issued yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 5: SALARY INCREMENT HISTORY
+             ===================================================== -->
+        <div id="paneIncrements" style="display:none;">
+            <div class="branch-section-card">
+                <div class="branch-section-head">
+                    <div>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Salary Increment History</h6>
+                        <div class="text-muted small">Individual and bulk salary adjustments.</div>
+                    </div>
+                    <div class="input-group input-group-sm" style="max-width:250px;">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="incSearchInput" placeholder="Search employee, note...">
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 pr-table">
+                        <thead>
+                            <tr>
+                                <th>Effective Date</th>
+                                <th>Employee</th>
+                                <th>Branch</th>
+                                <th class="text-center">Scope</th>
+                                <th class="text-center">Increment</th>
+                                <th class="text-end">Previous</th>
+                                <th class="text-end">Change</th>
+                                <th class="text-end">New Salary</th>
+                                <th>Note / Applied By</th>
+                            </tr>
+                        </thead>
+                        <tbody id="incrementHistoryBody">
+                            <tr><td colspan="9" class="text-center py-4 text-muted">No salary increments recorded yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 6: BIOMETRIC ATTENDANCE MACHINE
+             ===================================================== -->
+        <div id="paneAttendance" style="display:none;">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill">
+                        <i class="bi bi-hdd-network me-1"></i>Machines Active: <strong id="attActiveMachines">0</strong>
+                    </span>
+                    <span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill">
+                        <i class="bi bi-person-check me-1"></i>Present: <strong id="attPresentCount">0</strong>
+                    </span>
+                    <span class="badge bg-secondary-subtle text-secondary px-3 py-2 rounded-pill">
+                        <i class="bi bi-person-dash me-1"></i>Absent: <strong id="attAbsentCount">0</strong>
+                    </span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <input type="date" id="attDateInput" class="form-control form-control-sm" style="width:auto;">
+                    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" id="btnOpenManualPunchModal">
+                        <i class="bi bi-fingerprint me-1"></i>Log Test / Manual Punch
+                    </button>
+                    <button type="button" class="btn btn-sm btn-primary fw-semibold" id="btnOpenAddDeviceModal">
+                        <i class="bi bi-plus-circle me-1"></i>Add Biometric Machine
+                    </button>
+                </div>
+            </div>
+
+            <!-- Registered Biometric Machines -->
+            <div class="branch-section-card mb-3">
+                <div class="branch-section-head">
+                    <div>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-cpu-fill text-primary me-2"></i>Biometric Machines &amp; API Bridge</h6>
+                        <div class="text-muted small">
+                            Ready for ZKTeco / Hikvision / Anviz push bridge. Send POST requests to
+                            <code>/admin/api/attendance/device-push</code> with header <code>X-Device-Key</code>.
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 pr-table">
+                        <thead>
+                            <tr>
+                                <th>Machine Name</th>
+                                <th>Branch</th>
+                                <th>Model / Serial</th>
+                                <th>IP : Port</th>
+                                <th>API Key (X-Device-Key)</th>
+                                <th>Last Sync</th>
+                                <th>Status</th>
+                                <th class="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attDevicesBody">
+                            <tr><td colspan="8" class="text-center py-4 text-muted">No biometric machines registered yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Daily Attendance & Employee Machine ID Mapping -->
+            <div class="branch-section-card mb-3">
+                <div class="branch-section-head">
+                    <div>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-calendar2-check-fill text-success me-2"></i>Daily Attendance &amp; Machine Badge Mapping</h6>
+                        <div class="text-muted small">Assign each employee their biometric machine User/Badge ID so incoming punches auto-match.</div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 pr-table">
+                        <thead>
+                            <tr>
+                                <th>Employee</th>
+                                <th>Branch</th>
+                                <th>Machine Badge ID</th>
+                                <th>Shift Timing</th>
+                                <th>Check-In</th>
+                                <th>Check-Out</th>
+                                <th>Worked Hrs</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attDailyBody">
+                            <tr><td colspan="8" class="text-center py-4 text-muted">Loading attendance...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Recent Punches -->
+            <div class="branch-section-card">
+                <div class="branch-section-head">
+                    <div>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-list-ul text-info me-2"></i>Recent Attendance Punches</h6>
+                        <div class="text-muted small">Latest 50 punches from biometric machines or manual entries.</div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 pr-table">
+                        <thead>
+                            <tr>
+                                <th>Punch Time</th>
+                                <th>Employee</th>
+                                <th>Badge ID</th>
+                                <th>Machine / Source</th>
+                                <th>Type</th>
+                                <th>Mode</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attPunchesBody">
+                            <tr><td colspan="6" class="text-center py-4 text-muted">No punches recorded yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- =====================================================
+     MODAL 1: ADD / EDIT EMPLOYEE (CLEAN SHIFT PICKERS + AUTO OT RATE)
+     ===================================================== -->
+<div class="modal fade" id="employeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" style="max-width:680px;">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-3 px-4">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="employeeModalTitle">
+                        <i class="bi bi-person-plus-fill text-primary me-2"></i>Add Employee
+                    </h5>
+                    <div class="text-muted small">Set base salary and daily shift schedule for automatic overtime calculation.</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <input type="hidden" id="empId">
+
+                <!-- Basic Details -->
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-sm-7">
+                        <label class="form-label small fw-bold mb-1">Full Name <span class="text-danger">*</span></label>
+                        <input type="text" id="empName" class="form-control" placeholder="e.g. Muhammad Usman">
+                    </div>
+                    <div class="col-12 col-sm-5">
+                        <label class="form-label small fw-bold mb-1">Designation</label>
+                        <input type="text" id="empDesignation" class="form-control" list="empDesigList" placeholder="e.g. Receptionist">
+                        <datalist id="empDesigList">
+                            <option value="MRI Technologist">
+                            <option value="CT Technologist">
+                            <option value="X-Ray Technician">
+                            <option value="Receptionist / Counter Staff">
+                            <option value="Branch Manager">
+                            <option value="Accountant">
+                            <option value="Security Guard">
+                            <option value="Office Boy / Support Staff">
+                            <option value="Housekeeping / Sweeper">
+                        </datalist>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label small fw-bold mb-1">Branch <span class="text-danger">*</span></label>
+                        <select id="empBranch" class="form-select">
+                            {% for b in branches %}
+                            <option value="{{ b.id }}">{{ b.branch_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label small fw-bold mb-1">Monthly Base Salary (Rs.) <span class="text-danger">*</span></label>
+                        <input type="number" step="1" min="0" id="empSalary" class="form-control fw-bold" placeholder="e.g. 45000">
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <label class="form-label small fw-bold mb-1">Phone</label>
+                        <input type="text" id="empPhone" class="form-control form-control-sm" placeholder="03XX-XXXXXXX">
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <label class="form-label small fw-bold mb-1">Joining Date</label>
+                        <input type="date" id="empJoiningDate" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12 col-sm-4">
+                        <label class="form-label small fw-bold mb-1">CNIC (Optional)</label>
+                        <input type="text" id="empCnic" class="form-control form-control-sm" placeholder="42101-XXXXXXX-X">
+                    </div>
+                </div>
+
+                <!-- Duty Shift & Working Hours Card -->
+                <div class="pr-form-section mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div class="fw-bold text-primary small">
+                            <i class="bi bi-clock-history me-1"></i>Duty Shift &amp; Working Hours
+                        </div>
+                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                            <span class="text-muted me-1" style="font-size:0.72rem;">Quick Shift:</span>
+                            <button type="button" class="pr-preset-chip emp-shift-preset" data-hours="8">8 hrs</button>
+                            <button type="button" class="pr-preset-chip emp-shift-preset" data-hours="10">10 hrs</button>
+                            <button type="button" class="pr-preset-chip emp-shift-preset" data-hours="12">12 hrs</button>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label small fw-semibold mb-1">Shift Start</label>
+                            <input type="time" id="empShiftStart" class="form-control" value="09:00">
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label small fw-semibold mb-1">Shift End</label>
+                            <input type="time" id="empShiftEnd" class="form-control" value="17:00">
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label small fw-semibold mb-1">Hours / Day</label>
+                            <input type="number" step="0.5" min="1" max="24" id="empDailyHours" class="form-control fw-bold" value="8">
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label small fw-semibold mb-1">Days / Month</label>
+                            <input type="number" step="1" min="1" max="31" id="empWorkingDays" class="form-control" value="30">
+                        </div>
+                    </div>
+
+                    <!-- Crystal-Clear Live Overtime Rate Result -->
+                    <div class="pr-calc-box" id="empOtFormulaPreview">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <div class="text-muted" style="font-size:0.72rem;">Automatic Hourly Overtime Rate (Default)</div>
+                                <div class="small fw-semibold text-body mt-1" id="empOtFormulaText">
+                                    Base Salary &divide; 30 days &divide; 8 hrs/day
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold text-primary fs-5 tabular-nums" id="empOtRateHero">Rs. 0 / hr</div>
+                                <div class="text-muted" style="font-size:0.69rem;">Manual amount override always allowed</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Optional Advanced Override (Hidden by Default) -->
+                    <div class="mt-2">
+                        <a class="small text-muted text-decoration-none fw-semibold" data-bs-toggle="collapse" href="#empAdvancedOtWrap" role="button" aria-expanded="false">
+                            <i class="bi bi-sliders me-1"></i>Advanced OT Rate Override (Optional) <i class="bi bi-chevron-down ms-1"></i>
+                        </a>
+                        <div class="collapse mt-2 pt-2 border-top" id="empAdvancedOtWrap">
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <label class="form-label small fw-semibold mb-1">OT Multiplier</label>
+                                    <select id="empOtMultiplier" class="form-select form-select-sm">
+                                        <option value="1.5" selected>1.5x (Time-and-a-half — Default)</option>
+                                        <option value="1">1.0x (Standard Hourly)</option>
+                                        <option value="1.25">1.25x</option>
+                                        <option value="2">2.0x (Double)</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-semibold mb-1">Fixed Custom Rate (Rs./hr)</label>
+                                    <input type="number" step="1" min="0" id="empCustomOtRate" class="form-control form-control-sm" placeholder="Leave blank for Auto">
+                                </div>
+                            </div>
+                            <div class="form-text" style="font-size:0.70rem;">
+                                Leave <strong>Fixed Custom Rate</strong> blank to keep automatic hourly calculation based on monthly salary &amp; working hours.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-0">
+                    <label class="form-label small fw-bold mb-1">Notes (Optional)</label>
+                    <input type="text" id="empNotes" class="form-control form-control-sm" placeholder="Optional remarks...">
+                </div>
+            </div>
+            <div class="modal-footer py-3 px-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary fw-bold px-4" id="btnSaveEmployee">
+                    <i class="bi bi-check2-circle me-1"></i>Save Employee
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     MODAL 2: INDIVIDUAL OR JOINT SALARY INCREMENT
+     ===================================================== -->
+<div class="modal fade" id="incrementModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-3 px-4">
+                <h5 class="modal-title fw-bold mb-0" id="incModalTitle"><i class="bi bi-graph-up-arrow text-warning me-2"></i>Salary Increment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <input type="hidden" id="incScope" value="INDIVIDUAL">
+                <input type="hidden" id="incEmployeeId" value="">
+
+                <div id="incIndividualBanner" class="alert alert-light border py-2 px-3 mb-3 small">
+                    Employee: <strong id="incTargetEmpName">—</strong> &bull; Current Salary: <strong class="text-primary" id="incTargetCurrSal">Rs. 0</strong>
+                </div>
+
+                <div id="incJointControls" class="mb-3" style="display:none;">
+                    <label class="form-label small fw-bold mb-1">Apply Increment To</label>
+                    <select id="incJointScopeSelect" class="form-select">
+                        <option value="ALL">All Active Employees Across All Branches</option>
+                        {% for b in branches %}
+                        <option value="BRANCH:{{ b.id }}">Only {{ b.branch_name }} Active Employees</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold mb-1">Increment Type</label>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="incMode" id="incModePercent" value="PERCENT" checked>
+                        <label class="btn btn-outline-primary btn-sm fw-semibold" for="incModePercent"><i class="bi bi-percent me-1"></i>Percentage (%)</label>
+                        <input type="radio" class="btn-check" name="incMode" id="incModeFixed" value="FIXED">
+                        <label class="btn btn-outline-primary btn-sm fw-semibold" for="incModeFixed"><i class="bi bi-cash me-1"></i>Fixed Amount (Rs.)</label>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold mb-1" id="incValueLabel">Increment Percentage (%)</label>
+                        <input type="number" step="0.5" id="incValueInput" class="form-control fw-bold" placeholder="e.g. 10">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold mb-1">Effective Date</label>
+                        <input type="date" id="incEffectiveDate" class="form-control">
+                    </div>
+                </div>
+
+                <div id="incPreviewBox" class="alert alert-success py-2 px-3 small mb-3" style="display:none;"></div>
+
+                <div class="mb-0">
+                    <label class="form-label small fw-bold mb-1">Reason / Note</label>
+                    <input type="text" id="incNoteInput" class="form-control" placeholder="e.g. Annual Increment 2026">
+                </div>
+            </div>
+            <div class="modal-footer py-3 px-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-warning text-dark fw-bold px-4" id="btnApplyIncrement">
+                    <i class="bi bi-check2-circle me-1"></i>Apply Increment
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     MODAL 3: ISSUE ALL SALARIES -> RECORD IN FINANCIALS
+     ===================================================== -->
+<div class="modal fade" id="issueSalariesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-3 px-4">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0"><i class="bi bi-check2-circle text-success me-2"></i>Issue Monthly Salaries &amp; Post to Financials</h5>
+                    <div class="text-muted small">Settles open counter advances &amp; accrued overtime and starts a fresh salary cycle.</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <input type="hidden" id="issueBranchIdFilter" value="">
+                <div class="alert alert-info py-2 px-3 small mb-3">
+                    <i class="bi bi-info-circle-fill me-1"></i>
+                    <strong>Zero Double-Counting:</strong> Only the <strong>Net Dispatchable Salary</strong> (Base Salary + Accrued Overtime &minus; Counter Advances) posts as a <strong>Staff Salaries</strong> expense in Financials, since counter advances &amp; same-day cash overtime are already recorded under Branch Expenses.
+                </div>
+
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-bordered align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Branch</th>
+                                <th class="text-center">Staff</th>
+                                <th class="text-end">Base Salary</th>
+                                <th class="text-end">Accrued OT (+)</th>
+                                <th class="text-end">Advances (&minus;)</th>
+                                <th class="text-end">Net Dispatchable</th>
+                                <th class="text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="issuePreviewBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="row g-2 mb-2">
+                    <div class="col-6 col-sm-3">
+                        <label class="form-label small fw-bold mb-1">Salary Month <span class="text-danger">*</span></label>
+                        <input type="month" id="issueSalaryMonthInput" class="form-control form-control-sm fw-semibold">
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <label class="form-label small fw-bold mb-1">Salary Period Label <span class="text-danger">*</span></label>
+                        <input type="text" id="issueCycleLabelInput" class="form-control form-control-sm fw-semibold" placeholder="e.g. December 2026">
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <label class="form-label small fw-bold mb-1">Financials Posting Date</label>
+                        <input type="date" id="issueDateInput" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <label class="form-label small fw-bold mb-1">Payment Method</label>
+                        <select id="issuePaymentMethod" class="form-select form-select-sm">
+                            <option value="Cash">Cash</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Online">Online</option>
+                            <option value="Cheque">Cheque</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="text-muted small mb-2" style="font-size:0.73rem;">
+                    <i class="bi bi-info-circle me-1 text-primary"></i>Past-month salaries auto-date to month-end (e.g. Nov 30) so they post into that salary's own accounting month.
+                </div>
+                <div class="mb-0">
+                    <label class="form-label small fw-bold mb-1">Notes (Optional)</label>
+                    <input type="text" id="issueNotesInput" class="form-control form-control-sm" placeholder="e.g. Dispatched via Accountant">
+                </div>
+            </div>
+            <div class="modal-footer py-3 px-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success fw-bold px-4" id="btnConfirmIssueSalaries">
+                    <i class="bi bi-check-all me-1"></i>Confirm &amp; Issue Salaries
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     MODAL 4: LOG EMPLOYEE OVERTIME (CLEAN & MINIMAL)
+     ===================================================== -->
+<div class="modal fade" id="overtimeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:520px;">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-3 px-4">
+                <h5 class="modal-title fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Log Employee Overtime</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+
+                <!-- Employee & Date -->
+                <div class="row g-2 mb-3">
+                    <div class="col-12 col-sm-8">
+                        <label class="form-label small fw-bold mb-1">Employee <span class="text-danger">*</span></label>
+                        <select id="otEmployeeSelect" class="form-select fw-semibold"></select>
+                    </div>
+                    <div class="col-12 col-sm-4">
+                        <label class="form-label small fw-bold mb-1">Date</label>
+                        <input type="date" id="otWorkDate" class="form-control">
+                    </div>
+                </div>
+
+                <!-- Payout Mode (2 Clean Buttons) -->
+                <div class="mb-3">
+                    <div class="d-grid gap-2" style="grid-template-columns: 1fr 1fr;">
+                        <button type="button" class="btn btn-sm fw-semibold btn-success ot-admin-payout-btn text-nowrap" data-payout="PAYROLL_ACCRUED">
+                            <i class="bi bi-calendar-plus me-1"></i>Month-End Salary (+)
+                        </button>
+                        <button type="button" class="btn btn-sm fw-semibold btn-outline-secondary ot-admin-payout-btn text-nowrap" data-payout="CASH_EXPENSE">
+                            <i class="bi bi-cash-coin me-1"></i>Pay Cash Today
+                        </button>
+                    </div>
+                    <div id="otPaymentMethodWrap" class="mt-2" style="display:none;">
+                        <select id="otPaymentMethod" class="form-select form-select-sm" style="max-width:200px;">
+                            <option value="Cash">Payment: Cash</option>
+                            <option value="Online">Payment: Online</option>
+                            <option value="Card">Payment: Card</option>
+                            <option value="Other">Payment: Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Duration + Editable Amount (Auto-filled at 1.5x, Overwritable Directly) -->
+                <div class="row g-2 mb-2">
+                    <div class="col-4">
+                        <label class="form-label small fw-bold mb-1">Hours</label>
+                        <input type="number" min="0" max="24" step="1" id="otHoursSel" class="form-control fw-semibold" value="1" placeholder="0">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-bold mb-1">Minutes (0&ndash;59)</label>
+                        <input type="number" min="0" max="59" step="1" id="otMinsSel" class="form-control fw-semibold" value="0" placeholder="0">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-bold mb-1">Amount (Rs.) <span class="text-danger">*</span></label>
+                        <input type="number" step="1" min="1" id="otAmountInput" class="form-control fw-bold text-success" placeholder="Auto">
+                    </div>
+                </div>
+
+                <!-- Subtle 1-Line Formula Bar -->
+                <div class="text-muted small mb-3" id="otModalFormulaBox" style="font-size:0.74rem;">
+                    <i class="bi bi-info-circle me-1"></i>Auto-calculated at 1.5&times; (Hourly Rate &times; 1.5 &times; OT Hours) &mdash; edit amount directly to override.
+                </div>
+
+                <!-- Optional Note -->
+                <div class="mb-0">
+                    <label class="form-label small fw-bold mb-1">Note <span class="text-muted fw-normal">(Optional)</span></label>
+                    <input type="text" id="otReasonInput" class="form-control" placeholder="e.g. Extended MRI shift...">
+                </div>
+            </div>
+            <div class="modal-footer py-3 px-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary fw-bold px-4" id="btnSaveOvertime">
+                    <i class="bi bi-check2-circle me-1"></i>Save Overtime
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     MODAL: ADD BIOMETRIC MACHINE
+     ===================================================== -->
+<div class="modal fade" id="biometricDeviceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-3 px-4">
+                <h5 class="modal-title fw-bold mb-0"><i class="bi bi-fingerprint text-primary me-2"></i>Register Biometric Machine</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Machine Name <span class="text-danger">*</span></label>
+                    <input type="text" id="bioDevName" class="form-control" placeholder="e.g. Main Reception ZKTeco">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Branch <span class="text-danger">*</span></label>
+                    <select id="bioDevBranch" class="form-select">
+                        {% for b in branches %}
+                        <option value="{{ b.id }}">{{ b.branch_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Device Model</label>
+                        <input type="text" id="bioDevModel" class="form-control" placeholder="e.g. ZKTeco K40 / Hikvision">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Serial Number</label>
+                        <input type="text" id="bioDevSerial" class="form-control" placeholder="Optional unique S/N">
+                    </div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-8">
+                        <label class="form-label small fw-semibold">Machine IP Address</label>
+                        <input type="text" id="bioDevIp" class="form-control" placeholder="e.g. 192.168.1.201">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">Port</label>
+                        <input type="number" id="bioDevPort" class="form-control" value="4370">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-3 px-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary fw-bold px-4" id="btnSaveBioDevice">Register Machine</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     MODAL: LOG MANUAL / TEST PUNCH
+     ===================================================== -->
+<div class="modal fade" id="manualPunchModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-3 px-4">
+                <h5 class="modal-title fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Log Test / Manual Punch</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Employee <span class="text-danger">*</span></label>
+                    <select id="punchEmpSelect" class="form-select"></select>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Punch Type</label>
+                        <select id="punchTypeSelect" class="form-select">
+                            <option value="IN">IN (Check-In)</option>
+                            <option value="OUT">OUT (Check-Out)</option>
+                            <option value="AUTO">AUTO</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Punch Date &amp; Time</label>
+                        <input type="datetime-local" id="punchTimeInput" class="form-control">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-3 px-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary fw-bold px-4" id="btnSaveManualPunch">Save Punch</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascript %}
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="{{ url_for('admin.static', filename='js/payroll.js') }}?v=4.6"></script>
+{% endblock %}

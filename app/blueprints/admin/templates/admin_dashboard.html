@@ -2,301 +2,2010 @@
 {% block stylesheets %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
-  body { font-family: Arial, sans-serif; background-color: #f8f9fc; }
+  /* ========================================================================
+     TMC Admin Command Console — Soft Typography + True Glassmorphism
+     Zero CSS Gradients
+     ======================================================================== */
+  :root {
+    --cmd-canvas: transparent;
+    --cmd-surface: rgba(255, 255, 255, 0.58);
+    --cmd-surface-hover: rgba(255, 255, 255, 0.76);
+    --cmd-surface-subtle: rgba(255, 255, 255, 0.36);
+    --cmd-glass-blur: blur(12px) saturate(150%);
+    --cmd-glass-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.94), 0 12px 32px -10px rgba(15, 23, 42, 0.10), 0 0 0 1px rgba(15, 23, 42, 0.05);
+    --cmd-glass-shadow-hover: inset 0 1px 1px rgba(255, 255, 255, 0.98), 0 16px 38px -12px rgba(15, 23, 42, 0.15), 0 0 0 1px rgba(15, 23, 42, 0.08);
+    --cmd-border: rgba(15, 23, 42, 0.08);
+    --cmd-border-strong: rgba(15, 23, 42, 0.14);
+    --cmd-glass-edge: rgba(255, 255, 255, 0.82);
+    --cmd-ink: #1e293b;
+    --cmd-ink-secondary: #475569;
+    --cmd-ink-muted: #64748b;
+    --cmd-accent: #1d4ed8;
+    --cmd-accent-soft: rgba(29, 78, 216, 0.10);
+    --cmd-emerald: #047857;
+    --cmd-emerald-soft: rgba(4, 120, 87, 0.10);
+    --cmd-crimson: #b91c1c;
+    --cmd-crimson-soft: rgba(185, 28, 28, 0.09);
+    --cmd-ochre: #b45309;
+    --cmd-ochre-soft: rgba(180, 83, 9, 0.10);
+    --cmd-skel: rgba(148, 163, 184, 0.24);
+    --cmd-mono: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
 
-  /* Stat Cards */
-  .stat-card {
-    border: none;
-    border-radius: 0.6rem;
-    box-shadow: 0 0.15rem 1rem rgba(58,59,69,.12);
-    transition: transform .2s, box-shadow .2s;
+  [data-bs-theme="dark"] {
+    --cmd-canvas: transparent;
+    --cmd-surface: rgba(16, 22, 34, 0.56);
+    --cmd-surface-hover: rgba(22, 30, 46, 0.72);
+    --cmd-surface-subtle: rgba(255, 255, 255, 0.038);
+    --cmd-glass-blur: blur(12px) saturate(150%);
+    --cmd-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 14px 36px -10px rgba(0, 0, 0, 0.64);
+    --cmd-glass-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 18px 42px -10px rgba(0, 0, 0, 0.76);
+    --cmd-border: rgba(255, 255, 255, 0.085);
+    --cmd-border-strong: rgba(255, 255, 255, 0.15);
+    --cmd-glass-edge: rgba(255, 255, 255, 0.11);
+    --cmd-ink: #f1f5f9;
+    --cmd-ink-secondary: #cbd5e1;
+    --cmd-ink-muted: #94a3b8;
+    --cmd-accent: #60a5fa;
+    --cmd-accent-soft: rgba(96, 165, 250, 0.14);
+    --cmd-emerald: #34d399;
+    --cmd-emerald-soft: rgba(52, 211, 153, 0.13);
+    --cmd-crimson: #f87171;
+    --cmd-crimson-soft: rgba(248, 113, 113, 0.13);
+    --cmd-ochre: #fbbf24;
+    --cmd-ochre-soft: rgba(251, 191, 36, 0.13);
+    --cmd-skel: rgba(255, 255, 255, 0.08);
+  }
+
+  .cmd-shell {
+    max-width: 1640px;
+    margin: 0 auto;
+    padding: 1rem 1.25rem 2rem;
+    color: var(--cmd-ink);
+  }
+
+  .cmd-mono {
+    font-family: var(--cmd-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Command Masthead ── */
+  .cmd-masthead {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1.15rem;
+    border-bottom: 1px solid var(--cmd-border);
+  }
+
+  .cmd-eyebrow-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.3rem;
+  }
+
+  .cmd-live-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--cmd-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cmd-emerald);
+    background: var(--cmd-emerald-soft);
+    border: 1px solid var(--cmd-emerald);
+    padding: 0.16rem 0.5rem;
+    border-radius: 4px;
+  }
+
+  .cmd-live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cmd-emerald);
+    animation: cmdPulse 2.2s ease-in-out infinite;
+  }
+
+  @keyframes cmdPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .cmd-branch-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--cmd-ink-secondary);
+    background: var(--cmd-surface);
+    -webkit-backdrop-filter: var(--cmd-glass-blur);
+    backdrop-filter: var(--cmd-glass-blur);
+    border: 1px solid var(--cmd-glass-edge);
+    box-shadow: var(--cmd-glass-shadow);
+    padding: 0.18rem 0.58rem;
+    border-radius: 5px;
+  }
+
+  .cmd-sync-stamp {
+    font-family: var(--cmd-mono);
+    font-size: 0.7rem;
+    color: var(--cmd-ink-muted);
+  }
+
+  .cmd-title {
+    font-size: 1.38rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin: 0;
+    color: var(--cmd-ink);
+    line-height: 1.25;
+  }
+
+  /* Command Action Buttons (Flat Precision) */
+  .cmd-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .cmd-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.46rem 0.84rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    border-radius: 8px;
+    border: 1px solid var(--cmd-glass-edge);
+    background: var(--cmd-surface);
+    -webkit-backdrop-filter: var(--cmd-glass-blur);
+    backdrop-filter: var(--cmd-glass-blur);
+    box-shadow: var(--cmd-glass-shadow);
+    color: var(--cmd-ink);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .cmd-btn:hover {
+    background: var(--cmd-surface-hover);
+    border-color: var(--cmd-border-strong);
+    box-shadow: var(--cmd-glass-shadow-hover);
+    color: var(--cmd-ink);
+    transform: translateY(-1px);
+  }
+
+  .cmd-btn-primary {
+    background: var(--cmd-ink);
+    border-color: var(--cmd-ink);
+    box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.45);
+    color: #ffffff;
+  }
+  [data-bs-theme="dark"] .cmd-btn-primary {
+    color: #080a0f;
+  }
+
+  .cmd-btn-primary:hover {
+    background: var(--cmd-accent);
+    border-color: var(--cmd-accent);
+    color: #ffffff;
+  }
+
+  .cmd-btn-icon {
+    padding: 0.44rem 0.58rem;
+  }
+
+  .cmd-btn-badge {
+    font-family: var(--cmd-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.06rem 0.38rem;
+    border-radius: 4px;
+    background: var(--cmd-crimson);
+    color: #ffffff;
+    line-height: 1.3;
+  }
+
+  .cmd-spin {
+    animation: cmdRotate 0.75s linear infinite;
+  }
+  @keyframes cmdRotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* ── Executive KPI Matrix ── */
+  .cmd-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 0.9rem;
+  }
+
+  @media (max-width: 1199.98px) {
+    .cmd-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 575.98px) {
+    .cmd-kpi-grid { grid-template-columns: 1fr; }
+  }
+
+  .cmd-kpi-card {
+    background: var(--cmd-surface);
+    -webkit-backdrop-filter: var(--cmd-glass-blur);
+    backdrop-filter: var(--cmd-glass-blur);
+    border: 1px solid var(--cmd-glass-edge);
+    box-shadow: var(--cmd-glass-shadow);
+    border-radius: 12px;
+    padding: 1.05rem 1.2rem 0.9rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  }
+
+  .cmd-kpi-card:hover {
+    background: var(--cmd-surface-hover);
+    box-shadow: var(--cmd-glass-shadow-hover);
+    transform: translateY(-2px);
+  }
+
+  .cmd-kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .cmd-kpi-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.065em;
+    text-transform: uppercase;
+    color: var(--cmd-ink-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .cmd-kpi-index {
+    font-family: var(--cmd-mono);
+    font-size: 0.64rem;
+    color: var(--cmd-ink-muted);
+    opacity: 0.75;
+  }
+
+  .cmd-kpi-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    background: var(--cmd-surface-subtle);
+    border: 1px solid var(--cmd-border);
+    color: var(--kpi-accent, var(--cmd-ink));
+    flex-shrink: 0;
+  }
+
+  .cmd-kpi-value-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.7rem;
+  }
+
+  .cmd-kpi-value {
+    font-family: var(--cmd-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.56rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--cmd-ink);
+  }
+
+  .cmd-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    font-family: var(--cmd-mono);
+    font-size: 0.69rem;
+    font-weight: 600;
+    padding: 0.14rem 0.42rem;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .cmd-delta-up { background: var(--cmd-emerald-soft); color: var(--cmd-emerald); }
+  .cmd-delta-down { background: var(--cmd-crimson-soft); color: var(--cmd-crimson); }
+  .cmd-delta-neutral { background: var(--cmd-surface-subtle); color: var(--cmd-ink-muted); border: 1px solid var(--cmd-border); }
+  .cmd-delta-warn { background: var(--cmd-ochre-soft); color: var(--cmd-ochre); }
+
+  .cmd-kpi-foot {
+    padding-top: 0.58rem;
+    border-top: 1px solid var(--cmd-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    color: var(--cmd-ink-muted);
+  }
+
+  .cmd-kpi-foot strong {
+    font-family: var(--cmd-mono);
+    font-weight: 600;
+    color: var(--cmd-ink-secondary);
+  }
+
+  .cmd-inline-link {
+    color: var(--cmd-accent);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.72rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .cmd-inline-link:hover { text-decoration: underline; }
+
+  /* ── Live Operational Telemetry Strip (Frosted Glass) ── */
+  .cmd-telemetry-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: var(--cmd-surface);
+    -webkit-backdrop-filter: var(--cmd-glass-blur);
+    backdrop-filter: var(--cmd-glass-blur);
+    border: 1px solid var(--cmd-glass-edge);
+    box-shadow: var(--cmd-glass-shadow);
+    border-radius: 12px;
+    margin-bottom: 1.1rem;
     overflow: hidden;
   }
-  .stat-card:hover { transform: translateY(-4px); box-shadow: 0 0.4rem 1.4rem rgba(58,59,69,.18); }
-  .stat-card .card-body { padding: 1.2rem 1.4rem; }
-  .stat-card .label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-bottom: .25rem; }
-  .stat-card .value { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
-  .stat-card .icon-wrap { font-size: 2.4rem; opacity: .18; }
 
-  /* Chart Cards */
-  .chart-card {
-    border: none;
-    border-radius: 0.6rem;
-    box-shadow: 0 0.15rem 1rem rgba(58,59,69,.12);
+  @media (max-width: 1199.98px) {
+    .cmd-telemetry-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  .chart-card .card-header {
-    background: #fff;
-    border-bottom: 1px solid #e3e6f0;
+  @media (max-width: 575.98px) {
+    .cmd-telemetry-strip { grid-template-columns: 1fr; }
+  }
+
+  .cmd-tele-cell {
+    padding: 0.78rem 1.05rem;
+    border-right: 1px solid var(--cmd-border);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+  .cmd-tele-clickable {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  .cmd-tele-clickable:hover {
+    background: var(--cmd-surface-hover);
+  }
+  .shift-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 767.98px) {
+    .shift-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .shift-kpi-tile {
+    background: var(--cmd-surface-subtle);
+    border: 1px solid var(--cmd-border);
+    border-radius: 10px;
+    padding: 0.65rem 0.85rem;
+  }
+  .shift-kpi-lbl {
+    font-size: 0.66rem;
     font-weight: 600;
-    font-size: .88rem;
-    padding: .8rem 1.2rem;
-    border-radius: .6rem .6rem 0 0 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cmd-ink-muted);
   }
-  .chart-container {
+  .shift-kpi-num {
+    font-size: 1.18rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--cmd-ink);
+    margin-top: 2px;
+  }
+  .cmd-tele-cell:last-child { border-right: none; }
+
+  @media (max-width: 1199.98px) {
+    .cmd-tele-cell { border-bottom: 1px solid var(--cmd-border); }
+    .cmd-tele-cell:nth-child(2n) { border-right: none; }
+    .cmd-tele-cell:nth-last-child(-n+2) { border-bottom: none; }
+  }
+  @media (max-width: 575.98px) {
+    .cmd-tele-cell { border-right: none; border-bottom: 1px solid var(--cmd-border); }
+    .cmd-tele-cell:last-child { border-bottom: none; }
+  }
+
+  .cmd-tele-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .cmd-tele-title {
+    font-size: 0.67rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cmd-ink-muted);
+  }
+
+  .cmd-tele-main {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .cmd-tele-val {
+    font-family: var(--cmd-mono);
+    font-size: 1.04rem;
+    font-weight: 700;
+    color: var(--cmd-ink);
+  }
+
+  .cmd-tele-sub {
+    font-size: 0.71rem;
+    color: var(--cmd-ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cmd-status-pill {
+    font-family: var(--cmd-mono);
+    font-size: 0.63rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 0.12rem 0.42rem;
+    border-radius: 4px;
+    border: 1px solid transparent;
+  }
+  .cmd-pill-ok { background: var(--cmd-emerald-soft); color: var(--cmd-emerald); border-color: var(--cmd-emerald); }
+  .cmd-pill-warn { background: var(--cmd-ochre-soft); color: var(--cmd-ochre); border-color: var(--cmd-ochre); }
+  .cmd-pill-danger { background: var(--cmd-crimson-soft); color: var(--cmd-crimson); border-color: var(--cmd-crimson); }
+  .cmd-pill-muted { background: var(--cmd-surface-subtle); color: var(--cmd-ink-muted); border-color: var(--cmd-border); }
+
+  .cmd-progress-rail {
+    width: 100%;
+    height: 4px;
+    background: var(--cmd-border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+  .cmd-progress-fill {
+    height: 100%;
+    background: var(--cmd-emerald);
+    transition: width 0.35s ease;
+  }
+
+  /* ── Architectural Glass Panels (Charts & Tables) ── */
+  .cmd-panel {
+    background: var(--cmd-surface);
+    -webkit-backdrop-filter: var(--cmd-glass-blur);
+    backdrop-filter: var(--cmd-glass-blur);
+    border: 1px solid var(--cmd-glass-edge);
+    box-shadow: var(--cmd-glass-shadow);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    transition: box-shadow 0.18s ease;
+  }
+  .cmd-panel:hover {
+    box-shadow: var(--cmd-glass-shadow-hover);
+  }
+
+  .cmd-panel-header {
+    padding: 0.88rem 1.2rem;
+    border-bottom: 1px solid var(--cmd-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    background: transparent;
+  }
+
+  .cmd-panel-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+  }
+
+  .cmd-panel-kicker {
+    font-family: var(--cmd-mono);
+    font-size: 0.63rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cmd-ink-muted);
+  }
+
+  .cmd-panel-title {
+    font-size: 0.94rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--cmd-ink);
+    margin: 0;
+  }
+
+  .cmd-panel-body {
+    padding: 1rem 1.15rem;
+    flex: 1 1 auto;
+  }
+
+  /* Segmented Control (Flat) */
+  .cmd-seg {
+    display: inline-flex;
+    background: var(--cmd-surface-subtle);
+    border: 1px solid var(--cmd-border);
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .cmd-seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--cmd-ink-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.24rem 0.6rem;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .cmd-seg-btn.active {
+    background: var(--cmd-ink);
+    color: #ffffff;
+  }
+  [data-bs-theme="dark"] .cmd-seg-btn.active {
+    color: #080a0f;
+  }
+
+  /* Trend Inline Summary Bar */
+  .cmd-trend-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--cmd-border);
+    background: var(--cmd-surface-subtle);
+  }
+
+  .cmd-trend-stat {
+    padding: 0.55rem 1.15rem;
+    border-right: 1px solid var(--cmd-border);
+  }
+  .cmd-trend-stat:last-child { border-right: none; }
+
+  .cmd-trend-stat-lbl {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cmd-ink-muted);
+  }
+  .cmd-trend-stat-val {
+    font-family: var(--cmd-mono);
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--cmd-ink);
+  }
+
+  .cmd-chart-box {
     position: relative;
-    max-height: 280px;
-    padding: 1rem;
+    height: 255px;
+    width: 100%;
   }
-  .chart-container canvas { max-height: 260px; }
 
-  /* Table Card */
-  .table-card {
-    border: none;
-    border-radius: 0.6rem;
-    box-shadow: 0 0.15rem 1rem rgba(58,59,69,.12);
+  /* Category Doughnut + Precision Legend */
+  .cmd-cat-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    height: 100%;
   }
-  .table-card .card-header {
-    background: #fff;
-    border-bottom: 1px solid #e3e6f0;
+
+  .cmd-donut-wrap {
+    position: relative;
+    height: 172px;
+    width: 100%;
+  }
+
+  .cmd-donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .cmd-donut-total {
+    font-family: var(--cmd-mono);
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--cmd-ink);
+  }
+  .cmd-donut-sub {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cmd-ink-muted);
+    margin-top: 2px;
+  }
+
+  .cmd-cat-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+    border-top: 1px solid var(--cmd-border);
+    padding-top: 0.75rem;
+  }
+
+  .cmd-cat-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    font-size: 0.78rem;
+  }
+
+  .cmd-cat-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .cmd-cat-swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .cmd-cat-name {
+    color: var(--cmd-ink-secondary);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cmd-cat-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-family: var(--cmd-mono);
+    font-size: 0.76rem;
+    flex-shrink: 0;
+  }
+
+  .cmd-cat-cnt {
+    font-weight: 700;
+    color: var(--cmd-ink);
+  }
+  .cmd-cat-pct {
+    color: var(--cmd-ink-muted);
+    min-width: 38px;
+    text-align: right;
+  }
+
+  /* Ranked Referring Doctors Leaderboard (Zero Clipping, Pure Telemetry) */
+  .cmd-rank-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .cmd-rank-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+  }
+
+  .cmd-rank-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  .cmd-rank-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+
+  .cmd-rank-num {
+    font-family: var(--cmd-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    width: 24px;
+    height: 22px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--cmd-surface-subtle);
+    border: 1px solid var(--cmd-border);
+    color: var(--cmd-ink-muted);
+    flex-shrink: 0;
+  }
+  .cmd-rank-item:first-child .cmd-rank-num {
+    background: var(--cmd-ink);
+    border-color: var(--cmd-ink);
+    color: #ffffff;
+  }
+  [data-bs-theme="dark"] .cmd-rank-item:first-child .cmd-rank-num {
+    color: #080a0f;
+  }
+
+  .cmd-rank-name {
+    font-size: 0.83rem;
     font-weight: 600;
-    font-size: .88rem;
-    padding: .8rem 1.2rem;
-    border-radius: .6rem .6rem 0 0 !important;
+    color: var(--cmd-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .badge-paid { background: #d1fae5; color: #065f46; font-size: .72rem; font-weight: 700; padding: .25em .6em; border-radius: .35rem; }
-  .badge-due  { background: #fee2e2; color: #991b1b; font-size: .72rem; font-weight: 700; padding: .25em .6em; border-radius: .35rem; }
 
-  /* Skeleton */
-  .skeleton { background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: .4rem; }
-  @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
-  .skel-line { height: 1rem; margin-bottom: .5rem; }
-  .skel-val  { height: 2rem; width: 60%; }
+  .cmd-rank-metric {
+    font-family: var(--cmd-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--cmd-ink);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .cmd-rank-metric span {
+    font-weight: 500;
+    color: var(--cmd-ink-muted);
+    font-size: 0.7rem;
+    margin-left: 0.35rem;
+  }
 
-  /* Empty state */
-  .empty-state { text-align: center; padding: 2.5rem 1rem; color: #aaa; font-size: .9rem; }
-  .empty-state i { font-size: 2rem; display: block; margin-bottom: .5rem; }
+  .cmd-rank-bar-bg {
+    height: 6px;
+    width: 100%;
+    background: var(--cmd-surface-subtle);
+    border: 1px solid var(--cmd-border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .cmd-rank-bar-fill {
+    height: 100%;
+    background: var(--cmd-accent);
+    border-radius: 2px;
+  }
+  .cmd-rank-item:first-child .cmd-rank-bar-fill {
+    background: var(--cmd-ink);
+  }
+
+  /* Recent Bookings Executive Table */
+  .cmd-table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+  }
+
+  .cmd-table thead th {
+    font-family: var(--cmd-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cmd-ink-muted);
+    background: var(--cmd-surface-subtle);
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid var(--cmd-border);
+    white-space: nowrap;
+  }
+
+  .cmd-table tbody td {
+    padding: 0.68rem 0.9rem;
+    border-bottom: 1px solid var(--cmd-border);
+    vertical-align: middle;
+    font-size: 0.81rem;
+    color: var(--cmd-ink);
+  }
+
+  .cmd-table tbody tr:last-child td { border-bottom: none; }
+
+  .cmd-table tbody tr:hover td {
+    background: var(--cmd-surface-subtle);
+  }
+
+  .cmd-badge-paid {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-family: var(--cmd-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.16rem 0.48rem;
+    border-radius: 4px;
+    background: var(--cmd-emerald-soft);
+    color: var(--cmd-emerald);
+    border: 1px solid var(--cmd-emerald);
+  }
+
+  .cmd-badge-due {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-family: var(--cmd-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.16rem 0.48rem;
+    border-radius: 4px;
+    background: var(--cmd-crimson-soft);
+    color: var(--cmd-crimson);
+    border: 1px solid var(--cmd-crimson);
+  }
+
+  .cmd-tr-chip {
+    font-family: var(--cmd-mono);
+    font-size: 0.61rem;
+    font-weight: 700;
+    padding: 0.06rem 0.34rem;
+    border-radius: 3px;
+    margin-left: 0.35rem;
+    border: 1px solid var(--cmd-border-strong);
+    color: var(--cmd-ink-secondary);
+    background: var(--cmd-surface-subtle);
+  }
+
+  /* Flat Non-Gradient Loading Skeleton */
+  .cmd-skel {
+    background: var(--cmd-skel);
+    border-radius: 4px;
+    animation: cmdSkelPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes cmdSkelPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.42; }
+  }
+
+  .cmd-empty {
+    text-align: center;
+    padding: 2.2rem 1rem;
+    color: var(--cmd-ink-muted);
+    font-size: 0.82rem;
+  }
+  .cmd-empty i {
+    display: block;
+    font-size: 1.5rem;
+    margin-bottom: 0.45rem;
+    opacity: 0.65;
+  }
+
+  @media (max-width: 767.98px) {
+    .cmd-shell { padding: 0.75rem 0.75rem 1.5rem; }
+    .cmd-trend-stats { grid-template-columns: 1fr; }
+    .cmd-trend-stat { border-right: none; border-bottom: 1px solid var(--cmd-border); }
+    .cmd-trend-stat:last-child { border-bottom: none; }
+  }
 </style>
 {% endblock stylesheets %}
 
 {% block content %}{% endblock %}
 {% block user_page %}
-<div class="container-fluid px-3 px-md-4 py-3">
+<div class="cmd-shell">
 
-  <!-- Stat Cards -->
-  <div class="row g-3 mb-4" id="statRow">
-    {% for _ in range(4) %}
-    <div class="col-6 col-xl-3">
-      <div class="stat-card card h-100">
-        <div class="card-body">
-          <div class="skeleton skel-line" style="width:55%"></div>
-          <div class="skeleton skel-val mt-2"></div>
-        </div>
+  <!-- Command Masthead -->
+  <div class="cmd-masthead">
+    <div>
+      <div class="cmd-eyebrow-row">
+        <span class="cmd-live-tag"><span class="cmd-live-dot"></span>Live Telemetry</span>
+        <span class="cmd-branch-tag"><i class="bi bi-building"></i><span id="cmdBranchName">Loading branch…</span></span>
+        <span class="cmd-sync-stamp" id="cmdSyncStamp">Lab Day —</span>
       </div>
+      <h1 class="cmd-title">Executive Operations Console</h1>
+    </div>
+
+    <div class="cmd-actions">
+      <button type="button" class="cmd-btn cmd-btn-icon" id="btnCmdRefresh" title="Refresh live data">
+        <i class="bi bi-arrow-clockwise" id="cmdRefreshIcon"></i>
+      </button>
+      <button type="button" class="cmd-btn cmd-btn-primary" id="btnAdminDashAddFilms">
+        <i class="bi bi-plus-lg"></i>Add Films
+      </button>
+      <a href="{{ url_for('booking.view_films_inventory_audit') }}" class="cmd-btn">
+        <i class="bi bi-file-medical"></i>Films Inventory
+      </a>
+      <a href="{{ url_for('admin.view_approvals') }}" class="cmd-btn" id="cmdApprovalsBtn">
+        <i class="bi bi-shield-check"></i>Approvals
+        <span class="cmd-btn-badge d-none" id="cmdApprovalsBadge">0</span>
+      </a>
+      <a href="{{ url_for('admin.view_financials') }}" class="cmd-btn">
+        <i class="bi bi-bank"></i>Financials
+      </a>
+    </div>
+  </div>
+
+  <!-- Row 1: 4-Column Executive KPI Matrix -->
+  <div class="cmd-kpi-grid" id="statRow">
+    {% for _ in range(4) %}
+    <div class="cmd-kpi-card">
+      <div class="cmd-skel" style="height:12px; width:45%; margin-bottom:14px;"></div>
+      <div class="cmd-skel" style="height:28px; width:72%; margin-bottom:16px;"></div>
+      <div class="cmd-skel" style="height:11px; width:88%;"></div>
     </div>
     {% endfor %}
   </div>
 
-  <!-- Charts Row 1: Trend + Doughnut -->
-  <div class="row g-3 mb-4">
-    <div class="col-12 col-lg-8">
-      <div class="chart-card card h-100">
-        <div class="card-header">14-Day Collection Trend</div>
-        <div class="chart-container" id="trendWrap">
-          <canvas id="revenueProfitChart"></canvas>
-        </div>
+  <!-- Row 2: Operational Telemetry Strip -->
+  <div class="cmd-telemetry-strip" id="telemetryStrip">
+    <div class="cmd-tele-cell">
+      <div class="cmd-tele-top">
+        <span class="cmd-tele-title">Printer MRI Films</span>
+        <span class="cmd-status-pill cmd-pill-muted" id="teleFilmPill">—</span>
       </div>
+      <div class="cmd-tele-main">
+        <span class="cmd-tele-val" id="teleFilmVal">—</span>
+        <a href="{{ url_for('booking.view_films_inventory_audit') }}" class="cmd-inline-link">Audit <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="cmd-tele-sub">Active branch printer balance</div>
     </div>
-    <div class="col-12 col-lg-4">
-      <div class="chart-card card h-100">
-        <div class="card-header">Tests by Category (This Month)</div>
-        <div class="chart-container" id="catWrap">
-          <canvas id="salesCategoryChart"></canvas>
-        </div>
+
+    <div class="cmd-tele-cell">
+      <div class="cmd-tele-top">
+        <span class="cmd-tele-title">Pending Approvals</span>
+        <span class="cmd-status-pill cmd-pill-muted" id="teleApprPill">—</span>
       </div>
+      <div class="cmd-tele-main">
+        <span class="cmd-tele-val" id="teleApprVal">—</span>
+        <a href="{{ url_for('admin.view_approvals') }}" class="cmd-inline-link">Review <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="cmd-tele-sub" id="teleApprSub">Refunds · Inventory · Settlements</div>
+    </div>
+
+    <div class="cmd-tele-cell">
+      <div class="cmd-tele-top">
+        <span class="cmd-tele-title">Tech Queue (Today)</span>
+        <span class="cmd-status-pill cmd-pill-muted" id="teleTechPill">—</span>
+      </div>
+      <div class="cmd-tele-main">
+        <span class="cmd-tele-val" id="teleTechVal">—</span>
+        <span class="cmd-tele-sub" id="teleTechWait">Waiting: —</span>
+      </div>
+      <div class="cmd-progress-rail"><div class="cmd-progress-fill" id="teleTechBar" style="width:0%;"></div></div>
+    </div>
+
+    <div class="cmd-tele-cell cmd-tele-clickable" id="teleShiftCard" role="button" tabindex="0" title="Click to view today's and past days' staff shift attendance logs">
+      <div class="cmd-tele-top">
+        <span class="cmd-tele-title">Active Staff Shifts</span>
+        <span class="cmd-status-pill cmd-pill-muted" id="teleShiftPill">—</span>
+      </div>
+      <div class="cmd-tele-main">
+        <span class="cmd-tele-val" id="teleShiftVal">—</span>
+        <span class="cmd-inline-link">Attendance Log <i class="bi bi-arrow-right"></i></span>
+      </div>
+      <div class="cmd-tele-sub" id="teleShiftSub">Click to inspect sign-ins, sign-outs &amp; past days</div>
     </div>
   </div>
 
-  <!-- Charts Row 2: Top Doctors + Recent Bookings -->
-  <div class="row g-3 mb-2">
-    <div class="col-12 col-lg-5">
-      <div class="chart-card card h-100">
-        <div class="card-header">Top Referring Doctors (This Month)</div>
-        <div class="chart-container" id="doctorWrap">
-          <canvas id="userActivityChart"></canvas>
+  <!-- Row 3: 14-Day Collection Telemetry (8) + Tests by Category (4) -->
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-xl-8">
+      <div class="cmd-panel">
+        <div class="cmd-panel-header">
+          <div class="cmd-panel-title-wrap">
+            <span class="cmd-panel-kicker">Revenue Velocity · 14-Day Window</span>
+            <h2 class="cmd-panel-title">Collection &amp; Volume Trend</h2>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="cmd-seg" role="group" aria-label="Trend metric">
+              <button type="button" class="cmd-seg-btn active" data-trend-metric="amount">Collection (Rs.)</button>
+              <button type="button" class="cmd-seg-btn" data-trend-metric="bookings">Bookings</button>
+            </div>
+            <div class="cmd-seg" role="group" aria-label="Chart mode">
+              <button type="button" class="cmd-seg-btn active" data-trend-type="line" title="Line view"><i class="bi bi-graph-up"></i></button>
+              <button type="button" class="cmd-seg-btn" data-trend-type="bar" title="Bar view"><i class="bi bi-bar-chart"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cmd-trend-stats">
+          <div class="cmd-trend-stat">
+            <div class="cmd-trend-stat-lbl">14-Day Total</div>
+            <div class="cmd-trend-stat-val" id="trendTotalVal">—</div>
+          </div>
+          <div class="cmd-trend-stat">
+            <div class="cmd-trend-stat-lbl">Daily Average</div>
+            <div class="cmd-trend-stat-val" id="trendAvgVal">—</div>
+          </div>
+          <div class="cmd-trend-stat">
+            <div class="cmd-trend-stat-lbl">Peak Day</div>
+            <div class="cmd-trend-stat-val" id="trendPeakVal">—</div>
+          </div>
+        </div>
+
+        <div class="cmd-panel-body">
+          <div class="cmd-chart-box" id="trendWrap">
+            <canvas id="revenueProfitChart"></canvas>
+          </div>
         </div>
       </div>
     </div>
-    <div class="col-12 col-lg-7">
-      <div class="table-card card h-100">
-        <div class="card-header">Recent Bookings</div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-borderless table-hover mb-0 align-middle">
-              <thead class="table-light" style="font-size:.78rem;">
-                <tr>
-                  <th class="ps-3">Patient</th>
-                  <th>Amount</th>
-                  <th>Date</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="recentTbody">
-                <tr><td colspan="4" class="skeleton skel-line" style="height:2rem;"></td></tr>
-                <tr><td colspan="4" class="skeleton skel-line" style="height:2rem;"></td></tr>
-                <tr><td colspan="4" class="skeleton skel-line" style="height:2rem;"></td></tr>
-              </tbody>
-            </table>
+
+    <div class="col-12 col-xl-4">
+      <div class="cmd-panel">
+        <div class="cmd-panel-header">
+          <div class="cmd-panel-title-wrap">
+            <span class="cmd-panel-kicker">Modality Distribution · MTD</span>
+            <h2 class="cmd-panel-title">Tests by Category</h2>
+          </div>
+        </div>
+        <div class="cmd-panel-body">
+          <div class="cmd-cat-layout" id="catWrap">
+            <div class="cmd-donut-wrap">
+              <canvas id="salesCategoryChart"></canvas>
+              <div class="cmd-donut-center">
+                <span class="cmd-donut-total" id="catTotalNum">—</span>
+                <span class="cmd-donut-sub">Tests MTD</span>
+              </div>
+            </div>
+            <div class="cmd-cat-list" id="catLegendList"></div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- Row 4: Top Referring Doctors (5) + Recent Bookings Ledger (7) -->
+  <div class="row g-3">
+    <div class="col-12 col-xl-5">
+      <div class="cmd-panel">
+        <div class="cmd-panel-header">
+          <div class="cmd-panel-title-wrap">
+            <span class="cmd-panel-kicker">Referral Network · MTD</span>
+            <h2 class="cmd-panel-title">Top Referring Doctors</h2>
+          </div>
+          <a href="{{ url_for('reports.view_monthly_commission_sheet') }}" class="cmd-inline-link">Commission Sheet <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="cmd-panel-body" id="doctorWrap">
+          <div class="cmd-skel" style="height:18px; margin-bottom:14px;"></div>
+          <div class="cmd-skel" style="height:18px; width:82%; margin-bottom:14px;"></div>
+          <div class="cmd-skel" style="height:18px; width:65%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-7">
+      <div class="cmd-panel">
+        <div class="cmd-panel-header">
+          <div class="cmd-panel-title-wrap">
+            <span class="cmd-panel-kicker">Latest Ledger Activity</span>
+            <h2 class="cmd-panel-title">Recent Bookings</h2>
+          </div>
+          <a href="{{ url_for('booking.view_view_booking') }}" class="cmd-inline-link">View All Bookings <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="table-responsive">
+          <table class="cmd-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Patient</th>
+                <th class="text-center">Tests</th>
+                <th class="text-end">Amount</th>
+                <th>Date &amp; Time</th>
+                <th class="text-end">Status</th>
+              </tr>
+            </thead>
+            <tbody id="recentTbody">
+              <tr><td colspan="6"><div class="cmd-skel" style="height:22px;"></div></td></tr>
+              <tr><td colspan="6"><div class="cmd-skel" style="height:22px;"></div></td></tr>
+              <tr><td colspan="6"><div class="cmd-skel" style="height:22px;"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Admin-Only Staff Shifts Attendance & History Modal -->
+<div class="modal fade" id="adminStaffShiftsModal" tabindex="-1" aria-labelledby="adminStaffShiftsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-3 px-4">
+        <div>
+          <div style="font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:var(--cmd-ink-muted);">Admin Attendance Telemetry</div>
+          <h5 class="modal-title mb-0" id="adminStaffShiftsModalLabel">Staff Shift Logs &amp; Daily Duration</h5>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body px-4 py-3">
+        <!-- Date & Scope Controls -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="button" class="cmd-btn cmd-btn-icon" id="shiftPrevDayBtn" title="Previous day"><i class="bi bi-chevron-left"></i></button>
+            <input type="date" id="shiftDatePicker" class="form-control form-control-sm" style="width:155px; font-variant-numeric:tabular-nums;">
+            <button type="button" class="cmd-btn cmd-btn-icon" id="shiftNextDayBtn" title="Next day"><i class="bi bi-chevron-right"></i></button>
+            <button type="button" class="cmd-btn" id="shiftTodayBtn">Today</button>
+            <button type="button" class="cmd-btn" id="shiftYestBtn">Yesterday</button>
+          </div>
+          <div class="cmd-seg" role="group" aria-label="Shift Branch Scope">
+            <button type="button" class="cmd-seg-btn active" data-shift-scope="branch">Current Branch</button>
+            <button type="button" class="cmd-seg-btn" data-shift-scope="all">All Branches</button>
+          </div>
+        </div>
+
+        <!-- 4 Summary KPI Tiles -->
+        <div class="shift-kpi-grid">
+          <div class="shift-kpi-tile">
+            <div class="shift-kpi-lbl">Currently On Duty</div>
+            <div class="shift-kpi-num" id="shiftKpiActive" style="color:var(--cmd-emerald);">—</div>
+          </div>
+          <div class="shift-kpi-tile">
+            <div class="shift-kpi-lbl">Signed Out</div>
+            <div class="shift-kpi-num" id="shiftKpiClosed">—</div>
+          </div>
+          <div class="shift-kpi-tile">
+            <div class="shift-kpi-lbl">Staff Logged In</div>
+            <div class="shift-kpi-num" id="shiftKpiUnique">—</div>
+          </div>
+          <div class="shift-kpi-tile">
+            <div class="shift-kpi-lbl">Total Staff Hours</div>
+            <div class="shift-kpi-num" id="shiftKpiHours">—</div>
+          </div>
+        </div>
+
+        <!-- Shift Sessions Table -->
+        <div class="table-responsive" style="border:1px solid var(--cmd-border); border-radius:10px; overflow:hidden;">
+          <table class="cmd-table">
+            <thead>
+              <tr>
+                <th>Staff Member</th>
+                <th>Branch</th>
+                <th>Status</th>
+                <th>Signed In</th>
+                <th>Signed Out</th>
+                <th class="text-end">Shift Duration</th>
+                <th class="text-end">Day Total</th>
+              </tr>
+            </thead>
+            <tbody id="shiftLogsTbody">
+              <tr><td colspan="7" class="cmd-empty">Loading shift logs…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer py-2 px-4 d-flex justify-content-between align-items-center">
+        <span class="small text-muted" id="shiftModalMeta">Lab Day (08:00 AM – 04:00 AM+1)</span>
+        <button type="button" class="cmd-btn" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}
 
 {% block javascript %}
 <script>
 (function () {
-  var PALETTE = ['#4e73df','#1cc88a','#f6c23e','#e74a3b','#36b9cc','#858796'];
+  var CAT_COLORS = ['#0f172a', '#1d4ed8', '#047857', '#b45309', '#64748b', '#991b1b'];
+  var CAT_COLORS_DARK = ['#e2e8f0', '#60a5fa', '#34d399', '#fbbf24', '#94a3b8', '#f87171'];
 
-  function fmtMoney(n) {
-    return 'Rs. ' + Number(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  var lastPayload = null;
+  var trendChartInstance = null;
+  var catChartInstance = null;
+  var activeTrendMetric = 'amount';
+  var activeTrendType = 'line';
+
+  function isDark() {
+    return document.documentElement.getAttribute('data-bs-theme') === 'dark';
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtMoney(n, decimals) {
+    var d = typeof decimals === 'number' ? decimals : 0;
+    return 'Rs. ' + Number(n || 0).toLocaleString(undefined, {
+      minimumFractionDigits: d,
+      maximumFractionDigits: d
+    });
+  }
+
+  function fmtShortDate(iso) {
+    if (!iso) return '—';
+    var parts = String(iso).split('-');
+    if (parts.length !== 3) return iso;
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var mIdx = parseInt(parts[1], 10) - 1;
+    return parts[2] + ' ' + (months[mIdx] || parts[1]);
+  }
+
+  function renderMasthead(d) {
+    var brEl = document.getElementById('cmdBranchName');
+    var syncEl = document.getElementById('cmdSyncStamp');
+    if (brEl) brEl.textContent = d.branch_name || 'Active Branch';
+    if (syncEl) {
+      syncEl.textContent = 'Lab Day ' + (d.lab_day_label || '—') + '  ·  Synced ' + (d.synced_at || '—');
+    }
+
+    var appr = d.pending_approvals || {};
+    var apprTotal = Number(appr.total || 0);
+    var badge = document.getElementById('cmdApprovalsBadge');
+    if (badge) {
+      if (apprTotal > 0) {
+        badge.textContent = apprTotal;
+        badge.classList.remove('d-none');
+      } else {
+        badge.classList.add('d-none');
+      }
+    }
+    if (typeof window.refreshGlobalApprovalsBadge === 'function') {
+      window.refreshGlobalApprovalsBadge(apprTotal);
+    }
   }
 
   function renderStatCards(d) {
+    var colDeltaHtml = '<span class="cmd-delta cmd-delta-neutral">No prior day</span>';
+    if (d.collection_delta_pct !== null && d.collection_delta_pct !== undefined) {
+      var pct = Number(d.collection_delta_pct);
+      if (pct > 0) {
+        colDeltaHtml = '<span class="cmd-delta cmd-delta-up"><i class="bi bi-arrow-up-right"></i>+' + pct.toFixed(1) + '% vs yest</span>';
+      } else if (pct < 0) {
+        colDeltaHtml = '<span class="cmd-delta cmd-delta-down"><i class="bi bi-arrow-down-right"></i>' + pct.toFixed(1) + '% vs yest</span>';
+      } else {
+        colDeltaHtml = '<span class="cmd-delta cmd-delta-neutral">0.0% vs yest</span>';
+      }
+    }
+
+    var bkDelta = Number(d.bookings_delta || 0);
+    var bkDeltaHtml = bkDelta > 0
+      ? '<span class="cmd-delta cmd-delta-up">+' + bkDelta + ' vs yest</span>'
+      : (bkDelta < 0
+        ? '<span class="cmd-delta cmd-delta-down">' + bkDelta + ' vs yest</span>'
+        : '<span class="cmd-delta cmd-delta-neutral">Flat vs yest</span>');
+
+    var dueCnt = Number(d.due_cases_count || 0);
+    var dueDeltaHtml = dueCnt > 0
+      ? '<span class="cmd-delta cmd-delta-down">' + dueCnt + ' open case' + (dueCnt === 1 ? '' : 's') + '</span>'
+      : '<span class="cmd-delta cmd-delta-up">All settled</span>';
+
+    var expRatio = Number(d.expense_ratio_pct || 0);
+    var expDeltaHtml = '<span class="cmd-delta ' + (expRatio > 50 ? 'cmd-delta-warn' : 'cmd-delta-neutral') + '">' + expRatio.toFixed(1) + '% of MTD rev</span>';
+
+    var netCash = Number(d.month_net_cash || 0);
+    var netColor = netCash >= 0 ? 'var(--cmd-emerald)' : 'var(--cmd-crimson)';
+
     var cards = [
-      {label: "Today's Collection",    value: fmtMoney(d.todays_collection), color: '#4e73df', icon: 'bi-cash-stack'},
-      {label: "Today's Bookings",      value: d.todays_bookings,             color: '#1cc88a', icon: 'bi-clipboard2-pulse'},
-      {label: 'Outstanding Due',       value: fmtMoney(d.total_due),         color: '#e74a3b', icon: 'bi-exclamation-triangle'},
-      {label: "This Month's Expenses", value: fmtMoney(d.month_expenses),    color: '#f6c23e', icon: 'bi-receipt'}
+      {
+        idx: '01',
+        label: "Today's Collection",
+        value: fmtMoney(d.todays_collection, 0),
+        delta: colDeltaHtml,
+        accent: 'var(--cmd-accent)',
+        icon: 'bi-cash-stack',
+        footLeft: 'MTD: <strong>' + fmtMoney(d.month_collection, 0) + '</strong>',
+        footRight: 'Avg: <strong>' + fmtMoney(d.avg_ticket_today, 0) + '</strong>'
+      },
+      {
+        idx: '02',
+        label: "Today's Bookings",
+        value: Number(d.todays_bookings || 0).toLocaleString(),
+        delta: bkDeltaHtml,
+        accent: 'var(--cmd-emerald)',
+        icon: 'bi-clipboard2-pulse',
+        footLeft: 'MTD Cases: <strong>' + Number(d.month_bookings_count || 0).toLocaleString() + '</strong>',
+        footRight: 'Appts Today: <strong>' + Number(d.today_appointments || 0) + '</strong>'
+      },
+      {
+        idx: '03',
+        label: 'Outstanding Dues',
+        value: fmtMoney(d.total_due, 0),
+        delta: dueDeltaHtml,
+        accent: 'var(--cmd-crimson)',
+        icon: 'bi-exclamation-diamond',
+        footLeft: 'Collectible at branch',
+        footRight: '<a href="/booking/view_dues" class="cmd-inline-link">Dues Ledger <i class="bi bi-arrow-right"></i></a>'
+      },
+      {
+        idx: '04',
+        label: "This Month's Expenses",
+        value: fmtMoney(d.month_expenses, 0),
+        delta: expDeltaHtml,
+        accent: 'var(--cmd-ochre)',
+        icon: 'bi-receipt-cutoff',
+        footLeft: 'MTD Net Cash',
+        footRight: '<strong style="color:' + netColor + ';">' + fmtMoney(netCash, 0) + '</strong>'
+      }
     ];
+
     var row = document.getElementById('statRow');
-    row.innerHTML = cards.map(function(c) {
-      return '<div class="col-6 col-xl-3">' +
-        '<div class="stat-card card h-100" style="border-left:4px solid ' + c.color + '">' +
-        '<div class="card-body d-flex justify-content-between align-items-center">' +
-        '<div><div class="label" style="color:' + c.color + '">' + c.label + '</div>' +
-        '<div class="value">' + c.value + '</div></div>' +
-        '<i class="bi ' + c.icon + ' icon-wrap" style="color:' + c.color + '"></i>' +
-        '</div></div></div>';
+    row.innerHTML = cards.map(function (c) {
+      return '<div class="cmd-kpi-card" style="--kpi-accent:' + c.accent + ';">' +
+        '<div>' +
+          '<div class="cmd-kpi-head">' +
+            '<span class="cmd-kpi-label"><span class="cmd-kpi-index">' + c.idx + '</span>' + c.label + '</span>' +
+            '<span class="cmd-kpi-icon"><i class="bi ' + c.icon + '"></i></span>' +
+          '</div>' +
+          '<div class="cmd-kpi-value-row">' +
+            '<div class="cmd-kpi-value">' + c.value + '</div>' +
+            c.delta +
+          '</div>' +
+        '</div>' +
+        '<div class="cmd-kpi-foot">' +
+          '<span>' + c.footLeft + '</span>' +
+          '<span>' + c.footRight + '</span>' +
+        '</div>' +
+      '</div>';
     }).join('');
   }
 
-  function renderTrendChart(trend) {
+  function renderTelemetryStrip(d) {
+    // 1. Printer Films
+    var films = Number(d.films_balance || 0);
+    var filmVal = document.getElementById('teleFilmVal');
+    var filmPill = document.getElementById('teleFilmPill');
+    if (filmVal) filmVal.textContent = films.toLocaleString() + ' sheets';
+    if (filmPill) {
+      if (films < 30) {
+        filmPill.className = 'cmd-status-pill cmd-pill-danger';
+        filmPill.textContent = 'Critical';
+      } else if (films < 100) {
+        filmPill.className = 'cmd-status-pill cmd-pill-warn';
+        filmPill.textContent = 'Low Stock';
+      } else {
+        filmPill.className = 'cmd-status-pill cmd-pill-ok';
+        filmPill.textContent = 'Optimal';
+      }
+    }
+
+    // 2. Pending Approvals
+    var appr = d.pending_approvals || { refund_requests: 0, inventory_out: 0, settlements: 0, total: 0 };
+    var apprTotal = Number(appr.total || 0);
+    document.getElementById('teleApprVal').textContent = apprTotal + ' pending';
+    var apprPill = document.getElementById('teleApprPill');
+    apprPill.className = 'cmd-status-pill ' + (apprTotal > 0 ? 'cmd-pill-warn' : 'cmd-pill-ok');
+    apprPill.textContent = apprTotal > 0 ? 'Action Needed' : 'Clear';
+    document.getElementById('teleApprSub').textContent =
+      (appr.refund_requests || 0) + ' Refunds · ' +
+      (appr.inventory_out || 0) + ' Inventory · ' +
+      (appr.settlements || 0) + ' Settlements';
+
+    // 3. Technician Queue
+    var tq = d.tech_queue || { attended: 0, waiting: 0, total: 0 };
+    var pct = tq.total > 0 ? Math.round((tq.attended / tq.total) * 100) : 0;
+    document.getElementById('teleTechVal').textContent = tq.attended + ' / ' + tq.total + ' Attended';
+    document.getElementById('teleTechWait').textContent = 'Waiting: ' + tq.waiting;
+    var techPill = document.getElementById('teleTechPill');
+    techPill.className = 'cmd-status-pill ' + (tq.waiting > 0 ? 'cmd-pill-warn' : 'cmd-pill-ok');
+    techPill.textContent = tq.total > 0 ? (pct + '% Done') : 'Idle';
+    document.getElementById('teleTechBar').style.width = pct + '%';
+
+    // 4. Active Shifts
+    var shifts = Number(d.active_shifts_count || 0);
+    document.getElementById('teleShiftVal').textContent = shifts + ' On Duty';
+    var shiftPill = document.getElementById('teleShiftPill');
+    shiftPill.className = 'cmd-status-pill ' + (shifts > 0 ? 'cmd-pill-ok' : 'cmd-pill-muted');
+    shiftPill.textContent = shifts > 0 ? 'Active' : 'Off Shift';
+    document.getElementById('teleShiftSub').textContent = (d.branch_name || 'Branch') + ' counter staff';
+  }
+
+  function renderTrendChart(d) {
+    var trend = (d && d.trend) || [];
+    var summary = (d && d.trend_summary) || {};
     var wrap = document.getElementById('trendWrap');
-    if (!trend || trend.length === 0) {
-      wrap.innerHTML = '<div class="empty-state"><i class="bi bi-bar-chart-line"></i>No trend data yet</div>';
+
+    // Update 3-stat strip
+    if (activeTrendMetric === 'amount') {
+      document.getElementById('trendTotalVal').textContent = fmtMoney(summary.total_14d || 0, 0);
+      document.getElementById('trendAvgVal').textContent = fmtMoney(summary.avg_14d || 0, 0);
+      document.getElementById('trendPeakVal').textContent = summary.peak_day
+        ? (fmtMoney(summary.peak_day.amount, 0) + ' (' + fmtShortDate(summary.peak_day.date) + ')')
+        : '—';
+    } else {
+      var totalB = trend.reduce(function (acc, r) { return acc + Number(r.bookings || 0); }, 0);
+      var avgB = trend.length ? (totalB / trend.length) : 0;
+      var peakB = trend.reduce(function (best, r) { return (!best || (r.bookings || 0) > (best.bookings || 0)) ? r : best; }, null);
+      document.getElementById('trendTotalVal').textContent = totalB.toLocaleString() + ' cases';
+      document.getElementById('trendAvgVal').textContent = avgB.toFixed(1) + ' / day';
+      document.getElementById('trendPeakVal').textContent = peakB
+        ? (peakB.bookings + ' (' + fmtShortDate(peakB.date) + ')')
+        : '—';
+    }
+
+    if (trendChartInstance) {
+      trendChartInstance.destroy();
+      trendChartInstance = null;
+    }
+
+    if (!trend.length) {
+      wrap.innerHTML = '<div class="cmd-empty"><i class="bi bi-bar-chart-line"></i>No collection telemetry in the last 14 days</div>';
       return;
     }
+
     wrap.innerHTML = '<canvas id="revenueProfitChart"></canvas>';
-    new Chart(document.getElementById('revenueProfitChart'), {
-      type: 'line',
+    var dark = isDark();
+    var lineColor = activeTrendMetric === 'amount'
+      ? (dark ? '#60a5fa' : '#1d4ed8')
+      : (dark ? '#34d399' : '#047857');
+    var fillColor = activeTrendMetric === 'amount'
+      ? (dark ? 'rgba(96, 165, 250, 0.10)' : 'rgba(29, 78, 216, 0.07)')
+      : (dark ? 'rgba(52, 211, 153, 0.12)' : 'rgba(4, 120, 87, 0.08)');
+    var gridColor = dark ? '#1f2633' : '#edf0f5';
+    var tickColor = dark ? '#8b98ad' : '#64748b';
+    var avgLineColor = dark ? '#475569' : '#94a3b8';
+
+    var values = trend.map(function (r) {
+      return activeTrendMetric === 'amount' ? Number(r.amount || 0) : Number(r.bookings || 0);
+    });
+    var avgVal = values.length ? values.reduce(function (a, b) { return a + b; }, 0) / values.length : 0;
+
+    var avgReferencePlugin = {
+      id: 'cmdAvgLine',
+      afterDatasetsDraw: function (chart) {
+        if (!values.length || avgVal <= 0) return;
+        var yScale = chart.scales.y;
+        var area = chart.chartArea;
+        if (!yScale || !area) return;
+        var yPos = yScale.getPixelForValue(avgVal);
+        if (yPos < area.top || yPos > area.bottom) return;
+        var ctx = chart.ctx;
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = avgLineColor;
+        ctx.beginPath();
+        ctx.moveTo(area.left, yPos);
+        ctx.lineTo(area.right, yPos);
+        ctx.stroke();
+        ctx.fillStyle = tickColor;
+        ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('AVG', area.right - 4, yPos - 4);
+        ctx.restore();
+      }
+    };
+
+    trendChartInstance = new Chart(document.getElementById('revenueProfitChart'), {
+      type: activeTrendType,
       data: {
-        labels: trend.map(function(r){ return r.date; }),
+        labels: trend.map(function (r) { return fmtShortDate(r.date); }),
         datasets: [{
-          label: 'Collection (Rs.)',
-          data: trend.map(function(r){ return r.amount; }),
-          borderColor: '#4e73df',
-          backgroundColor: 'rgba(78,115,223,0.1)',
-          fill: true,
-          tension: 0.35,
-          pointRadius: 4,
-          pointHoverRadius: 6
+          label: activeTrendMetric === 'amount' ? 'Collection' : 'Bookings',
+          data: values,
+          borderColor: lineColor,
+          backgroundColor: activeTrendType === 'bar' ? lineColor : fillColor,
+          fill: activeTrendType === 'line',
+          borderWidth: activeTrendType === 'line' ? 2 : 0,
+          borderRadius: activeTrendType === 'bar' ? 4 : 0,
+          maxBarThickness: 28,
+          tension: 0.25,
+          pointRadius: 3.5,
+          pointHoverRadius: 5.5,
+          pointBackgroundColor: dark ? '#11151d' : '#ffffff',
+          pointBorderColor: lineColor,
+          pointBorderWidth: 2
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: dark ? '#0a0c10' : '#0f172a',
+            titleColor: '#f8fafc',
+            bodyColor: '#e2e8f0',
+            borderColor: dark ? '#2d3748' : '#1e293b',
+            borderWidth: 1,
+            cornerRadius: 8,
+            padding: 10,
+            titleFont: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '600' },
+            bodyFont: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
+            callbacks: {
+              label: function (ctx) {
+                var row = trend[ctx.dataIndex] || {};
+                if (activeTrendMetric === 'amount') {
+                  return ' Collection: ' + fmtMoney(row.amount || 0, 0) + '  (' + (row.bookings || 0) + ' cases)';
+                }
+                return ' Bookings: ' + (row.bookings || 0) + '  (' + fmtMoney(row.amount || 0, 0) + ')';
+              }
+            }
+          }
+        },
         scales: {
-          y: { beginAtZero: true, ticks: { callback: function(v){ return 'Rs.' + v.toLocaleString(); } } }
+          x: {
+            grid: { display: false },
+            border: { color: gridColor },
+            ticks: { color: tickColor, font: { family: 'Plus Jakarta Sans, sans-serif', size: 10.5 } }
+          },
+          y: {
+            beginAtZero: true,
+            grid: { color: gridColor },
+            border: { display: false },
+            ticks: {
+              color: tickColor,
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 10.5 },
+              callback: function (v) {
+                if (activeTrendMetric === 'amount') {
+                  if (v >= 1000) return 'Rs.' + (v / 1000).toFixed(v % 1000 === 0 ? 0 : 1) + 'k';
+                  return 'Rs.' + v;
+                }
+                return Number.isInteger(v) ? v : '';
+              }
+            }
+          }
         }
-      }
+      },
+      plugins: [avgReferencePlugin]
     });
   }
 
   function renderCategoryChart(categories) {
     var wrap = document.getElementById('catWrap');
-    if (!categories || categories.length === 0) {
-      wrap.innerHTML = '<div class="empty-state"><i class="bi bi-pie-chart"></i>No category data yet</div>';
+    if (catChartInstance) {
+      catChartInstance.destroy();
+      catChartInstance = null;
+    }
+
+    if (!categories || !categories.length) {
+      wrap.innerHTML = '<div class="cmd-empty"><i class="bi bi-pie-chart"></i>No test category data this month</div>';
       return;
     }
-    wrap.innerHTML = '<canvas id="salesCategoryChart"></canvas>';
-    new Chart(document.getElementById('salesCategoryChart'), {
+
+    var total = categories.reduce(function (s, c) { return s + Number(c.count || 0); }, 0);
+    var palette = isDark() ? CAT_COLORS_DARK : CAT_COLORS;
+
+    wrap.innerHTML =
+      '<div class="cmd-donut-wrap">' +
+        '<canvas id="salesCategoryChart"></canvas>' +
+        '<div class="cmd-donut-center">' +
+          '<span class="cmd-donut-total">' + total.toLocaleString() + '</span>' +
+          '<span class="cmd-donut-sub">Tests MTD</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="cmd-cat-list">' +
+        categories.map(function (c, i) {
+          var clr = palette[i % palette.length];
+          var pct = total > 0 ? ((c.count / total) * 100).toFixed(1) : '0.0';
+          return '<div class="cmd-cat-row">' +
+            '<span class="cmd-cat-left">' +
+              '<span class="cmd-cat-swatch" style="background:' + clr + ';"></span>' +
+              '<span class="cmd-cat-name">' + esc(c.label) + '</span>' +
+            '</span>' +
+            '<span class="cmd-cat-right">' +
+              '<span class="cmd-cat-cnt">' + Number(c.count || 0).toLocaleString() + '</span>' +
+              '<span class="cmd-cat-pct">' + pct + '%</span>' +
+            '</span>' +
+          '</div>';
+        }).join('') +
+      '</div>';
+
+    catChartInstance = new Chart(document.getElementById('salesCategoryChart'), {
       type: 'doughnut',
       data: {
-        labels: categories.map(function(c){ return c.label; }),
+        labels: categories.map(function (c) { return c.label; }),
         datasets: [{
-          data: categories.map(function(c){ return c.count; }),
-          backgroundColor: PALETTE,
+          data: categories.map(function (c) { return c.count; }),
+          backgroundColor: categories.map(function (_, i) { return palette[i % palette.length]; }),
           borderWidth: 2,
-          borderColor: '#fff',
-          hoverOffset: 8
+          borderColor: isDark() ? '#11151d' : '#ffffff',
+          hoverOffset: 4
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '65%',
-        plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+        cutout: '74%',
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: isDark() ? '#0a0c10' : '#0f172a',
+            cornerRadius: 8,
+            padding: 8,
+            bodyFont: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
+            callbacks: {
+              label: function (ctx) {
+                var val = Number(ctx.raw || 0);
+                var p = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+                return ' ' + ctx.label + ': ' + val + ' (' + p + '%)';
+              }
+            }
+          }
+        }
       }
     });
   }
 
-  function renderDoctorsChart(doctors) {
+  function renderDoctorsRank(doctors) {
     var wrap = document.getElementById('doctorWrap');
-    if (!doctors || doctors.length === 0) {
-      wrap.innerHTML = '<div class="empty-state"><i class="bi bi-person-badge"></i>No referral data yet</div>';
+    if (!doctors || !doctors.length) {
+      wrap.innerHTML = '<div class="cmd-empty"><i class="bi bi-person-badge"></i>No referral data recorded this month</div>';
       return;
     }
-    wrap.innerHTML = '<canvas id="userActivityChart"></canvas>';
-    new Chart(document.getElementById('userActivityChart'), {
-      type: 'bar',
-      data: {
-        labels: doctors.map(function(d){ return d.name; }),
-        datasets: [{
-          label: 'Referrals',
-          data: doctors.map(function(d){ return d.count; }),
-          backgroundColor: PALETTE.slice(0, doctors.length),
-          borderRadius: 4
-        }]
-      },
-      options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
-      }
-    });
+
+    var maxCnt = Math.max.apply(null, doctors.map(function (d) { return Number(d.count || 0); })) || 1;
+    var sumCnt = doctors.reduce(function (s, d) { return s + Number(d.count || 0); }, 0) || 1;
+
+    wrap.innerHTML = '<div class="cmd-rank-list">' + doctors.map(function (doc, idx) {
+      var cnt = Number(doc.count || 0);
+      var barW = Math.max(6, Math.round((cnt / maxCnt) * 100));
+      var sharePct = ((cnt / sumCnt) * 100).toFixed(0);
+      var rankStr = '0' + (idx + 1);
+      return '<div class="cmd-rank-item">' +
+        '<div class="cmd-rank-top">' +
+          '<span class="cmd-rank-left">' +
+            '<span class="cmd-rank-num">' + rankStr + '</span>' +
+            '<span class="cmd-rank-name" title="' + esc(doc.name) + '">' + esc(doc.name) + '</span>' +
+          '</span>' +
+          '<span class="cmd-rank-metric">' + cnt + '<span>(' + sharePct + '%)</span></span>' +
+        '</div>' +
+        '<div class="cmd-rank-bar-bg"><div class="cmd-rank-bar-fill" style="width:' + barW + '%;"></div></div>' +
+      '</div>';
+    }).join('') + '</div>';
   }
 
   function renderRecentBookings(bookings) {
     var tbody = document.getElementById('recentTbody');
-    if (!bookings || bookings.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="empty-state"><i class="bi bi-inbox"></i>No recent bookings</td></tr>';
+    if (!bookings || !bookings.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="cmd-empty"><i class="bi bi-inbox"></i>No recent bookings for this branch</td></tr>';
       return;
     }
-    tbody.innerHTML = bookings.map(function(b) {
-      var badgeClass = b.status === 'Paid' ? 'badge-paid' : 'badge-due';
-      return '<tr style="font-size:.83rem;">' +
-        '<td class="ps-3 fw-semibold">' + b.patient + '</td>' +
-        '<td>' + fmtMoney(b.amount) + '</td>' +
-        '<td class="text-muted">' + b.date + '</td>' +
-        '<td><span class="' + badgeClass + '">' + b.status + '</span></td>' +
-        '</tr>';
+
+    tbody.innerHTML = bookings.map(function (b) {
+      var badge = b.status === 'Paid'
+        ? '<span class="cmd-badge-paid">Paid</span>'
+        : '<span class="cmd-badge-due">Due</span>';
+      var trChip = b.is_transferred_in
+        ? '<span class="cmd-tr-chip">TR-IN</span>'
+        : (b.is_transferred_out ? '<span class="cmd-tr-chip">TR-OUT</span>' : '');
+      var dueNote = (b.due_amount && Number(b.due_amount) > 0)
+        ? '<div class="cmd-mono" style="font-size:0.68rem; color:var(--cmd-crimson);">Due ' + fmtMoney(b.due_amount, 0) + '</div>'
+        : '';
+      var mrSub = b.mr_no
+        ? '<div class="cmd-mono" style="font-size:0.68rem; color:var(--cmd-ink-muted);">MR ' + esc(b.mr_no) + '</div>'
+        : '';
+
+      return '<tr>' +
+        '<td class="cmd-mono fw-semibold" style="font-size:0.78rem;">#' + esc(b.booking_id || '—') + '</td>' +
+        '<td>' +
+          '<div class="fw-semibold">' + esc(b.patient) + trChip + '</div>' +
+          mrSub +
+        '</td>' +
+        '<td class="text-center cmd-mono" style="font-size:0.78rem;">' + Number(b.tests_count || 0) + '</td>' +
+        '<td class="text-end">' +
+          '<div class="cmd-mono fw-semibold">' + fmtMoney(b.amount, 0) + '</div>' +
+          dueNote +
+        '</td>' +
+        '<td>' +
+          '<div class="cmd-mono" style="font-size:0.75rem;">' + esc(b.date) + '</div>' +
+          (b.time ? '<div class="cmd-mono" style="font-size:0.68rem; color:var(--cmd-ink-muted);">' + esc(b.time) + '</div>' : '') +
+        '</td>' +
+        '<td class="text-end">' + badge + '</td>' +
+      '</tr>';
     }).join('');
   }
 
-  /* Fetch & Render */
-  fetch('/admin/dashboard/summary')
-    .then(function(r) {
-      if (!r.ok) throw new Error('Network response was not ok');
-      return r.json();
-    })
-    .then(function(d) {
-      renderStatCards(d);
-      renderTrendChart(d.trend);
-      renderCategoryChart(d.categories);
-      renderDoctorsChart(d.top_doctors);
-      renderRecentBookings(d.recent_bookings);
-    })
-    .catch(function(err) {
-      console.error('Dashboard fetch failed:', err);
-      document.getElementById('statRow').innerHTML =
-        '<div class="col-12"><div class="alert alert-danger">Failed to load dashboard data. Please refresh.</div></div>';
+  function renderAll(d) {
+    lastPayload = d;
+    renderMasthead(d);
+    renderStatCards(d);
+    renderTelemetryStrip(d);
+    renderTrendChart(d);
+    renderCategoryChart(d.categories);
+    renderDoctorsRank(d.top_doctors);
+    renderRecentBookings(d.recent_bookings);
+  }
+
+  function fetchDashboard(spinBtn) {
+    var icon = document.getElementById('cmdRefreshIcon');
+    if (spinBtn && icon) icon.classList.add('cmd-spin');
+    return fetch('/admin/dashboard/summary')
+      .then(function (r) {
+        if (!r.ok) throw new Error('Network response was not ok');
+        return r.json();
+      })
+      .then(function (d) {
+        renderAll(d);
+      })
+      .catch(function (err) {
+        console.error('Dashboard fetch failed:', err);
+        document.getElementById('statRow').innerHTML =
+          '<div style="grid-column:1/-1;"><div class="alert alert-danger mb-0">Failed to load dashboard telemetry. Please refresh.</div></div>';
+      })
+      .finally(function () {
+        if (icon) icon.classList.remove('cmd-spin');
+      });
+  }
+
+  // Segmented toggle handlers for 14-day trend
+  document.querySelectorAll('[data-trend-metric]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var m = this.getAttribute('data-trend-metric');
+      if (m === activeTrendMetric) return;
+      activeTrendMetric = m;
+      document.querySelectorAll('[data-trend-metric]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      if (lastPayload) renderTrendChart(lastPayload);
     });
+  });
+
+  document.querySelectorAll('[data-trend-type]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var t = this.getAttribute('data-trend-type');
+      if (t === activeTrendType) return;
+      activeTrendType = t;
+      document.querySelectorAll('[data-trend-type]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      if (lastPayload) renderTrendChart(lastPayload);
+    });
+  });
+
+  // Live refresh button
+  var btnRef = document.getElementById('btnCmdRefresh');
+  if (btnRef) {
+    btnRef.addEventListener('click', function () { fetchDashboard(true); });
+  }
+
+  // Re-theme Chart.js seamlessly when Dark Mode toggles
+  var themeObs = new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      if (muts[i].attributeName === 'data-bs-theme' && lastPayload) {
+        renderTrendChart(lastPayload);
+        renderCategoryChart(lastPayload.categories);
+        break;
+      }
+    }
+  });
+  themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+
+  // Initial load
+  fetchDashboard(false);
+
+  // ---------------------------------------------------------
+  // Admin-Only Staff Shift Attendance & Past Days Log Modal
+  // ---------------------------------------------------------
+  var shiftScope = 'branch';
+  var shiftTodayDate = null;
+  var shiftCurrentDate = null;
+
+  function addDaysIso(isoStr, delta) {
+    var parts = String(isoStr || '').split('-');
+    if (parts.length !== 3) return isoStr;
+    var dt = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
+    dt.setUTCDate(dt.getUTCDate() + delta);
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function loadAdminStaffShifts(dateStr) {
+    var tbody = document.getElementById('shiftLogsTbody');
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="7" class="cmd-empty"><i class="bi bi-arrow-clockwise cmd-spin"></i>Loading shift logs…</td></tr>';
+    }
+    var params = new URLSearchParams();
+    if (dateStr) params.set('date', dateStr);
+    params.set('scope', shiftScope);
+
+    fetch('/admin/api/staff-shifts?' + params.toString())
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        shiftTodayDate = d.today_date;
+        shiftCurrentDate = d.selected_date;
+
+        var picker = document.getElementById('shiftDatePicker');
+        if (picker) {
+          picker.value = d.selected_date || '';
+          picker.max = d.today_date || '';
+        }
+        var nextBtn = document.getElementById('shiftNextDayBtn');
+        if (nextBtn) {
+          nextBtn.disabled = Boolean(d.is_today);
+          nextBtn.style.opacity = d.is_today ? '0.45' : '1';
+        }
+
+        var sum = d.summary || {};
+        document.getElementById('shiftKpiActive').textContent = Number(sum.active_now || 0);
+        document.getElementById('shiftKpiClosed').textContent = Number(sum.signed_out || 0);
+        document.getElementById('shiftKpiUnique').textContent = Number(sum.unique_staff || 0);
+        document.getElementById('shiftKpiHours').textContent = sum.total_hours_label || '0m';
+        document.getElementById('shiftModalMeta').textContent =
+          'Lab Day: ' + (d.selected_date_label || d.selected_date) +
+          ' (08:00 AM – 04:00 AM+1)  ·  ' + (d.scope === 'all' ? 'All Branches' : (lastPayload && lastPayload.branch_name ? lastPayload.branch_name : 'Current Branch'));
+
+        var rows = d.shifts || [];
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="cmd-empty"><i class="bi bi-calendar-x"></i>No staff shift records found for ' + esc(d.selected_date_label || d.selected_date) + '</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows.map(function (s) {
+          var statusBadge = s.is_active
+            ? '<span class="cmd-badge-paid"><span class="cmd-live-dot" style="width:5px;height:5px;"></span>On Duty</span>'
+            : '<span class="cmd-status-pill cmd-pill-muted">Signed Out</span>';
+          var outCell = s.is_active
+            ? '<span style="color:var(--cmd-emerald); font-weight:600; font-size:0.78rem;">Still Active</span>'
+            : '<div class="cmd-mono" style="font-size:0.78rem;">' + esc(s.signed_out_time || '—') + '</div>' +
+              (s.signed_out_date && s.signed_out_date !== s.signed_in_date
+                ? '<div class="cmd-mono" style="font-size:0.68rem; color:var(--cmd-ink-muted);">' + esc(s.signed_out_date) + '</div>'
+                : '');
+          return '<tr>' +
+            '<td>' +
+              '<div class="fw-semibold">' + esc(s.staff_name) + '</div>' +
+              (s.staff_email ? '<div style="font-size:0.72rem; color:var(--cmd-ink-muted);">' + esc(s.staff_email) + '</div>' : '') +
+            '</td>' +
+            '<td style="font-size:0.78rem; color:var(--cmd-ink-secondary);">' + esc(s.branch_name) + '</td>' +
+            '<td>' + statusBadge + '</td>' +
+            '<td>' +
+              '<div class="cmd-mono" style="font-size:0.78rem;">' + esc(s.signed_in_time) + '</div>' +
+              '<div class="cmd-mono" style="font-size:0.68rem; color:var(--cmd-ink-muted);">' + esc(s.signed_in_date) + '</div>' +
+            '</td>' +
+            '<td>' + outCell + '</td>' +
+            '<td class="text-end cmd-mono fw-semibold">' + esc(s.duration_label) + '</td>' +
+            '<td class="text-end cmd-mono" style="color:var(--cmd-accent); font-weight:600;">' + esc(s.staff_day_total || s.duration_label) + '</td>' +
+          '</tr>';
+        }).join('');
+      })
+      .catch(function (err) {
+        console.error('Failed to load staff shift logs:', err);
+        if (tbody) {
+          tbody.innerHTML = '<tr><td colspan="7" class="cmd-empty text-danger"><i class="bi bi-exclamation-triangle"></i>Failed to load staff shift logs.</td></tr>';
+        }
+      });
+  }
+
+  function openAdminShiftsModal() {
+    var modalEl = document.getElementById('adminStaffShiftsModal');
+    if (!modalEl) return;
+    if (modalEl.parentElement !== document.body) {
+      document.body.appendChild(modalEl);
+    }
+    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+    loadAdminStaffShifts(shiftCurrentDate || null);
+  }
+
+  var shiftCard = document.getElementById('teleShiftCard');
+  if (shiftCard) {
+    shiftCard.addEventListener('click', openAdminShiftsModal);
+    shiftCard.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openAdminShiftsModal();
+      }
+    });
+  }
+
+  var shiftPicker = document.getElementById('shiftDatePicker');
+  if (shiftPicker) {
+    shiftPicker.addEventListener('change', function () {
+      if (this.value) loadAdminStaffShifts(this.value);
+    });
+  }
+  var prevDayBtn = document.getElementById('shiftPrevDayBtn');
+  if (prevDayBtn) {
+    prevDayBtn.addEventListener('click', function () {
+      var base = shiftCurrentDate || shiftTodayDate;
+      if (base) loadAdminStaffShifts(addDaysIso(base, -1));
+    });
+  }
+  var nextDayBtn = document.getElementById('shiftNextDayBtn');
+  if (nextDayBtn) {
+    nextDayBtn.addEventListener('click', function () {
+      var base = shiftCurrentDate || shiftTodayDate;
+      if (!base) return;
+      var nxt = addDaysIso(base, 1);
+      if (shiftTodayDate && nxt > shiftTodayDate) return;
+      loadAdminStaffShifts(nxt);
+    });
+  }
+  var todayBtn = document.getElementById('shiftTodayBtn');
+  if (todayBtn) {
+    todayBtn.addEventListener('click', function () { loadAdminStaffShifts(shiftTodayDate || null); });
+  }
+  var yestBtn = document.getElementById('shiftYestBtn');
+  if (yestBtn) {
+    yestBtn.addEventListener('click', function () {
+      if (shiftTodayDate) loadAdminStaffShifts(addDaysIso(shiftTodayDate, -1));
+    });
+  }
+  document.querySelectorAll('[data-shift-scope]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var sc = this.getAttribute('data-shift-scope');
+      if (sc === shiftScope) return;
+      shiftScope = sc;
+      document.querySelectorAll('[data-shift-scope]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      loadAdminStaffShifts(shiftCurrentDate || null);
+    });
+  });
+
+  // Quick Add Films from Admin Dashboard
+  var btnAdmFilms = document.getElementById('btnAdminDashAddFilms');
+  if (btnAdmFilms) {
+    btnAdmFilms.addEventListener('click', function () {
+      Swal.fire({
+        title: '<span style="font-weight:700;"><i class="bi bi-plus-circle me-2 text-success"></i>Add Films to Inventory</span>',
+        html: '<div class="text-start small">' +
+              '<label class="form-label fw-bold mb-1">Number of Films (Sheets) <span class="text-danger">*</span></label>' +
+              '<input type="number" id="swalAdmFilmQty" class="form-control form-control-sm mb-2" min="1" placeholder="e.g. 100">' +
+              '<label class="form-label fw-bold mb-1">Reason / Note (Optional)</label>' +
+              '<input type="text" id="swalAdmFilmReason" class="form-control form-control-sm" placeholder="e.g. New packet inserted">' +
+              '</div>',
+        showCancelButton: true,
+        confirmButtonColor: '#047857',
+        confirmButtonText: '<i class="bi bi-check-lg me-1"></i>Add Films',
+        showLoaderOnConfirm: true,
+        preConfirm: function () {
+          var qty = parseInt(document.getElementById('swalAdmFilmQty').value, 10);
+          var reason = (document.getElementById('swalAdmFilmReason').value || '').trim();
+          if (!qty || qty <= 0) {
+            Swal.showValidationMessage('Please enter a valid number of films.');
+            return false;
+          }
+          return axios.post('/booking/inventory/', {
+            quantity: qty,
+            transaction_type: 'IN',
+            reason: reason || 'Added from Admin Dashboard'
+          }).then(function (res) { return res.data; })
+            .catch(function (err) {
+              Swal.showValidationMessage(err.response?.data?.message || err.message || 'Failed to add films');
+            });
+        },
+        allowOutsideClick: function () { return !Swal.isLoading(); }
+      }).then(function (r) {
+        if (r.isConfirmed && r.value) {
+          Swal.fire({ icon: 'success', title: 'Films Added', text: r.value.message || 'Films added to inventory!', timer: 2000, showConfirmButton: false });
+          fetchDashboard(false);
+        }
+      });
+    });
+  }
 })();
 </script>
 {% endblock %}

@@ -335,3 +335,274 @@ This is an automated message from TMC Diagnostic Center. Please do not reply.
 """
     return full_html, text_body
 
+
+
+def build_refund_alert_email(
+    booking_id: int,
+    mr_no: str,
+    patient_name: str,
+    refund_amount: float | str,
+    reason: str,
+    branch_name: str,
+    approver_name: str,
+    initiator_name: str,
+    refund_time_str: str,
+    tests_summary: str = "",
+) -> tuple[str, str]:
+    """
+    Build HTML and plain-text email bodies for an urgent booking refund alert sent to administrators.
+    All dynamic strings are escaped for HTML safety.
+    Returns (html_body, text_body).
+    """
+    safe_booking_id = html.escape(str(booking_id))
+    safe_mr_no = html.escape(str(mr_no or "—"))
+    safe_patient_name = html.escape(str(patient_name or "—"))
+    safe_amount = html.escape(f"Rs. {float(refund_amount or 0):,.2f}")
+    safe_reason = html.escape(str(reason or "No reason provided"))
+    safe_branch = html.escape(str(branch_name or "—"))
+    safe_approver = html.escape(str(approver_name or "Administrator"))
+    safe_initiator = html.escape(str(initiator_name or "Counter Staff"))
+    safe_time = html.escape(str(refund_time_str))
+    safe_tests = html.escape(str(tests_summary or "All booking tests"))
+
+    body_html = f"""
+<div style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 14px 18px; margin-bottom: 24px; border-radius: 4px;">
+  <p style="margin: 0; color: #991b1b; font-weight: 700; font-size: 15px;">
+    ⚠️ SECURITY NOTICE: BOOKING REFUND PROCESSED
+  </p>
+  <p style="margin: 4px 0 0 0; color: #b91c1c; font-size: 13px;">
+    A patient booking was refunded and removed from the active register following administrator password authorization.
+  </p>
+</div>
+
+<p style="margin: 0 0 16px 0; font-size: 15px; color: #2d3748;">
+  Dear Administrator,
+</p>
+<p style="margin: 0 0 20px 0; font-size: 14px; color: #4a5568;">
+  The following refund was approved and processed at <strong>{safe_branch}</strong>:
+</p>
+
+<!-- Summary Table -->
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; margin-bottom: 24px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;">
+  <tr style="border-bottom: 1px solid #edf2f7; background-color: #f8fafc;">
+    <td style="padding: 10px 16px; font-weight: 600; color: #4a5568; width: 38%; font-size: 13px;">Booking ID:</td>
+    <td style="padding: 10px 16px; font-weight: 700; color: #1a202c; font-size: 13px;">#{safe_booking_id}</td>
+  </tr>
+  <tr style="border-bottom: 1px solid #edf2f7;">
+    <td style="padding: 10px 16px; font-weight: 600; color: #4a5568; font-size: 13px;">MR Number:</td>
+    <td style="padding: 10px 16px; color: #1a202c; font-size: 13px;">{safe_mr_no}</td>
+  </tr>
+  <tr style="border-bottom: 1px solid #edf2f7; background-color: #f8fafc;">
+    <td style="padding: 10px 16px; font-weight: 600; color: #4a5568; font-size: 13px;">Patient Name:</td>
+    <td style="padding: 10px 16px; font-weight: 600; color: #1a202c; font-size: 13px;">{safe_patient_name}</td>
+  </tr>
+  <tr style="border-bottom: 1px solid #edf2f7;">
+    <td style="padding: 10px 16px; font-weight: 600; color: #4a5568; font-size: 13px;">Tests Refunded:</td>
+    <td style="padding: 10px 16px; color: #2d3748; font-size: 13px;">{safe_tests}</td>
+  </tr>
+  <tr style="border-bottom: 1px solid #edf2f7; background-color: #fff1f2;">
+    <td style="padding: 12px 16px; font-weight: 700; color: #991b1b; font-size: 14px;">Refund Amount:</td>
+    <td style="padding: 12px 16px; font-weight: 800; color: #dc2626; font-size: 16px;">{safe_amount}</td>
+  </tr>
+  <tr style="border-bottom: 1px solid #edf2f7;">
+    <td style="padding: 10px 16px; font-weight: 600; color: #4a5568; font-size: 13px;">Reason for Refund:</td>
+    <td style="padding: 10px 16px; color: #1a202c; font-style: italic; font-size: 13px;">{safe_reason}</td>
+  </tr>
+  <tr style="border-bottom: 1px solid #edf2f7; background-color: #f8fafc;">
+    <td style="padding: 10px 16px; font-weight: 600; color: #4a5568; font-size: 13px;">Approved By (Admin):</td>
+    <td style="padding: 10px 16px; font-weight: 700; color: #021a71; font-size: 13px;">{safe_approver}</td>
+  </tr>
+  <tr style="border-bottom: 1px solid #edf2f7;">
+    <td style="padding: 10px 16px; font-weight: 600; color: #4a5568; font-size: 13px;">Initiated By (Counter):</td>
+    <td style="padding: 10px 16px; color: #1a202c; font-size: 13px;">{safe_initiator}</td>
+  </tr>
+  <tr style="background-color: #f8fafc;">
+    <td style="padding: 10px 16px; font-weight: 600; color: #4a5568; font-size: 13px;">Date &amp; Time:</td>
+    <td style="padding: 10px 16px; color: #64748b; font-size: 13px;">{safe_time}</td>
+  </tr>
+</table>
+
+<p style="margin: 0; font-size: 12px; color: #64748b; text-align: center;">
+  This refund has been recorded under the Head "Refund" (Head ID: 6) and logged in the Case Status ledger.
+</p>
+"""
+
+    full_html = render_email_layout(
+        title=f"⚠️ Refund Alert: Booking #{booking_id} - {patient_name}",
+        body_html=body_html,
+    )
+
+    text_body = f"""TMC Diagnostic Center - REFUND ALERT
+==================================================
+⚠️ SECURITY NOTICE: A BOOKING REFUND WAS PROCESSED
+
+Booking Details:
+- Booking ID: #{booking_id}
+- MR Number: {mr_no}
+- Patient Name: {patient_name}
+- Tests: {tests_summary or "All tests"}
+- Refund Amount: Rs. {float(refund_amount or 0):,.2f}
+- Reason: {reason}
+
+Authorization Details:
+- Approved By (Admin): {approver_name}
+- Initiated By (Staff): {initiator_name}
+- Branch: {branch_name}
+- Date & Time: {refund_time_str}
+
+==================================================
+This is an automated alert from TMC Diagnostic Center.
+"""
+    return full_html, text_body
+
+
+def build_refund_request_email(
+    request_ref: str,
+    booking_id,
+    mr_no: str,
+    patient_name: str,
+    refund_amount,
+    reason: str,
+    branch_name: str,
+    requested_by: str,
+    requested_time_str: str,
+    tests_summary: str,
+    cash_breakdown: str | None = None,
+    approvals_url: str | None = None,
+    pin_mismatch: bool = False,
+) -> tuple[str, str]:
+    """
+    Email sent to all active Admins when staff submits a refund that needs Admin approval.
+    Returns (html_body, text_body).
+    """
+    esc = html.escape
+    amt_txt = f"Rs. {float(refund_amount or 0):,.2f}"
+    trigger_txt = (
+        "An Admin PIN was entered at the counter but did not match, so the refund was sent for your approval."
+        if pin_mismatch else
+        "No Admin PIN was entered at the counter, so the refund was sent for your approval."
+    )
+
+    rows = [
+        ("Request Ref", request_ref),
+        ("Booking #", str(booking_id)),
+        ("Patient", patient_name or "-"),
+        ("MR No", mr_no or "-"),
+        ("Counter Branch (pays refund)", branch_name or "-"),
+        ("Refund Amount", amt_txt),
+        ("Tests", tests_summary or "-"),
+    ]
+    if cash_breakdown:
+        rows.append(("Cash Collected At", cash_breakdown))
+    rows += [
+        ("Requested By", requested_by or "Staff"),
+        ("Requested At", requested_time_str or "-"),
+        ("Reason", reason or "-"),
+    ]
+
+    rows_html = "".join(
+        f"""<tr>
+              <td style="padding: 8px 12px; border-bottom: 1px solid #edf2f7; color: #64748b; font-size: 13px; width: 42%;">{esc(k)}</td>
+              <td style="padding: 8px 12px; border-bottom: 1px solid #edf2f7; color: #1e293b; font-size: 13px; font-weight: 600;">{esc(str(v))}</td>
+            </tr>"""
+        for k, v in rows
+    )
+
+    btn_html = ""
+    if approvals_url:
+        btn_html = f"""
+        <div style="text-align: center; margin: 26px 0 8px 0;">
+          <a href="{esc(approvals_url)}" style="display: inline-block; background-color: #16a34a; color: #ffffff; text-decoration: none; padding: 12px 26px; border-radius: 6px; font-weight: 700; font-size: 14px;">
+            Open Approvals &amp; Review Request
+          </a>
+        </div>"""
+
+    body_html = f"""
+      <h2 style="margin: 0 0 6px 0; color: #b45309; font-size: 20px;">Refund Approval Needed</h2>
+      <p style="margin: 0 0 16px 0; color: #475569; font-size: 14px;">{esc(trigger_txt)}</p>
+      <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 12px 16px; margin-bottom: 18px; text-align: center;">
+        <div style="font-size: 12px; color: #92400e; text-transform: uppercase; letter-spacing: 0.5px;">Amount Waiting Approval</div>
+        <div style="font-size: 24px; font-weight: 800; color: #b45309;">{esc(amt_txt)}</div>
+      </div>
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border: 1px solid #e2e8f0; border-radius: 6px; border-collapse: separate;">
+        {rows_html}
+      </table>
+      {btn_html}
+      <p style="margin: 18px 0 0 0; color: #64748b; font-size: 12px;">
+        The booking stays active until you approve. Approving cancels the booking and records the refund expense on the counter branch's cash drawer.
+        Rejecting keeps the booking active.
+      </p>
+    """
+
+    full_html = render_email_layout(f"Refund Approval Needed - {request_ref}", body_html)
+
+    text_lines = ["REFUND APPROVAL NEEDED", trigger_txt, ""]
+    text_lines += [f"{k}: {v}" for k, v in rows]
+    if approvals_url:
+        text_lines += ["", f"Review: {approvals_url}"]
+    text_body = "\n".join(text_lines)
+
+    return full_html, text_body
+
+
+def build_referral_share_issued_email(
+    booking_id,
+    mr_no: str,
+    patient_name: str,
+    provider_name: str,
+    share_amount,
+    branch_name: str,
+    issued_by_name: str,
+    issued_at_str: str,
+    tests_summary: str = "",
+    description: str = "",
+) -> tuple[str, str]:
+    """
+    Email sent to active Admins only when a referral share is issued/paid.
+    Returns (html_body, text_body).
+    """
+    esc = html.escape
+    amt_txt = f"Rs. {float(share_amount or 0):,.2f}"
+
+    rows = [
+        ("Booking #", str(booking_id)),
+        ("MR No", mr_no or "-"),
+        ("Patient", patient_name or "-"),
+        ("Tests", tests_summary or "-"),
+        ("Paid To (Referred By)", provider_name or "-"),
+        ("Branch", branch_name or "-"),
+        ("Issued By", issued_by_name or "Staff"),
+        ("Issued At", issued_at_str or "-"),
+    ]
+    if description and description.strip():
+        rows.append(("Description", description.strip()))
+
+    rows_html = "".join(
+        f"""<tr>
+              <td style="padding: 8px 12px; border-bottom: 1px solid #edf2f7; color: #64748b; font-size: 13px; width: 42%;">{esc(k)}</td>
+              <td style="padding: 8px 12px; border-bottom: 1px solid #edf2f7; color: #1e293b; font-size: 13px; font-weight: 600;">{esc(str(v))}</td>
+            </tr>"""
+        for k, v in rows
+    )
+
+    body_html = f"""
+      <h2 style="margin: 0 0 6px 0; color: {BRAND_PRIMARY_COLOR}; font-size: 20px;">Referral Share Issued</h2>
+      <p style="margin: 0 0 16px 0; color: #475569; font-size: 14px;">
+        A referral commission payout has been recorded at <strong>{esc(branch_name or 'Main Branch')}</strong>.
+      </p>
+      <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 12px 16px; margin-bottom: 18px; text-align: center;">
+        <div style="font-size: 12px; color: #065f46; text-transform: uppercase; letter-spacing: 0.5px;">Share Amount Paid</div>
+        <div style="font-size: 24px; font-weight: 800; color: #047857;">{esc(amt_txt)}</div>
+      </div>
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border: 1px solid #e2e8f0; border-radius: 6px; border-collapse: separate;">
+        {rows_html}
+      </table>
+    """
+
+    full_html = render_email_layout(f"Referral Share Issued - Booking #{booking_id}", body_html)
+
+    text_lines = ["REFERRAL SHARE ISSUED", f"Share Amount Paid: {amt_txt}", ""]
+    text_lines += [f"{k}: {v}" for k, v in rows]
+    text_body = "\n".join(text_lines)
+
+    return full_html, text_body

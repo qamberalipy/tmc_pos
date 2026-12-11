@@ -98,6 +98,20 @@
             </div>
         </div>
 
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="text-muted small fw-semibold"><i class="bi bi-calendar-check me-1"></i>Results Returned (Lab Day 08:00–04:00):</span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Results returned quick filters">
+                    <button type="button" class="btn btn-outline-primary" id="quickFilterToday" onclick="applyReturnedQuickFilter('today')">Today</button>
+                    <button type="button" class="btn btn-outline-primary" id="quickFilterYesterday" onclick="applyReturnedQuickFilter('yesterday')">Yesterday</button>
+                    <button type="button" class="btn btn-primary" id="quickFilterAll" onclick="applyReturnedQuickFilter('all')">All (Range)</button>
+                </div>
+            </div>
+            <button type="button" class="btn btn-success btn-sm shadow-sm d-none" id="btnDownloadAllReports" onclick="downloadAllFilteredReports()">
+                <i class="bi bi-cloud-arrow-down-fill me-1"></i> Download All
+            </button>
+        </div>
+
         <hr>
 
         <div class="row">
@@ -133,11 +147,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<script src="{{ url_for('booking.static', filename='js/view_booking_result.js') }}?v=2"></script>
+<script src="{{ url_for('booking.static', filename='js/view_booking_result.js') }}?v=4"></script>
 
 <script>
     $(document).ready(function() {

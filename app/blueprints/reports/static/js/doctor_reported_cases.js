@@ -25,7 +25,8 @@ $(document).ready(function () {
                 dtable.clear().draw();
 
                 $.each(data, function (i, item) {
-                    let bookingIdHtml = `<span class="badge bg-light text-dark border">B#${item.booking_id}</span>`;
+                    let dispBid = item.display_booking_id || item.booking_id;
+                    let bookingIdHtml = `<span class="badge bg-light text-dark border">B#${dispBid}</span>${item.is_transferred_in ? ' <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.65rem;">Transferred</span>' : ''}`;
 
                     let patientHtml = `
                         <div class="d-flex flex-column">
@@ -49,6 +50,7 @@ $(document).ready(function () {
                             <button class="btn btn-sm btn-warning btn-edit" 
                                 data-report-id="${item.report_details_id}" 
                                 data-booking-id="${item.booking_id}"
+                                data-display-booking-id="${dispBid}"
                                 data-patient="${encodeURIComponent(item.patient_name)}"
                                 data-test="${encodeURIComponent(testName)}"
                                 data-age="${item.age}"
@@ -78,10 +80,11 @@ $(document).ready(function () {
     $('#doctorReportedTable tbody').on('click', '.btn-edit', function () {
         let reportId = $(this).data('report-id');
         let bookingId = $(this).data('booking-id');
+        let displayBookingId = $(this).data('display-booking-id') || bookingId;
         
         $("#edit_report_id").val(reportId);
         $("#edit_booking_id").val(bookingId);
-        $("#edit_bookingId_display").val(`B#${bookingId}`);
+        $("#edit_bookingId_display").val(`B#${displayBookingId}`);
         $("#edit_patientName").val(decodeURIComponent($(this).data('patient')));
         $("#edit_testName").val(decodeURIComponent($(this).data('test')));
         $("#edit_age").val($(this).data('age'));

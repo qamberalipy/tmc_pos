@@ -3,15 +3,20 @@ const { createApp } = Vue;
 const app = createApp({
     delimiters: ['[[', ']]'],
     data() {
+        const isTech = (typeof IS_TECHNICIAN !== 'undefined' && IS_TECHNICIAN);
         const today = new Date();
-        const oneMonthAgo = new Date();
-        oneMonthAgo.setDate(today.getDate() - 30);
+        const startDate = new Date();
+        startDate.setDate(today.getDate() - (isTech ? 2 : 30));
         
         return {
+            isTechnician: isTech,
             bookings: [],
+            activeTab: 'Waiting', // 'Waiting' | 'Done'
             loadingWorklist: false,
+            updatingStatus: false,
+            refreshTimer: null,
             filters: {
-                from: oneMonthAgo.toISOString().split('T')[0],
+                from: startDate.toISOString().split('T')[0],
                 to: today.toISOString().split('T')[0],
                 search: ''
             },
@@ -23,6 +28,7 @@ const app = createApp({
             newMessage: '',
             drawerOpen: false,
             dragActive: false,
+            dragCounter: 0,
             pendingMediaUploads: [],
             uppyInstance: null,
             sending: false,
@@ -37,10 +43,32 @@ const app = createApp({
                 cause: 'Extra',
                 reason: '',
                 grandTotalFilms: 0
-            }
+            },
+
+            // Direct Phone Camera Inventory QR Scanner
+            qrModalOpen: false,
+            qrCameraRunning: false,
+            qrScannerInst: null,
+            qrLoadingLookup: false,
+            qrSubmitting: false,
+            qrUnit: null,
+            qrNote: '',
+            qrErrorMsg: '',
+            qrSuccessMsg: '',
+            qrShowManual: false,
+            qrManualCode: ''
         };
     },
     computed: {
+        waitingBookings() {
+            return (this.bookings || []).filter(b => (b.tech_work_status || 'Waiting') !== 'Attended');
+        },
+        attendedBookings() {
+            return (this.bookings || []).filter(b => (b.tech_work_status || 'Waiting') === 'Attended');
+        },
+        filteredBookings() {
+            return this.activeTab === 'Attended' ? this.attendedBookings : this.waitingBookings;
+        },
         groupedMessages() {
             if (!this.messages || this.messages.length === 0) return [];
             
@@ -62,7 +90,7 @@ const app = createApp({
                 msg.is_own = (msg.user_id && msg.user_id === INTERNAL_USER_ID) || msg.is_optimistic;
                 msg.senderName = msg.user_name || 'System';
                 msg.initial = msg.senderName.charAt(0).toUpperCase();
-                msg.timeLabel = dateObj.toLocaleString([], { hour: '2-digit', minute:'2-digit' });
+                msg.timeLabel = dateObj.toLocaleString([], { hour: '2-digit', minute:'2-digit', second: '2-digit' });
                 msg.safeText = (msg.message || '').replace(/\n/g, '<br>');
                 
                 currentGroup.messages.push(msg);
@@ -79,13 +107,20 @@ const app = createApp({
         }
     },
     methods: {
-        fetchWorklist() {
-            this.loadingWorklist = true;
-            const params = new URLSearchParams({
-                from_date: this.filters.from,
-                to_date: this.filters.to
-            });
-            if (this.filters.search) params.append('search', this.filters.search);
+        clearSearch() {
+            this.filters.search = '';
+            this.fetchWorklist(false);
+        },
+        fetchWorklist(silent = false) {
+            if (!silent) this.loadingWorklist = true;
+            const searchClean = (this.filters.search || '').trim();
+            const params = new URLSearchParams();
+            // For non-technicians without search, send chosen dates; for technicians, backend enforces last 3 days (or all dates on search)
+            if (!this.isTechnician && !searchClean) {
+                params.append('from_date', this.filters.from);
+                params.append('to_date', this.filters.to);
+            }
+            if (searchClean) params.append('search', searchClean);
             
             // Handle deep linking on first load
             const urlParams = new URLSearchParams(window.location.search);
@@ -96,12 +131,35 @@ const app = createApp({
 
             axios.get(`${APP_BASE_URL}/booking/technician-drive/list?${params.toString()}`)
                 .then(res => {
-                    this.bookings = res.data.data || res.data || [];
-                    
+                    const list = (res.data.data || res.data || []).map(b => ({
+                        ...b,
+                        tech_work_status: ((b.tech_work_status === 'Done' || b.tech_work_status === 'Attended') ? 'Attended' : 'Waiting')
+                    }));
+                    this.bookings = list;
+
+                    // If actively searching and current tab has 0 matches while the other tab has matches, auto-switch tab so user immediately sees the searched patient
+                    if (!silent && searchClean && this.bookings.length > 0) {
+                        if (this.activeTab === 'Waiting' && this.waitingBookings.length === 0 && this.attendedBookings.length > 0) {
+                            this.activeTab = 'Attended';
+                        } else if (this.activeTab === 'Attended' && this.attendedBookings.length === 0 && this.waitingBookings.length > 0) {
+                            this.activeTab = 'Waiting';
+                        }
+                    }
+
+                    // Keep the currently open patient docket pinned & synced without ever closing it
+                    if (this.selectedBooking) {
+                        const selId = String(this.selectedBooking.booking_id || this.selectedBooking.id);
+                        const refreshed = this.bookings.find(r => String(r.booking_id || r.id) === selId);
+                        if (refreshed) {
+                            this.selectedBooking = refreshed;
+                        }
+                    }
+
                     if (deepLinkId && !this.__deepLinkHandled) {
                         this.__deepLinkHandled = true;
                         const match = this.bookings.find(r => String(r.booking_id || r.id) === String(deepLinkId));
                         if (match) {
+                            this.activeTab = match.tech_work_status === 'Attended' ? 'Attended' : 'Waiting';
                             this.selectBooking(match);
                             urlParams.delete('booking_id');
                             history.replaceState({}, '', `${location.pathname}${urlParams.toString() ? '?' + urlParams : ''}`);
@@ -110,20 +168,66 @@ const app = createApp({
                 })
                 .catch(err => {
                     console.error('Error fetching worklist:', err);
-                    this.showToast('error', 'Failed to load worklist.');
+                    if (!silent) this.showToast('error', 'Failed to load worklist.');
                 })
                 .finally(() => {
-                    this.loadingWorklist = false;
+                    if (!silent) this.loadingWorklist = false;
                 });
         },
         selectBooking(booking) {
+            // Only switch/reset docket when another patient's card is clicked
+            const prevId = this.selectedBooking ? String(this.selectedBooking.booking_id || this.selectedBooking.id) : null;
+            const nextId = String(booking.booking_id || booking.id);
             this.selectedBooking = booking;
             document.body.classList.add('mobile-workspace-active');
-            
-            this.resetUploadState();
-            this.newMessage = '';
-            
-            this.fetchChat();
+
+            if (prevId !== nextId) {
+                this.resetUploadState();
+                this.newMessage = '';
+                this.filmsOpen = false;
+                this.fetchChat();
+            }
+
+            // Pre-initialize Uppy in background so it's ready for instant drop without opening drawer first
+            this.$nextTick(() => {
+                if (!this.uppyInstance) {
+                    this.initUppy();
+                }
+            });
+        },
+        async setWorkStatus(newStatus) {
+            if (!this.selectedBooking || this.updatingStatus) return;
+            const targetId = this.selectedBooking.booking_id || this.selectedBooking.id;
+            this.updatingStatus = true;
+            try {
+                const res = await axios.patch(`${APP_BASE_URL}/booking/api/v1/bookings/${targetId}/tech-status`, {
+                    status: newStatus
+                });
+                const d = res.data || {};
+                const finalStatus = ((d.tech_work_status === 'Done' || d.tech_work_status === 'Attended') ? 'Attended' : 'Waiting');
+                const doneAt = d.tech_done_at || null;
+
+                // Update card in list AND keep open docket pinned
+                const match = this.bookings.find(b => String(b.booking_id || b.id) === String(targetId));
+                if (match) {
+                    match.tech_work_status = finalStatus;
+                    match.tech_done_at = doneAt;
+                }
+                this.selectedBooking.tech_work_status = finalStatus;
+                this.selectedBooking.tech_done_at = doneAt;
+
+                this.showToast(
+                    'success',
+                    finalStatus === 'Attended'
+                        ? 'Patient card moved to Attended (docket kept open).'
+                        : 'Patient card moved back to Waiting.'
+                );
+            } catch (err) {
+                console.error('Failed to update work status:', err);
+                this.showToast('error', err.response?.data?.error || 'Failed to update status.');
+            } finally {
+                this.updatingStatus = false;
+            }
         },
         closeMobileWorkspace() {
             document.body.classList.remove('mobile-workspace-active');
@@ -191,11 +295,31 @@ const app = createApp({
             this.resetUploadState();
 
             try {
-                await axios.post(`${APP_BASE_URL}/booking/api/v1/bookings/${targetId}/chat`, {
+                const wasWaiting = (this.selectedBooking.tech_work_status || 'Waiting') !== 'Attended';
+                const res = await axios.post(`${APP_BASE_URL}/booking/api/v1/bookings/${targetId}/chat`, {
                     message: txt,
-                    media: payloadMedia
+                    media: payloadMedia,
+                    mark_done: true
                 });
-                
+
+                // Move card from Waiting -> Attended while keeping this patient's docket open!
+                const rawSt = res.data?.tech_work_status || 'Attended';
+                const newStatus = (rawSt === 'Done' || rawSt === 'Attended') ? 'Attended' : 'Waiting';
+                const doneAt = res.data?.tech_done_at || this.selectedBooking.tech_done_at || null;
+                const match = this.bookings.find(b => String(b.booking_id || b.id) === String(targetId));
+                if (match) {
+                    match.tech_work_status = newStatus;
+                    match.tech_done_at = doneAt;
+                    match.has_comments = true;
+                }
+                if (this.selectedBooking && String(this.selectedBooking.booking_id || this.selectedBooking.id) === String(targetId)) {
+                    this.selectedBooking.tech_work_status = newStatus;
+                    this.selectedBooking.tech_done_at = doneAt;
+                }
+                if (wasWaiting && newStatus === 'Attended') {
+                    this.showToast('success', 'Submitted — patient card moved to Attended (docket kept open).');
+                }
+
                 // Refresh to get actual IDs and correct timestamps
                 this.fetchChat();
             } catch (error) {
@@ -215,7 +339,7 @@ const app = createApp({
         formatShortTime(dateStr) {
             if (!dateStr) return '';
             const d = new Date(dateStr);
-            return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit' });
+            return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit', second: '2-digit' });
         },
         
         // --- Visual Helpers ---
@@ -267,7 +391,66 @@ const app = createApp({
             return str.length > len ? str.substring(0, len-3) + '...' : str;
         },
         
-        // --- Uppy Integration ---
+        // --- Uppy Integration & Drag/Drop ---
+        handleDragEnter(e) {
+            if (!e.dataTransfer || !e.dataTransfer.types || !Array.from(e.dataTransfer.types).includes('Files')) return;
+            this.dragCounter = (this.dragCounter || 0) + 1;
+            this.dragActive = true;
+        },
+        handleDragOver(e) {
+            if (e.dataTransfer) {
+                e.dataTransfer.dropEffect = 'copy';
+            }
+            this.dragActive = true;
+        },
+        handleDragLeave(e) {
+            this.dragCounter = (this.dragCounter || 1) - 1;
+            if (this.dragCounter <= 0) {
+                this.dragCounter = 0;
+                this.dragActive = false;
+            }
+        },
+        handleFileDrop(e) {
+            this.dragCounter = 0;
+            this.dragActive = false;
+
+            // Extract dropped File objects synchronously before browser clears event dataTransfer
+            const rawFiles = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : [];
+            if (rawFiles.length === 0) return;
+
+            // Auto-open + panel drawer so staff can see live uploading progress and successful attachment
+            this.drawerOpen = true;
+
+            this.$nextTick(() => {
+                if (!this.uppyInstance) {
+                    this.initUppy();
+                }
+                if (!this.uppyInstance) return;
+
+                rawFiles.forEach(file => {
+                    try {
+                        const uniqueId = `drop_${Date.now()}_${Math.random().toString(36).substring(2, 7)}_${file.name}`;
+                        this.uppyInstance.addFile({
+                            id: uniqueId,
+                            name: file.name,
+                            type: file.type,
+                            data: file
+                        });
+                    } catch (err) {
+                        console.warn('Uppy addFile error:', err);
+                        try {
+                            this.uppyInstance.addFile({
+                                name: file.name,
+                                type: file.type,
+                                data: file
+                            });
+                        } catch (err2) {
+                            console.error('Uppy addFile fallback error:', err2);
+                        }
+                    }
+                });
+            });
+        },
         toggleAttachmentDrawer() {
             this.drawerOpen = !this.drawerOpen;
             if (this.drawerOpen && !this.uppyInstance) {
@@ -319,16 +502,26 @@ const app = createApp({
                 abortMultipartUpload(file, opts) { return Promise.resolve(); }
             });
 
+            this.uppyInstance.on('file-added', () => {
+                this.drawerOpen = true;
+            });
+
+            this.uppyInstance.on('upload', () => {
+                this.drawerOpen = true;
+            });
+
             this.uppyInstance.on('upload-success', (file, response) => {
-                this.pendingMediaUploads.push({
-                    id: file.id,
-                    file_url: response.body.location, 
-                    file_name: file.name,
-                    file_mime_type: file.type, 
-                    file_size_bytes: file.size
-                });
-                // Auto-close drawer slightly to show the input
-                this.drawerOpen = false;
+                this.drawerOpen = true;
+                const exists = this.pendingMediaUploads.some(m => m.id === file.id || m.file_url === response.body.location);
+                if (!exists) {
+                    this.pendingMediaUploads.push({
+                        id: file.id,
+                        file_url: response.body.location, 
+                        file_name: file.name,
+                        file_mime_type: file.type, 
+                        file_size_bytes: file.size
+                    });
+                }
             });
         },
         removePendingMedia(fileId) {
@@ -398,6 +591,118 @@ const app = createApp({
                 });
         },
 
+        // --- Direct Phone Camera QR Scanner for Inventory ---
+        openQrScannerModal() {
+            this.qrModalOpen = true;
+            this.qrUnit = null;
+            this.qrNote = '';
+            this.qrErrorMsg = '';
+            this.qrSuccessMsg = '';
+            this.qrShowManual = false;
+            this.qrManualCode = '';
+            this.$nextTick(() => {
+                this.startQrCamera();
+            });
+        },
+        async stopQrCamera() {
+            if (this.qrScannerInst && this.qrCameraRunning) {
+                try {
+                    await this.qrScannerInst.stop();
+                    await this.qrScannerInst.clear();
+                } catch (e) {
+                    console.warn('QR camera stop warning:', e);
+                }
+            }
+            this.qrCameraRunning = false;
+            this.qrScannerInst = null;
+        },
+        async startQrCamera() {
+            await this.stopQrCamera();
+            this.qrErrorMsg = '';
+            if (typeof Html5Qrcode === 'undefined') {
+                this.qrErrorMsg = 'Camera QR library failed to load. Please enter the 6-digit ID below.';
+                this.qrShowManual = true;
+                return;
+            }
+            const readerNode = document.getElementById('techQrReader');
+            if (!readerNode) return;
+
+            try {
+                this.qrScannerInst = new Html5Qrcode('techQrReader');
+                this.qrCameraRunning = true;
+                const qrBoxFn = (vw, vh) => {
+                    const s = Math.max(160, Math.min(250, Math.floor(Math.min(vw, vh) * 0.72)));
+                    return { width: s, height: s };
+                };
+                await this.qrScannerInst.start(
+                    { facingMode: 'environment' },
+                    { fps: 10, qrbox: qrBoxFn },
+                    async (decodedText) => {
+                        if (!decodedText) return;
+                        await this.stopQrCamera();
+                        this.lookupQrCode(decodedText.trim());
+                    },
+                    () => {}
+                );
+            } catch (err) {
+                console.error('Direct QR camera error:', err);
+                this.qrCameraRunning = false;
+                this.qrErrorMsg = 'Unable to open phone camera (ensure camera permission is allowed and HTTPS/localhost is used). You can enter the 6-digit ID below.';
+                this.qrShowManual = true;
+            }
+        },
+        async lookupQrCode(rawCode) {
+            const code = (rawCode || '').trim();
+            if (!code) return;
+            this.qrErrorMsg = '';
+            this.qrUnit = null;
+            this.qrLoadingLookup = true;
+            try {
+                const res = await axios.get(`${APP_BASE_URL}/inventory/api/scan/lookup`, { params: { code } });
+                this.qrUnit = res.data;
+            } catch (err) {
+                this.qrErrorMsg = err.response?.data?.error || 'Could not find that inventory QR / ID.';
+                this.qrShowManual = true;
+            } finally {
+                this.qrLoadingLookup = false;
+            }
+        },
+        async submitQrScanOut() {
+            if (!this.qrUnit || !this.qrUnit.can_request_out || this.qrSubmitting) return;
+            this.qrSubmitting = true;
+            this.qrErrorMsg = '';
+            try {
+                const res = await axios.post(`${APP_BASE_URL}/inventory/api/scan/submit`, {
+                    code: this.qrUnit.unit_code,
+                    note: (this.qrNote || '').trim()
+                });
+                const msg = res.data?.message || 'Inventory item submitted for Admin approval.';
+                this.qrSuccessMsg = msg;
+                this.qrUnit = null;
+                this.qrNote = '';
+                this.showToast('success', msg);
+            } catch (err) {
+                this.qrErrorMsg = err.response?.data?.error || 'Failed to submit inventory scan-out.';
+            } finally {
+                this.qrSubmitting = false;
+            }
+        },
+        rescanQr() {
+            this.qrUnit = null;
+            this.qrNote = '';
+            this.qrErrorMsg = '';
+            this.qrSuccessMsg = '';
+            this.qrShowManual = false;
+            this.qrManualCode = '';
+            this.$nextTick(() => {
+                this.startQrCamera();
+            });
+        },
+        async closeQrScannerModal() {
+            await this.stopQrCamera();
+            this.qrModalOpen = false;
+        },
+
         // --- Toasts ---
         showToast(type, message) {
             if (typeof showToastMessage === 'function') {
@@ -409,7 +714,16 @@ const app = createApp({
     },
     mounted() {
         this.__deepLinkHandled = false;
-        this.fetchWorklist();
+        this.fetchWorklist(false);
+        this.refreshTimer = setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                this.fetchWorklist(true);
+            }
+        }, 15000);
+    },
+    beforeUnmount() {
+        if (this.refreshTimer) clearInterval(this.refreshTimer);
+        this.stopQrCamera();
     }
 });
 

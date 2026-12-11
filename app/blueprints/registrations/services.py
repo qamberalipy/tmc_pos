@@ -277,6 +277,23 @@ def toggle_referred_status(referred_id, is_active):
     except SQLAlchemyError as e:
         db.session.rollback()
         return {"error": str(e.__dict__.get("orig", e))}, 500
+
+
+# 🔹 Delete Referred (Admin only — enforced at route level)
+def delete_referred(referred_id):
+    try:
+        r = Referred.query.get(referred_id)
+        if not r:
+            return {"error": "Referred person not found"}, 404
+
+        name = r.name
+        db.session.delete(r)
+        db.session.commit()
+        return {"message": f"Referred person '{name}' deleted successfully"}, 200
+
+    except SQLAlchemyError as e:
+        db.session.rollback()
+        return {"error": str(e.__dict__.get("orig", e))}, 500
 def get_all_referred_service(branch_id):
     try:
         referreds = Referred.query.filter(Referred.is_active == True, Referred.branch_id == branch_id).all()
@@ -296,6 +313,25 @@ def get_all_referred_service(branch_id):
         raise
 
 # 🔹 Helper
+def _parse_max_discounted_price(raw_val, charges_val):
+    """Validates optional max_discounted_price (minimum floor price after discount)."""
+    if raw_val is None or str(raw_val).strip() == "":
+        return None, None
+    try:
+        val = float(raw_val)
+    except (TypeError, ValueError):
+        return None, "Maximum discounted price must be a valid number."
+    if val < 0:
+        return None, "Maximum discounted price cannot be negative."
+    try:
+        chg = float(charges_val)
+        if val > chg:
+            return None, f"Maximum discounted price (Rs. {val:g}) cannot exceed the test charges (Rs. {chg:g})."
+    except (TypeError, ValueError):
+        pass
+    return val, None
+
+
 def _format_test_registration(t, branch_name=None, created_by_name=None):
     return {
         "id": t.id,
@@ -304,6 +340,7 @@ def _format_test_registration(t, branch_name=None, created_by_name=None):
         "department_id": t.department_id,
         "category": t.category,
         "charges": t.charges,
+        "max_discounted_price": t.max_discounted_price,
         "required_days": t.required_days,
         "sequence_no": t.sequence_no,
         "no_of_films": t.no_of_films,
@@ -332,6 +369,10 @@ def create_test_registration(data):
         if not test_name:
             return {"error": "test_name is required"}, 400
 
+        max_disc_price, disc_err = _parse_max_discounted_price(data.get("max_discounted_price"), data.get("charges"))
+        if disc_err:
+            return {"error": disc_err}, 400
+
         # Step 5: Global case-insensitive uniqueness check across ALL branches
         existing = Test_registration.query.filter(
             func.lower(Test_registration.test_name) == func.lower(test_name)
@@ -345,6 +386,7 @@ def create_test_registration(data):
             department_id=data.get("department_id"),
             category=data.get("category") if data.get("category") in CATEGORY_CHOICES else "Other",
             charges=data["charges"],
+            max_discounted_price=max_disc_price,
             required_days=data["required_days"],
             sequence_no=data["sequence_no"],
             no_of_films=data.get("no_of_films"),
@@ -430,6 +472,7 @@ def get_all_test_list(branch_id=None):
                 "id": t.id,
                 "test_name": t.test_name,
                 "price": float(t.charges) if t.charges else 0.0,
+                "max_discounted_price": float(t.max_discounted_price) if t.max_discounted_price is not None else None,
                 "no_of_films": t.no_of_films if t.no_of_films else 0
             }
             for t in tests
@@ -474,6 +517,12 @@ def update_test_registration(test_id, data):
             t.category = data["category"] if data["category"] in CATEGORY_CHOICES else "Other"
         if "charges" in data:
             t.charges = data["charges"]
+        if "max_discounted_price" in data:
+            effective_charges = data.get("charges") if "charges" in data and data.get("charges") not in (None, "") else t.charges
+            max_disc_price, disc_err = _parse_max_discounted_price(data.get("max_discounted_price"), effective_charges)
+            if disc_err:
+                return {"error": disc_err}, 400
+            t.max_discounted_price = max_disc_price
         if "required_days" in data:
             t.required_days = data["required_days"]
         if "sequence_no" in data:

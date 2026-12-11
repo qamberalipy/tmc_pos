@@ -62,8 +62,13 @@
 {% block user_page %}
 <div class="container-fluid py-3 rounded bg-white shadow-sm border-0">
 
-    <div class="report-header">
+    <div class="report-header flex-wrap gap-2">
         <h4 class="fw-bold text-dark m-0">Referral Commission Management</h4>
+        <div class="d-flex gap-2 align-items-center">
+            <button type="button" class="btn btn-outline-primary btn-sm fw-semibold shadow-sm" id="btnShareHistory" title="View history of issued referral shares, who issued them, and who created the original booking">
+                <i class="bi bi-clock-history me-1"></i>Share History
+            </button>
+        </div>
     </div>
 
     <div class="card shadow-sm border-0 mb-4">
@@ -147,11 +152,83 @@
   </div>
 </div>
 
+
+<!-- Referral Share Issuance History Modal -->
+<div class="modal fade" id="shareHistoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header py-2 px-3 text-white" style="background: linear-gradient(135deg, #021a71 0%, #1e40af 100%);">
+        <h5 class="modal-title fs-6 fw-bold d-flex align-items-center gap-2">
+          <i class="bi bi-clock-history"></i>
+          <span>Referral Share Issuance History</span>
+          <span class="badge bg-light text-primary ms-1" id="shBranchBadge" style="font-size:0.72rem;">Branch</span>
+        </h5>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-sm btn-light text-danger fw-semibold" id="btnExportShareHistoryPDF" title="Download Share History PDF">
+            <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
+          </button>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="modal-body p-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <select id="shDateScope" class="form-select form-select-sm" style="width:auto;">
+              <option value="all" selected>All Dates</option>
+              <option value="selected">Selected Filter Period</option>
+            </select>
+            <select id="shBranchScope" class="form-select form-select-sm d-none" style="width:auto;">
+              <option value="branch" selected>Current Branch</option>
+              <option value="all">All Branches</option>
+            </select>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-grow-1 justify-content-end">
+            <input type="text" id="shSearchInput" class="form-control form-control-sm" style="max-width:300px;" placeholder="Search patient, MR#, doctor, issuer, booker...">
+          </div>
+        </div>
+
+        <div id="shLoading" class="text-center py-4 d-none">
+          <div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading referral share history...
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th>Issued Date &amp; Time</th>
+                <th>Booking # &amp; Date</th>
+                <th>Patient &amp; Tests</th>
+                <th>Issued To (Referrer)</th>
+                <th class="text-end">Share Amount</th>
+                <th>Issued By &amp; Branch</th>
+                <th>Original Booking By</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody id="shTableBody">
+              <tr><td colspan="8" class="text-center py-4 text-muted">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer py-2 px-3 bg-light">
+        <div class="me-auto small">
+          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" id="shTotalBadge">Total Issued: Rs. 0</span>
+          <span class="text-muted ms-2" id="shCountBadge">0 record(s)</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 {% endblock %}
 
 {% block javascript %}
 <script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/responsive/2.2.6/js/dataTables.responsive.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 <script src="{{ url_for('transactions.static', filename='js/referral_shares.js') }}"></script>
 {% endblock %}

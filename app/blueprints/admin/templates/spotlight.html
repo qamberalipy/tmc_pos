@@ -1,0 +1,642 @@
+{% extends "base.html" %}
+{% block stylesheets %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  /* ========================================================================
+     Admin Spotlight — Clean 3-Second Executive Day View (Zero Gradients)
+     ======================================================================== */
+  :root {
+    --sp-surface: rgba(255, 255, 255, 0.72);
+    --sp-surface-hover: rgba(255, 255, 255, 0.90);
+    --sp-surface-subtle: rgba(248, 250, 252, 0.70);
+    --sp-blur: blur(12px) saturate(145%);
+    --sp-border: rgba(15, 23, 42, 0.08);
+    --sp-border-strong: rgba(15, 23, 42, 0.14);
+    --sp-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+    --sp-ink: #0f172a;
+    --sp-ink-2: #475569;
+    --sp-muted: #64748b;
+    --sp-accent: #2563eb;
+    --sp-accent-soft: rgba(37, 99, 235, 0.10);
+    --sp-emerald: #059669;
+    --sp-emerald-soft: rgba(5, 150, 105, 0.10);
+    --sp-crimson: #dc2626;
+    --sp-crimson-soft: rgba(220, 38, 38, 0.09);
+    --sp-ochre: #d97706;
+    --sp-ochre-soft: rgba(217, 119, 6, 0.10);
+  }
+
+  [data-bs-theme="dark"] {
+    --sp-surface: rgba(16, 22, 34, 0.68);
+    --sp-surface-hover: rgba(22, 30, 46, 0.85);
+    --sp-surface-subtle: rgba(255, 255, 255, 0.04);
+    --sp-border: rgba(255, 255, 255, 0.085);
+    --sp-border-strong: rgba(255, 255, 255, 0.16);
+    --sp-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 14px 32px -10px rgba(0, 0, 0, 0.60);
+    --sp-ink: #f1f5f9;
+    --sp-ink-2: #cbd5e1;
+    --sp-muted: #94a3b8;
+    --sp-accent: #60a5fa;
+    --sp-accent-soft: rgba(96, 165, 250, 0.14);
+    --sp-emerald: #34d399;
+    --sp-emerald-soft: rgba(52, 211, 153, 0.14);
+    --sp-crimson: #f87171;
+    --sp-crimson-soft: rgba(248, 113, 113, 0.14);
+    --sp-ochre: #fbbf24;
+    --sp-ochre-soft: rgba(251, 191, 36, 0.14);
+  }
+
+  .sp-wrap {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 0.5rem 1rem 2rem;
+    color: var(--sp-ink);
+  }
+  .sp-num { font-variant-numeric: tabular-nums; }
+
+  /* ── Top Header ── */
+  .sp-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+  }
+  .sp-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .sp-title {
+    font-size: 1.32rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+  .sp-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid rgba(5, 150, 105, 0.35);
+    background: var(--sp-emerald-soft);
+    color: var(--sp-emerald);
+  }
+  .sp-live-pill.sp-archive {
+    border-color: var(--sp-border-strong);
+    background: var(--sp-surface-subtle);
+    color: var(--sp-muted);
+  }
+  .sp-pulse-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sp-emerald);
+    animation: spPulse 2s ease-in-out infinite;
+  }
+  @keyframes spPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+  .sp-sub {
+    font-size: 0.75rem;
+    color: var(--sp-muted);
+  }
+
+  .sp-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.38rem;
+  }
+  .sp-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.38rem 0.72rem;
+    font-size: 0.77rem;
+    font-weight: 600;
+    border-radius: 8px;
+    border: 1px solid var(--sp-border-strong);
+    background: var(--sp-surface);
+    color: var(--sp-ink);
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+  .sp-btn:hover { background: var(--sp-surface-hover); border-color: var(--sp-ink); color: var(--sp-ink); }
+  .sp-btn-dark { background: var(--sp-ink); border-color: var(--sp-ink); color: #ffffff; }
+  [data-bs-theme="dark"] .sp-btn-dark { color: #080a0f; }
+  .sp-btn-dark:hover { background: var(--sp-accent); border-color: var(--sp-accent); color: #ffffff; }
+  .sp-btn-icon { padding: 0.38rem 0.52rem; }
+  .sp-spin { animation: spRot 0.75s linear infinite; }
+  @keyframes spRot { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  /* ── Branch Pills + Inline Attention Strip ── */
+  .sp-toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+  }
+  .sp-branch-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.38rem;
+  }
+  .sp-branch-pill {
+    border: 1px solid var(--sp-border-strong);
+    background: var(--sp-surface);
+    color: var(--sp-ink-2);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .sp-branch-pill:hover { border-color: var(--sp-ink); color: var(--sp-ink); }
+  .sp-branch-pill.active {
+    background: var(--sp-ink);
+    border-color: var(--sp-ink);
+    color: #ffffff;
+  }
+  [data-bs-theme="dark"] .sp-branch-pill.active { color: #080a0f; }
+
+  .sp-inline-alerts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .sp-alert-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 0.3rem 0.72rem;
+    border-radius: 999px;
+    text-decoration: none;
+    border: 1px solid var(--sp-border-strong);
+    background: var(--sp-surface);
+    color: var(--sp-ink);
+    transition: opacity 0.14s ease;
+  }
+  .sp-alert-pill:hover { opacity: 0.85; }
+  .sp-alert-pill.lvl-danger {
+    background: var(--sp-crimson-soft);
+    border-color: rgba(220, 38, 38, 0.32);
+    color: var(--sp-crimson);
+  }
+  .sp-alert-pill.lvl-warn {
+    background: var(--sp-ochre-soft);
+    border-color: rgba(217, 119, 6, 0.34);
+    color: var(--sp-ochre);
+  }
+
+  /* ── Shared Clean Glass Card ── */
+  .sp-card {
+    background: var(--sp-surface);
+    backdrop-filter: var(--sp-blur);
+    -webkit-backdrop-filter: var(--sp-blur);
+    border: 1px solid var(--sp-border);
+    border-radius: 14px;
+    box-shadow: var(--sp-shadow);
+  }
+
+  /* ── 6 Crisp Financial & Operational Hero Cards (Balanced 3x2 Desktop Grid) ── */
+  .sp-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 992px) { .sp-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .sp-kpi-grid { grid-template-columns: 1fr; } }
+
+  .sp-kpi-card {
+    padding: 0.9rem 1.05rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.55rem;
+  }
+  .sp-kpi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .sp-kpi-lbl {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--sp-muted);
+    letter-spacing: 0.02em;
+  }
+  .sp-kpi-val {
+    font-size: 1.48rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+  .sp-kpi-sub {
+    font-size: 0.73rem;
+    color: var(--sp-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 0.48rem;
+    border-top: 1px solid var(--sp-border);
+  }
+  .sp-kpi-sub strong { color: var(--sp-ink); font-weight: 600; }
+
+  .sp-staff-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.73rem;
+    font-weight: 600;
+    background: var(--sp-emerald-soft);
+    color: var(--sp-emerald);
+    margin: 1px 3px 1px 0;
+    white-space: nowrap;
+  }
+  .sp-staff-chip.is-out {
+    background: var(--sp-surface-subtle);
+    color: var(--sp-muted);
+    border: 1px solid var(--sp-border);
+  }
+  .sp-staff-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sp-emerald);
+  }
+
+  .sp-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.69rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .sp-pill-ok { background: var(--sp-emerald-soft); color: var(--sp-emerald); }
+  .sp-pill-bad { background: var(--sp-crimson-soft); color: var(--sp-crimson); }
+  .sp-pill-warn { background: var(--sp-ochre-soft); color: var(--sp-ochre); }
+  .sp-pill-muted { background: var(--sp-surface-subtle); color: var(--sp-muted); border: 1px solid var(--sp-border); }
+
+  /* ── Clean Tables & Panels ── */
+  .sp-panel { overflow: hidden; margin-bottom: 1rem; }
+  .sp-panel-head {
+    padding: 0.85rem 1.1rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    border-bottom: 1px solid var(--sp-border);
+  }
+  .sp-panel-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    margin: 0;
+  }
+  .sp-panel-body { padding: 1rem 1.1rem; }
+
+  .sp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  .sp-table thead th {
+    font-size: 0.69rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--sp-muted);
+    padding: 0.65rem 0.95rem;
+    border-bottom: 1px solid var(--sp-border);
+    background: var(--sp-surface-subtle);
+    white-space: nowrap;
+  }
+  .sp-table tbody td {
+    padding: 0.72rem 0.95rem;
+    border-bottom: 1px solid var(--sp-border);
+    vertical-align: middle;
+  }
+  .sp-table tbody tr:last-child td { border-bottom: none; }
+  .sp-table tbody tr.sp-br-row { cursor: pointer; transition: background-color 0.12s ease; }
+  .sp-table tbody tr.sp-br-row:hover { background: var(--sp-surface-hover); }
+
+  /* ── Primary Workspace View Switcher ── */
+  .sp-view-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--sp-surface-subtle);
+    border: 1px solid var(--sp-border);
+    margin-bottom: 0.9rem;
+  }
+  .sp-view-tab {
+    border: none;
+    background: transparent;
+    color: var(--sp-ink-2);
+    font-size: 0.80rem;
+    font-weight: 600;
+    padding: 0.42rem 0.9rem;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: all 0.14s ease;
+  }
+  .sp-view-tab.active {
+    background: var(--sp-ink);
+    color: #ffffff;
+  }
+  [data-bs-theme="dark"] .sp-view-tab.active { color: #080a0f; }
+
+  /* ── Ledger Sub-Tabs ── */
+  .sp-tabs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--sp-border);
+    background: var(--sp-surface-subtle);
+  }
+  .sp-tab-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--sp-ink-2);
+    font-size: 0.77rem;
+    font-weight: 600;
+    padding: 0.32rem 0.7rem;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+  }
+  .sp-tab-btn:hover { background: var(--sp-surface); color: var(--sp-ink); }
+  .sp-tab-btn.active {
+    background: var(--sp-surface-hover);
+    border-color: var(--sp-border-strong);
+    color: var(--sp-ink);
+  }
+  .sp-tab-cnt {
+    font-size: 0.67rem;
+    font-weight: 700;
+    padding: 0.06rem 0.42rem;
+    border-radius: 999px;
+    background: var(--sp-border);
+  }
+
+  .sp-seg {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--sp-surface-subtle);
+    border: 1px solid var(--sp-border);
+  }
+  .sp-seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--sp-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.24rem 0.58rem;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .sp-seg-btn.active { background: var(--sp-ink); color: #ffffff; }
+  [data-bs-theme="dark"] .sp-seg-btn.active { color: #080a0f; }
+
+  .sp-chart-box { position: relative; height: 220px; width: 100%; }
+  .sp-prog-rail { height: 6px; border-radius: 999px; background: var(--sp-border); overflow: hidden; }
+  .sp-prog-fill { height: 100%; border-radius: 999px; background: var(--sp-emerald); transition: width 0.3s ease; }
+
+  .sp-empty {
+    text-align: center;
+    padding: 2rem 1rem;
+    color: var(--sp-muted);
+    font-size: 0.82rem;
+  }
+  .sp-skel {
+    background: rgba(148, 163, 184, 0.22);
+    border-radius: 6px;
+    animation: spSkelP 1.4s ease-in-out infinite;
+  }
+  @keyframes spSkelP { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+</style>
+{% endblock stylesheets %}
+
+{% block content %}{% endblock %}
+{% block user_page %}
+<div class="sp-wrap">
+
+  <!-- Compact Clean Header -->
+  <div class="sp-header">
+    <div>
+      <div class="sp-title-row">
+        <h1 class="sp-title">Spotlight &mdash; <span id="spDateHeading">Loading…</span></h1>
+        <span class="sp-live-pill" id="spLivePill"><span class="sp-pulse-dot" id="spLiveDot"></span><span id="spLiveText">Live</span></span>
+      </div>
+      <div class="sp-sub sp-num" id="spSubLine">Lab Day 08:00 AM – 04:00 AM+1 · Synced —</div>
+    </div>
+
+    <div class="sp-controls">
+      <button type="button" class="sp-btn sp-btn-icon" id="spPrevDayBtn" title="Previous Day"><i class="bi bi-chevron-left"></i></button>
+      <input type="date" id="spDatePicker" class="form-control form-control-sm sp-num" style="width:146px;">
+      <button type="button" class="sp-btn sp-btn-icon" id="spNextDayBtn" title="Next Day"><i class="bi bi-chevron-right"></i></button>
+      <button type="button" class="sp-btn" id="spTodayBtn">Today</button>
+      <button type="button" class="sp-btn" id="spYestBtn">Yesterday</button>
+      <button type="button" class="sp-btn sp-btn-icon" id="spRefreshBtn" title="Refresh"><i class="bi bi-arrow-clockwise" id="spRefreshIcon"></i></button>
+      <button type="button" class="sp-btn sp-btn-dark" id="spDownloadPdfBtn"><i class="bi bi-file-earmark-pdf"></i>PDF</button>
+    </div>
+  </div>
+
+  <!-- Branch Pills + Inline Attention Pills (No Giant Alert Banners) -->
+  <div class="sp-toolbar-row">
+    <div class="sp-branch-pills" id="spBranchPills">
+      <button type="button" class="sp-branch-pill active" data-branch="all">All Branches</button>
+    </div>
+    <div class="sp-inline-alerts d-none" id="spAlertsGrid"></div>
+  </div>
+
+  <!-- 6 Full-Visibility Financial & Cash/Online Balance KPI Cards -->
+  <div class="sp-kpi-grid" id="spFinancialGrid">
+    {% for _ in range(6) %}
+    <div class="sp-card sp-kpi-card">
+      <div class="sp-skel" style="height:12px; width:45%; margin-bottom:10px;"></div>
+      <div class="sp-skel" style="height:26px; width:65%; margin-bottom:12px;"></div>
+      <div class="sp-skel" style="height:11px; width:85%;"></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Branches at a Glance (With Live Staff Names On Duty & Cash/Online Split) -->
+  <div class="sp-card sp-panel d-none" id="spBranchCompareWrap">
+    <div class="sp-panel-head">
+      <h2 class="sp-panel-title">Branches at a Glance</h2>
+      <span class="sp-sub">Click any branch row to focus · Net Cash = Cash In − Cash Exp · Net Online = Online In − Online Exp</span>
+    </div>
+    <div class="table-responsive">
+      <table class="sp-table">
+        <thead>
+          <tr>
+            <th>Branch</th>
+            <th>Staff On Duty / Shifts</th>
+            <th class="text-center">Patients</th>
+            <th class="text-end">Collected</th>
+            <th class="text-end">Expenses</th>
+            <th class="text-end">Net Cash</th>
+            <th class="text-end">Net Online</th>
+            <th class="text-center">Films (Used / Bal)</th>
+            <th class="text-center">Tech Done</th>
+          </tr>
+        </thead>
+        <tbody id="spBranchCompareGrid"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Row 1: Staff On Duty & Counter Accountability + Clinical Progress & Doctors (ALWAYS VISIBLE) -->
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-xl-7">
+      <div class="sp-card sp-panel h-100 mb-0">
+        <div class="sp-panel-head">
+          <div>
+            <h2 class="sp-panel-title">Staff On Duty &amp; Counter Accountability</h2>
+            <div class="sp-sub">Everyone who clocked in, booked a patient, or logged an expense today</div>
+          </div>
+          <div class="d-flex flex-wrap gap-1" id="spShiftSummaryPills"></div>
+        </div>
+        <div class="table-responsive">
+          <table class="sp-table">
+            <thead>
+              <tr>
+                <th>Staff &amp; Branch</th>
+                <th>Shift &amp; Duration</th>
+                <th class="text-center">Patients</th>
+                <th class="text-end">Collected</th>
+                <th class="text-end">Expenses</th>
+                <th class="text-end">Discounts</th>
+              </tr>
+            </thead>
+            <tbody id="spStaffPerfTbody">
+              <tr><td colspan="6" class="sp-empty">Loading staff activity…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-5">
+      <div class="sp-card sp-panel h-100 mb-0">
+        <div class="sp-panel-head">
+          <h2 class="sp-panel-title">Clinical Flow, Films &amp; Referrals</h2>
+        </div>
+        <div class="sp-panel-body d-flex flex-column gap-3">
+          <div class="p-2 px-3 rounded-3" style="background:var(--sp-surface-subtle); border:1px solid var(--sp-border);">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="text-muted fw-semibold">Technician Queue</span>
+              <span class="fw-semibold sp-num" id="spTechLabel">—</span>
+            </div>
+            <div class="sp-prog-rail mb-2"><div class="sp-prog-fill" id="spTechBar" style="width:0%;"></div></div>
+            <div class="d-flex justify-content-between small text-muted pt-1 border-top">
+              <span>Dr Assigned: <strong class="text-body" id="spDocAssigned">0</strong></span>
+              <span>Reported: <strong style="color:var(--sp-emerald);" id="spDocReported">0</strong></span>
+              <span>Films Used / Bal: <strong class="text-body" id="spFilmsRatio">0 / 0</strong></span>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <div class="small text-muted fw-semibold mb-2">Tests by Category</div>
+              <div id="spCategoriesList" class="d-flex flex-column gap-2"></div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <div class="small text-muted fw-semibold mb-2">Top Referring Doctors</div>
+              <div id="spTopDoctorsWrap"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 2: Hourly Activity Chart (ALWAYS VISIBLE) -->
+  <div class="sp-card sp-panel">
+    <div class="sp-panel-head">
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <h2 class="sp-panel-title">Hourly Activity</h2>
+        <div class="d-flex flex-wrap gap-3 small text-muted">
+          <span>Normal: <strong class="text-body" id="spCntNormal">0</strong></span>
+          <span>Appointments: <strong class="text-body" id="spCntAppt">0</strong></span>
+          <span>Transfers In: <strong class="text-body" id="spCntTrIn">0</strong></span>
+          <span>Transfers Out: <strong class="text-body" id="spCntTrOut">0</strong></span>
+        </div>
+      </div>
+      <div class="sp-seg">
+        <button type="button" class="sp-seg-btn active" data-sp-metric="collected">Collected (Rs.)</button>
+        <button type="button" class="sp-seg-btn" data-sp-metric="bookings">Patients</button>
+      </div>
+    </div>
+    <div class="sp-panel-body">
+      <div class="sp-chart-box" id="spHourlyWrap"><canvas id="spHourlyChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 3: Complete Day Records Ledgers (ALWAYS VISIBLE) -->
+  <div class="sp-card sp-panel" id="spotLedgerSection">
+    <div class="sp-panel-head">
+      <div class="sp-tabs-bar p-0 border-0 bg-transparent" role="tablist">
+        <button type="button" class="sp-tab-btn active" data-sp-tab="bookings">
+          <span>Bookings</span><span class="sp-tab-cnt" id="spTabCntBookings">0</span>
+        </button>
+        <button type="button" class="sp-tab-btn" data-sp-tab="expenses">
+          <span>Expenses</span><span class="sp-tab-cnt" id="spTabCntExpenses">0</span>
+        </button>
+        <button type="button" class="sp-tab-btn" data-sp-tab="refunds">
+          <span>Refunds &amp; Deleted</span><span class="sp-tab-cnt" id="spTabCntRefunds">0</span>
+        </button>
+        <button type="button" class="sp-tab-btn" data-sp-tab="shifts">
+          <span>Shifts</span><span class="sp-tab-cnt" id="spTabCntShifts">0</span>
+        </button>
+        <button type="button" class="sp-tab-btn" data-sp-tab="films">
+          <span>Films &amp; Transfers</span><span class="sp-tab-cnt" id="spTabCntFilms">0</span>
+        </button>
+      </div>
+      <input type="text" id="spLedgerSearch" class="form-control form-control-sm" placeholder="Filter records…" style="max-width:210px;">
+    </div>
+    <div class="table-responsive" id="spLedgerContainer">
+      <div class="sp-empty">Loading day records…</div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block javascript %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script src="{{ url_for('admin.static', filename='js/spotlight.js') }}?v=2.5"></script>
+{% endblock %}

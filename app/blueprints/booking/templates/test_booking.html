@@ -27,6 +27,17 @@
       box-shadow: 0 0 0 0.25rem rgba(220, 53, 69, 0.25) !important;
       transition: box-shadow 0.15s ease-in-out;
   }
+
+  /* Hide increment/decrement spinner buttons on number inputs */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+  }
+  input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+  }
 </style>
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
@@ -102,7 +113,8 @@
           <div class="mb-1">
             <label for="gender" class="mb-1">Gender:</label>
             <select id="gender" name="gender" class="form-control form-select">
-              <option value="male">Male</option>
+              <option value="" disabled>-- Select Gender --</option>
+              <option value="male" selected>Male</option>
               <option value="female">Female</option>
               <option value="other">Other</option>
             </select>
@@ -288,21 +300,34 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow-lg">
       <div class="modal-header bg-light">
-        <h5 class="modal-title" id="referredModalLabel">Add New Referral</h5>
+        <h5 class="modal-title fw-bold" id="referredModalLabel">Add New Referral</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="new_ref_is_doctor">
-        <div class="row">
-          <div class="col-6 mb-3">
-            <label for="new_ref_name" class="form-label fw-bold">Name <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="new_ref_name" placeholder="Enter full name" autocomplete="off">
-            <div class="invalid-feedback">Name is required.</div>
+        <div class="row g-3">
+          <div class="col-12 col-sm-6">
+            <label for="new_ref_name" class="form-label fw-bold mb-1">Name <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <span class="input-group-text fw-bold bg-primary-subtle text-primary border-primary-subtle" id="new_ref_dr_prefix">Dr.</span>
+              <input type="text" class="form-control" id="new_ref_name" placeholder="Enter name only" autocomplete="off">
+            </div>
+            <div class="form-text text-primary fw-semibold mt-1" id="new_ref_dr_hint" style="font-size:0.72rem;">
+              "Dr." is added automatically — enter doctor's name only
+            </div>
+            <div class="invalid-feedback d-block d-none" id="new_ref_name_err">Name is required.</div>
           </div>
-          <div class="col-6 mb-3">
-            <label for="new_ref_contact" class="form-label fw-bold">Contact No <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="new_ref_contact" placeholder="03XX XXXXXXX" autocomplete="off">
-            <div class="invalid-feedback">Contact number is required.</div>
+          <div class="col-12 col-sm-6">
+            <label for="new_ref_contact" class="form-label fw-bold mb-1">Contact No <span class="text-danger">*</span></label>
+            <input type="tel" class="form-control font-monospace" id="new_ref_contact" value="03" placeholder="03XX XXXXXXX" maxlength="12" inputmode="numeric" autocomplete="off">
+            <div class="form-text text-muted mt-1" style="font-size:0.72rem;">
+              Starts with <strong>03</strong> — enter 9 digits after 03
+            </div>
+            <div class="invalid-feedback d-block d-none" id="new_ref_contact_err">Enter 9 digits after 03 (e.g. 0300 1234567).</div>
+          </div>
+          <div class="col-12">
+            <label for="new_ref_location" class="form-label fw-bold mb-1">Location / Clinic</label>
+            <input type="text" class="form-control" id="new_ref_location" placeholder="e.g. Civil Hospital, Saddar, Clinic or Area name..." autocomplete="off">
           </div>
         </div>
       </div>
@@ -358,5 +383,5 @@
 
 {% block javascript %}
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="{{ url_for('booking.static', filename='js/test_booking.js') }}"></script>
+<script src="{{ url_for('booking.static', filename='js/test_booking.js') }}?v=2.2"></script>
 {% endblock %}

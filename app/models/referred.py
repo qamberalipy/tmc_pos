@@ -31,6 +31,7 @@ class ReferralShare(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     booking_id = db.Column(db.Integer, nullable=False, index=True) 
+    branch_id = db.Column(db.Integer, nullable=True)
     referred_id = db.Column(db.Integer, nullable=False) 
     share_amount = db.Column(db.Numeric(10, 2), nullable=False) 
     is_paid = db.Column(db.Boolean, default=False)

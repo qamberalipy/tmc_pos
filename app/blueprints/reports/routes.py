@@ -279,7 +279,7 @@ def assign_bookings():
                         assigned_by_name = staff_user.name if staff_user else f"User #{user_id}"
 
                     # Formatted local assignment time (Asia/Karachi, PKT)
-                    assigned_at_str = to_local(datetime.now(timezone.utc), "%d %b %Y, %I:%M %p")
+                    assigned_at_str = to_local(datetime.now(timezone.utc), "%d %b %Y, %I:%M:%S %p")
 
                     # Fetch booking and test names for the newly assigned pairs
                     assigned_booking_ids = {int(b_id) for b_id, _ in newly_assigned_pairs}
@@ -453,7 +453,7 @@ def get_doctor_assigned_reports():
         from_date = request.args.get("from_date")
         to_date = request.args.get("to_date")
         status = request.args.getlist("status")
-        print("Status Params:", status,from_date,to_date,branch_id)
+        date_by = request.args.get("date_by", "assigned")
         if not status:
             status = None
 
@@ -462,7 +462,8 @@ def get_doctor_assigned_reports():
             branch_id=branch_id,
             status=status,
             from_date=from_date,
-            to_date=to_date
+            to_date=to_date,
+            date_by=date_by
         )
 
         if isinstance(result, tuple):

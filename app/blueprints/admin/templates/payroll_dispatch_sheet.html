@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salary Dispatch Sheet — {{ payroll.sheet_title }} | TMC Diagnostic Center</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 10mm;
+        }
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+            font-size: 12.5px;
+        }
+        .sheet-page {
+            max-width: 1120px;
+            margin: 18px auto;
+            background: #ffffff;
+            padding: 22px 26px;
+            border-radius: 10px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+        }
+        .sheet-header {
+            border-bottom: 3px solid #021a71;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .sheet-title {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: #021a71;
+            margin: 0;
+        }
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .kpi-box {
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 9px 12px;
+            background: #f8fafc;
+        }
+        .kpi-box .lbl {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: #64748b;
+            letter-spacing: 0.4px;
+        }
+        .kpi-box .val {
+            font-size: 1.15rem;
+            font-weight: 800;
+            margin-top: 2px;
+            font-variant-numeric: tabular-nums;
+        }
+        .branch-block {
+            margin-bottom: 18px;
+            page-break-inside: avoid;
+        }
+        .branch-banner {
+            background: #021a71;
+            color: #ffffff;
+            padding: 7px 12px;
+            border-radius: 6px 6px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            font-size: 0.88rem;
+        }
+        .dispatch-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 0;
+        }
+        .dispatch-table th, .dispatch-table td {
+            border: 1px solid #cbd5e1;
+            padding: 6px 8px;
+            vertical-align: top;
+        }
+        .dispatch-table thead th {
+            background: #eef2ff;
+            color: #1e293b;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            font-weight: 800;
+        }
+        .dispatch-table tfoot td {
+            background: #f8fafc;
+            font-weight: 800;
+        }
+        .adv-line {
+            font-size: 0.75rem;
+            padding: 2px 0;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+        .adv-line:last-child { border-bottom: none; }
+        .grand-total-bar {
+            background: #ecfdf5;
+            border: 2px solid #059669;
+            border-radius: 8px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .sig-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 28px;
+            margin-top: 38px;
+            page-break-inside: avoid;
+        }
+        .sig-box {
+            border-top: 1.5px solid #334155;
+            padding-top: 6px;
+            text-align: center;
+            font-size: 0.78rem;
+            color: #334155;
+        }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+
+        @media print {
+            body { background: #ffffff; }
+            .no-print { display: none !important; }
+            .sheet-page {
+                max-width: 100%;
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+                border-radius: 0;
+            }
+            .branch-banner { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .dispatch-table thead th, .grand-total-bar, .kpi-box { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+        @media (max-width: 767.98px) {
+            .sheet-page { margin: 8px; padding: 12px; }
+            .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+            .sig-grid { grid-template-columns: 1fr; gap: 22px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Screen-Only Action Toolbar -->
+    <div class="no-print bg-dark text-white py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small fw-semibold">
+            <i class="bi bi-file-earmark-text me-1 text-info"></i>Accountant Master Salary Dispatch Sheet — {{ payroll.sheet_title }}
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-success fw-bold px-3" onclick="window.print()">
+                <i class="bi bi-printer-fill me-1"></i>Print / Save as PDF
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-light" onclick="window.close()">Close</button>
+        </div>
+    </div>
+
+    <div class="sheet-page">
+        <!-- Header -->
+        <div class="sheet-header">
+            <div>
+                <h1 class="sheet-title">TMC DIAGNOSTIC CENTER</h1>
+                <div class="fw-bold text-secondary" style="font-size:0.95rem;">
+                    SALARY DISPATCH RECEIPT (ACCOUNTANT COPY) &mdash; {{ payroll.sheet_title | upper }}
+                </div>
+                <div class="text-muted small">{{ payroll.cycle_note }}</div>
+            </div>
+            <div class="text-end small text-muted">
+                <div><strong>Prepared By:</strong> {{ admin_name }}</div>
+                <div><strong>Printed On:</strong> {{ generated_at }}</div>
+            </div>
+        </div>
+
+        <!-- Executive Totals -->
+        <div class="kpi-strip">
+            <div class="kpi-box">
+                <div class="lbl">Total Staff</div>
+                <div class="val text-dark">{{ payroll.summary.total_employees }} Employees</div>
+            </div>
+            <div class="kpi-box">
+                <div class="lbl">Original Salaries</div>
+                <div class="val text-primary">Rs. {{ "{:,.0f}".format(payroll.summary.total_gross_salary) }}</div>
+            </div>
+            <div class="kpi-box">
+                <div class="lbl">Accrued Overtime (+)</div>
+                <div class="val text-primary">+Rs. {{ "{:,.0f}".format(payroll.summary.total_accrued_overtime | default(0)) }}</div>
+            </div>
+            <div class="kpi-box">
+                <div class="lbl">Advances Taken (&minus;)</div>
+                <div class="val text-danger">-Rs. {{ "{:,.0f}".format(payroll.summary.total_advances) }}</div>
+            </div>
+            <div class="kpi-box" style="border-color:#10b981; background:#ecfdf5;">
+                <div class="lbl text-success">Net Dispatchable</div>
+                <div class="val text-success">Rs. {{ "{:,.0f}".format(payroll.summary.total_dispatchable) }}</div>
+            </div>
+        </div>
+
+        <!-- Branch-Grouped Salary Tables -->
+        {% for b in payroll.payroll_by_branch %}
+        {% if b.employees %}
+        <div class="branch-block">
+            <div class="branch-banner">
+                <span><i class="bi bi-building me-1"></i>{{ b.branch_name }} ({{ b.employees_count }} Staff)</span>
+                <span style="font-size:0.78rem; font-weight:600;">
+                    {% if b.is_issued %}
+                        ISSUED ON {{ b.issued_at }} ({{ b.payment_method }})
+                    {% elif b.last_issued_at %}
+                        OPEN CYCLE (ADVANCES &amp; OT SINCE {{ b.last_issued_at }})
+                    {% else %}
+                        OPEN CYCLE (ALL PENDING ADVANCES &amp; OT)
+                    {% endif %}
+                </span>
+            </div>
+            <div class="table-responsive">
+                <table class="dispatch-table">
+                    <thead>
+                        <tr>
+                            <th style="width:32px; text-align:center;">#</th>
+                            <th style="width:175px;">Employee &amp; Designation</th>
+                            <th style="width:105px; text-align:right;">Original Salary</th>
+                            <th style="width:140px; text-align:right;">Accrued OT (+)</th>
+                            <th>Advances Taken (Amount &bull; Date &amp; Time &bull; Issued By)</th>
+                            <th style="width:98px; text-align:right;">Total Advances</th>
+                            <th style="width:118px; text-align:right;">Dispatchable Salary</th>
+                            <th style="width:100px; text-align:center;">Signature</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for e in b.employees %}
+                        <tr>
+                            <td class="text-center text-muted">{{ loop.index }}</td>
+                            <td>
+                                <div class="fw-bold">{{ e.name }}</div>
+                                <div class="text-muted" style="font-size:0.74rem;">{{ e.designation or "Staff" }}</div>
+                            </td>
+                            <td class="text-end tabular-nums fw-semibold">Rs. {{ "{:,.0f}".format(e.original_salary) }}</td>
+                            <td class="text-end tabular-nums">
+                                {% if e.accrued_overtime_total | default(0) > 0 %}
+                                    <div class="fw-semibold text-primary">+Rs. {{ "{:,.0f}".format(e.accrued_overtime_total) }}</div>
+                                    {% for ot in e.accrued_overtime | default([]) %}
+                                    <div class="text-muted" style="font-size:0.68rem;">
+                                        {{ ot.work_date }}{% if ot.hours %} ({{ ot.hours }}h){% endif %}: +Rs.{{ "{:,.0f}".format(ot.amount) }}
+                                    </div>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="text-muted">Rs. 0</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if e.advances %}
+                                    {% for a in e.advances %}
+                                    <div class="adv-line">
+                                        <strong class="text-danger">Rs. {{ "{:,.0f}".format(a.amount) }}</strong>
+                                        &mdash; <span class="font-monospace">{{ a.date_time }}</span>
+                                        &bull; Issued by: <strong>{{ a.issued_by }}</strong>
+                                        {% if a.description %}<span class="text-muted">({{ a.description }})</span>{% endif %}
+                                    </div>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="text-muted" style="font-size:0.76rem;">None</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end tabular-nums {% if e.advances_total > 0 %}text-danger fw-semibold{% else %}text-muted{% endif %}">
+                                {% if e.advances_total > 0 %}-Rs. {{ "{:,.0f}".format(e.advances_total) }}{% else %}Rs. 0{% endif %}
+                            </td>
+                            <td class="text-end tabular-nums fw-bold text-success" style="font-size:0.92rem;">
+                                Rs. {{ "{:,.0f}".format(e.dispatchable_salary) }}
+                                {% if e.excess_advance > 0 %}
+                                <div class="text-danger" style="font-size:0.68rem;">(Excess Adv: Rs. {{ "{:,.0f}".format(e.excess_advance) }})</div>
+                                {% endif %}
+                            </td>
+                            <td></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="2">{{ b.branch_short }} SUBTOTAL</td>
+                            <td class="text-end tabular-nums">Rs. {{ "{:,.0f}".format(b.gross_total) }}</td>
+                            <td class="text-end tabular-nums text-primary">{% if b.overtime_accrued_total | default(0) > 0 %}+Rs. {{ "{:,.0f}".format(b.overtime_accrued_total) }}{% else %}Rs. 0{% endif %}</td>
+                            <td class="text-muted small">{{ b.employees_count }} employee(s)</td>
+                            <td class="text-end tabular-nums text-danger">{% if b.advances_total > 0 %}-Rs. {{ "{:,.0f}".format(b.advances_total) }}{% else %}Rs. 0{% endif %}</td>
+                            <td class="text-end tabular-nums text-success">Rs. {{ "{:,.0f}".format(b.dispatchable_total) }}</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        {% if payroll.summary.total_employees == 0 %}
+        <div class="alert alert-warning text-center">No active employees found for this salary cycle.</div>
+        {% else %}
+        <!-- Grand Total Bar -->
+        <div class="grand-total-bar">
+            <div>
+                <div class="fw-bold text-success" style="font-size:1.05rem;">GRAND TOTAL DISPATCHABLE TO ACCOUNTANT ({{ payroll.sheet_title | upper }})</div>
+                <div class="small text-muted">
+                    Gross Salaries: Rs. {{ "{:,.0f}".format(payroll.summary.total_gross_salary) }}
+                    + Accrued Overtime: Rs. {{ "{:,.0f}".format(payroll.summary.total_accrued_overtime | default(0)) }}
+                    &minus; Counter Advances Deducted: Rs. {{ "{:,.0f}".format(payroll.summary.total_advances) }}
+                </div>
+            </div>
+            <div class="fw-bold text-success tabular-nums" style="font-size:1.45rem;">
+                Rs. {{ "{:,.0f}".format(payroll.summary.total_dispatchable) }}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Signatures -->
+        <div class="sig-grid">
+            <div class="sig-box">
+                <div class="fw-bold">Prepared &amp; Authorized By (Admin)</div>
+                <div class="text-muted">{{ admin_name }}</div>
+            </div>
+            <div class="sig-box">
+                <div class="fw-bold">Received &amp; Verified By (Accountant)</div>
+                <div class="text-muted">Name &amp; Signature</div>
+            </div>
+            <div class="sig-box">
+                <div class="fw-bold">Dispatch Date</div>
+                <div class="text-muted">____ / ____ / 2026</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

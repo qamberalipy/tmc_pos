@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Booking Details #{{ d.booking_id }} - {{ d.patient_name }}</title>
+    <title>Booking Details #{{ d.display_booking_id or d.booking_id }} - {{ d.patient_name }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"
         integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
@@ -111,7 +111,7 @@
     <div class="d-print-none d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
         <div>
             <h5 class="mb-0 text-dark"><i class="bi bi-file-earmark-text me-1 text-primary"></i> Booking Details Printout</h5>
-            <small class="text-muted">Booking #{{ d.booking_id }} &bull; MR: {{ d.mr_no or '—' }}</small>
+            <small class="text-muted">Booking #{{ d.display_booking_id or d.booking_id }} &bull; MR: {{ d.mr_no or '—' }}</small>
         </div>
         <div class="d-flex gap-2">
             <button class="btn btn-primary btn-sm px-3 shadow-sm" onclick="window.print()">
@@ -127,7 +127,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center bg-dark text-white p-3 rounded mb-3">
         <div>
             <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="fs-5 fw-bold"><i class="bi bi-bookmark-fill me-1 text-warning"></i> Booking #{{ d.booking_id }}</span>
+                <span class="fs-5 fw-bold"><i class="bi bi-bookmark-fill me-1 text-warning"></i> Booking #{{ d.display_booking_id or d.booking_id }}</span>
                 <span class="text-warning fw-semibold">MR: {{ d.mr_no or '—' }}</span>
             </div>
             <div class="d-flex flex-wrap gap-1 align-items-center">

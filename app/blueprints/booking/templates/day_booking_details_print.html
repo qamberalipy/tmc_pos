@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day Booking Details - {{ print_date }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+        integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #212529;
+            background-color: #f8f9fa;
+        }
+
+        .print-container {
+            max-width: 1000px;
+            margin: 20px auto;
+            background: #fff;
+            padding: 24px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .single-booking-block {
+            margin-bottom: 30px;
+            page-break-after: always;
+            break-after: page;
+        }
+        .single-booking-block:last-child {
+            page-break-after: auto;
+            break-after: auto;
+        }
+
+        .fd-stat-tile {
+            text-align: center;
+            padding: 0.6rem 0.4rem;
+            border-radius: 8px;
+        }
+        .fd-stat-tile .fd-stat-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #6c757d;
+        }
+        .fd-stat-tile .fd-stat-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .timeline-dot {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 0.75rem;
+        }
+
+        .test-status-chip {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        .status-chip-issued {
+            background-color: #f0fff4;
+            color: #2f855a;
+            border: 1px solid #c6f6d5;
+        }
+        .status-chip-pending {
+            background-color: #fffaf0;
+            color: #dd6b20;
+            border: 1px solid #feebc8;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 6mm 8mm 6mm 8mm;
+            }
+            .d-print-none {
+                display: none !important;
+            }
+            body {
+                background: #fff !important;
+                padding: 0 !important;
+                font-size: 11px !important;
+                line-height: 1.25 !important;
+            }
+            .print-container {
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .single-booking-block {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                box-sizing: border-box;
+                padding: 0 !important;
+                margin-bottom: 0 !important;
+            }
+            .single-booking-block:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            .card {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: none !important;
+                margin-bottom: 5px !important;
+            }
+            .card-header {
+                padding: 3px 6px !important;
+                font-size: 0.72rem !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .card-body {
+                padding: 5px 8px !important;
+            }
+            .fd-stat-tile {
+                padding: 2px 2px !important;
+            }
+            .fd-stat-tile .fd-stat-label {
+                font-size: 0.58rem !important;
+            }
+            .fd-stat-tile .fd-stat-value {
+                font-size: 0.88rem !important;
+            }
+            .table th, .table td {
+                padding: 2px 4px !important;
+                font-size: 0.74rem !important;
+            }
+            hr {
+                margin: 3px 0 !important;
+            }
+            .badge {
+                border: 1px solid #999 !important;
+                font-size: 0.7rem !important;
+                padding: 2px 5px !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="print-container">
+    <!-- Top Action Bar (hidden in print) -->
+    <div class="d-print-none d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <div>
+            <h5 class="mb-0 text-dark"><i class="bi bi-collection-fill me-2 text-primary"></i>All Bookings Full Details (Day)</h5>
+            <small class="text-muted">Date: <strong>{{ print_date }}</strong> &bull; Total Cases: <strong>{{ bookings|length }}</strong></small>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-primary btn-sm px-3 shadow-sm" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> Print / Save as PDF
+            </button>
+            <button class="btn btn-danger btn-sm px-3 shadow-sm" id="btnDownloadDirectPdf" onclick="downloadAsPdf()">
+                <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
+            </button>
+            <button class="btn btn-outline-secondary btn-sm px-3" onclick="window.close()">
+                <i class="bi bi-x-lg me-1"></i> Close
+            </button>
+        </div>
+    </div>
+
+    {% if not bookings or bookings|length == 0 %}
+        <div class="alert alert-info text-center py-5">
+            <i class="bi bi-info-circle fs-2 d-block mb-2"></i>
+            <h5>No Bookings Found for {{ print_date }}</h5>
+            <p class="text-muted mb-0">There are no booking records found for the selected date range.</p>
+        </div>
+    {% else %}
+        {% for d in bookings %}
+        <div class="single-booking-block">
+            <!-- Header Strip -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center bg-dark text-white p-3 rounded mb-3">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="fs-5 fw-bold"><i class="bi bi-bookmark-fill me-1 text-warning"></i> Booking #{{ d.display_booking_id or d.booking_id }}</span>
+                        <span class="text-warning fw-semibold">MR: {{ d.mr_no or '—' }}</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1 align-items-center">
+                        {% if d.is_appointment %}
+                            <span class="badge bg-info text-dark"><i class="bi bi-calendar-check me-1"></i>Appointment</span>
+                        {% elif d.is_transferred_in %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-box-arrow-in-right me-1"></i>Transferred In</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Normal</span>
+                        {% endif %}
+
+                        {% if d.due_amount <= 0 %}
+                            <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Paid</span>
+                        {% elif d.paid_amount > 0 and d.due_amount > 0 %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-circle me-1"></i>Partial</span>
+                        {% else %}
+                            <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Unpaid</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="text-end text-light small mt-2 mt-md-0">
+                    <div><i class="bi bi-geo-alt-fill me-1 text-warning"></i><strong>{{ d.booking_branch_name or '—' }}</strong></div>
+                    <div class="opacity-75"><i class="bi bi-clock me-1"></i>{{ d.created_at or '—' }}</div>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <!-- Patient Card -->
+                <div class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-header bg-primary text-white py-2 d-flex align-items-center gap-2">
+                            <i class="bi bi-person-fill"></i> <span class="fw-semibold small text-uppercase">Patient Details</span>
+                        </div>
+                        <div class="card-body py-2 px-3">
+                            <div class="fw-bold fs-6 mb-1 text-primary">{{ d.patient_name or '—' }}</div>
+                            <div class="text-muted small">
+                                {% if d.age is not none %}{{ d.age }} {{ d.age_unit or 'Years' }}{% else %}—{% endif %} &bull; {{ d.gender or '—' }}
+                            </div>
+                            <div class="mt-1"><i class="bi bi-telephone-fill text-success me-1"></i>{{ d.contact_no or '—' }}</div>
+                            <hr class="my-2">
+                            <div class="small text-muted"><i class="bi bi-calendar3 me-1"></i>Booking Date: <strong>{{ d.created_at or '—' }}</strong></div>
+                            <div class="small text-muted"><i class="bi bi-person-check me-1"></i>Created by: <strong>{{ d.created_by_name or '—' }}</strong></div>
+                            {% if d.updated_at %}
+                                <div class="small text-muted"><i class="bi bi-pencil-square me-1 text-warning"></i>Updated: {{ d.updated_at }} {% if d.updated_by_name %}by <strong>{{ d.updated_by_name }}</strong>{% endif %}</div>
+                            {% endif %}
+                            <div class="small text-muted"><i class="bi bi-geo-alt-fill me-1"></i>Branch: <strong>{{ d.booking_branch_name or '—' }}</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Referral Card -->
+                <div class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-header bg-info text-white py-2 d-flex align-items-center gap-2">
+                            <i class="bi bi-person-lines-fill"></i> <span class="fw-semibold small text-uppercase">Referral</span>
+                        </div>
+                        <div class="card-body py-2 px-3">
+                            <div class="small mb-1">
+                                <span class="text-muted">Referring Doctor:</span>
+                                <span class="fw-semibold">{{ d.referred_dr_name or '—' }}</span>
+                                {% if d.referred_dr_contact %}<span class="text-muted">({{ d.referred_dr_contact }})</span>{% endif %}
+                            </div>
+                            <div class="small mb-1">
+                                <span class="text-muted">Non-Doctor:</span>
+                                <span class="fw-semibold">{{ d.referred_non_dr_name or '—' }}</span>
+                                {% if d.referred_non_dr_contact %}<span class="text-muted">({{ d.referred_non_dr_contact }})</span>{% endif %}
+                            </div>
+                            <div class="small mb-2">
+                                <span class="text-muted">Give Share To:</span>
+                                <span class="fw-semibold">{{ d.give_share_to_name or '—' }}</span>
+                            </div>
+                            <hr class="my-2">
+                            <div>
+                                {% if d.referral_share %}
+                                    <div class="d-flex flex-wrap align-items-center gap-2 small">
+                                        {% if d.referral_share.is_paid %}
+                                            <span class="badge bg-success"><i class="bi bi-check2-all me-1"></i>Issued</span>
+                                        {% else %}
+                                            <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Pending</span>
+                                        {% endif %}
+                                        <span>Rs. <strong>{{ "%.2f"|format(d.referral_share.share_amount or 0) }}</strong></span>
+                                        <span class="text-muted">To: <strong>{{ d.referral_share.issued_to_name or '—' }}</strong></span>
+                                        {% if d.referral_share.is_paid %}
+                                            <span class="text-muted">on {{ d.referral_share.paid_at or '—' }} by <strong>{{ d.referral_share.created_by_name or '—' }}</strong></span>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="text-muted small fst-italic">No referral share record.</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Financial Summary -->
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-success text-white py-2 d-flex align-items-center gap-2">
+                            <i class="bi bi-cash-stack"></i> <span class="fw-semibold small text-uppercase">Financial Summary</span>
+                        </div>
+                        <div class="card-body py-2 px-3">
+                            <div class="row g-2 mb-3">
+                                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Total</div><div class="fd-stat-value">Rs. {{ "%.2f"|format(d.total_amount or 0) }}</div></div></div>
+                                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Discount</div><div class="fd-stat-value text-warning">{% if d.discount_type and d.discount_type != 'None' %}{% if d.discount_type == 'Percentage' %}{{ d.discount_value }}%{% else %}Rs. {{ "%.2f"|format(d.discount_value or 0) }}{% endif %}{% else %}None{% endif %}</div></div></div>
+                                <div class="col"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Net</div><div class="fd-stat-value">Rs. {{ "%.2f"|format(d.net_receivable or 0) }}</div></div></div>
+                                <div class="col"><div class="fd-stat-tile bg-success bg-opacity-10 border border-success"><div class="fd-stat-label text-success">Paid</div><div class="fd-stat-value text-success">Rs. {{ "%.2f"|format(d.paid_amount or 0) }}</div></div></div>
+                                <div class="col"><div class="fd-stat-tile {% if d.due_amount > 0 %}bg-danger bg-opacity-10 border border-danger{% else %}bg-light border{% endif %}"><div class="fd-stat-label {% if d.due_amount > 0 %}text-danger{% endif %}">Due</div><div class="fd-stat-value {% if d.due_amount > 0 %}text-danger{% endif %}">Rs. {{ "%.2f"|format(d.due_amount or 0) }}</div></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tests Table -->
+                <div class="col-md-7">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-header bg-secondary text-white py-2 d-flex align-items-center justify-content-between">
+                            <span><i class="bi bi-clipboard2-pulse-fill me-1"></i> <span class="fw-semibold small text-uppercase">Tests</span></span>
+                            <span class="badge bg-dark">{{ d.total_films_used or 0 }} films used</span>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover mb-0">
+                                    <thead class="table-light">
+                                        <tr><th>Test</th><th class="text-end">Price</th><th class="text-center">Qty</th><th class="text-center">Films</th><th class="text-center">Status</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        {% if d.tests and d.tests|length > 0 %}
+                                            {% for t in d.tests %}
+                                                <tr>
+                                                    <td class="small fw-semibold align-middle">{{ t.test_name }}</td>
+                                                    <td class="text-end small align-middle">Rs. {{ "%.2f"|format(t.amount or 0) }}</td>
+                                                    <td class="text-center small align-middle">{{ t.quantity or 1 }}</td>
+                                                    <td class="text-center small align-middle">{{ t.no_of_films or 0 }}</td>
+                                                    <td class="text-center align-middle">
+                                                        {% if t.film_issued %}
+                                                            <span class="test-status-chip status-chip-issued">ISSUED</span>
+                                                        {% else %}
+                                                            <span class="test-status-chip status-chip-pending">PENDING</span>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        {% else %}
+                                            <tr><td colspan="5" class="text-muted text-center fst-italic">—</td></tr>
+                                        {% endif %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Film Usage + Doctor Reporting -->
+                <div class="col-md-5">
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-header bg-warning text-dark py-2 d-flex align-items-center gap-2">
+                            <i class="bi bi-film"></i> <span class="fw-semibold small text-uppercase">Film Usage</span>
+                        </div>
+                        <div class="card-body p-2">
+                            {% if d.film_usages and d.film_usages|length > 0 %}
+                                {% for f in d.film_usages %}
+                                    <div class="border-start border-warning border-3 ps-2 mb-2 small">
+                                        <div class="fw-semibold">{{ f.usage_type }} — {{ f.films_used }} film(s)</div>
+                                        <div class="text-muted">{{ f.reason or '—' }} &bull; {{ f.used_at }} &bull; {{ f.used_by_name }}</div>
+                                    </div>
+                                {% endfor %}
+                            {% else %}
+                                <span class="text-muted small fst-italic">No film usage records.</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% endif %}
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+    function downloadAsPdf() {
+        const btn = document.getElementById('btnDownloadDirectPdf');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Generating PDF...';
+        btn.disabled = true;
+
+        const opt = {
+            margin:       [10, 10, 10, 10],
+            filename:     'TMC_Day_Booking_Details_{{ print_date|replace(" ", "_") }}.pdf',
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2, useCORS: true },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak:    { mode: ['css', 'legacy'] }
+        };
+
+        const content = document.querySelector('.print-container');
+        // Hide action bar during export
+        const topBar = document.querySelector('.d-print-none');
+        if (topBar) topBar.style.display = 'none';
+
+        html2pdf().set(opt).from(content).save().then(function() {
+            if (topBar) topBar.style.display = 'flex';
+            btn.innerHTML = '<i class="bi bi-file-earmark-pdf me-1"></i> Export PDF';
+            btn.disabled = false;
+        }).catch(function(err) {
+            console.error(err);
+            if (topBar) topBar.style.display = 'flex';
+            btn.innerHTML = '<i class="bi bi-file-earmark-pdf me-1"></i> Export PDF';
+            btn.disabled = false;
+            // Fallback to native print preview
+            window.print();
+        });
+    }
+
+    // Auto-trigger print
+    window.addEventListener('load', function() {
+        setTimeout(function() {
+            window.print();
+        }, 500);
+    });
+</script>
+</body>
+</html>

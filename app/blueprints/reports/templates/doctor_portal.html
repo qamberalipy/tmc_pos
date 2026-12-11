@@ -4,27 +4,51 @@
 <link href="https://unpkg.com/vue@3/dist/vue.global.prod.js" rel="preload" as="script">
 <style>
   [v-cloak] { display: none; }
+  #dp-app { max-width: 1080px; margin: 0 auto; }
+  .bid-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    background: #e0e7ff; color: #1e3a8a; border: 1px solid #a5b4fc;
+    font-size: .76rem; font-weight: 800; letter-spacing: .3px; vertical-align: middle;
+  }
+  .btn-action.zip {
+    background: #0f766e; color: #fff; border: 1px solid #0f766e;
+  }
+  .btn-action.zip:hover { background: #115e59; }
 
   /* STATS STRIP */
-  .stats-strip { display: flex; gap: 14px; margin-bottom: 24px; flex-wrap: wrap; }
+  .stats-strip { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
   .stat-card {
-    flex: 1; min-width: 140px; background: #fff; border-radius: 14px;
-    padding: 16px 20px; border: 1px solid #e2e8f0;
-    box-shadow: 0 1px 4px rgba(0,0,0,.05);
+    flex: 1; min-width: 140px; background: #fff; border-radius: 10px;
+    padding: 11px 16px; border: 1px solid #cbd5e1;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
   }
-  .stat-label { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: #64748b; }
-  .stat-value { font-size: 2rem; font-weight: 700; line-height: 1; margin-top: 4px; }
+  .stat-card.pending  { border-left: 4px solid #d97706; }
+  .stat-card.reported { border-left: 4px solid #16a34a; }
+  .stat-card.total    { border-left: 4px solid #021a71; }
+  .stat-label { font-size: .70rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; }
+  .stat-value { font-size: 1.65rem; font-weight: 800; line-height: 1.1; margin-top: 2px; }
   .stat-card.pending  .stat-value { color: #d97706; }
   .stat-card.reported .stat-value { color: #16a34a; }
   .stat-card.total    .stat-value { color: #021a71; }
 
   /* CONTROLS */
   .controls-bar {
-    background: #fff; border-radius: 14px;
-    border: 1px solid #e2e8f0; padding: 14px 18px;
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.05);
+    background: #fff; border-radius: 10px;
+    border: 1px solid #cbd5e1; padding: 10px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+    margin-bottom: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.04);
   }
+  .controls-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .dp-quick-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dp-qbtn {
+    padding: 4px 11px; border-radius: 6px; border: 1px solid #cbd5e1;
+    background: #f8fafc; color: #334155; font-size: .76rem; font-weight: 700;
+    cursor: pointer; transition: all .15s;
+  }
+  .dp-qbtn:hover { background: #e2e8f0; color: #0f172a; }
+  .dp-qbtn.active { background: #021a71; color: #fff; border-color: #021a71; }
   .seg-control { display: flex; background: #f4f6fb; border-radius: 10px; padding: 3px; gap: 3px; }
   .seg-btn {
     padding: 7px 18px; border-radius: 8px; border: none; font-size: .85rem;
@@ -57,43 +81,46 @@
   .btn-refresh.spinning i { animation: dp-spin .7s linear infinite; }
   @keyframes dp-spin { to { transform: rotate(360deg); } }
 
-  /* CASE CARDS */
-  .case-grid { display: flex; flex-direction: column; gap: 12px; }
+  /* SHARP SINGLE-COLUMN CARD LIST */
+  .case-grid { display: flex; flex-direction: column; gap: 8px; }
   .case-card {
-    background: #fff; border-radius: 14px;
-    border: 1px solid #e2e8f0; box-shadow: 0 1px 4px rgba(0,0,0,.05);
-    padding: 18px 20px; transition: box-shadow .2s, transform .15s;
+    background: #fff; border-radius: 10px;
+    border: 1px solid #cbd5e1; border-left: 4px solid #021a71;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    padding: 12px 16px; transition: box-shadow .18s, border-color .18s;
   }
-  .case-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.09); transform: translateY(-1px); }
-  .case-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .case-card.is-pending { border-left-color: #d97706; }
+  .case-card.is-reported { border-left-color: #16a34a; }
+  .case-card:hover { box-shadow: 0 4px 12px rgba(15,23,42,.08); border-color: #94a3b8; }
+  .case-card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .patient-info { flex: 1; min-width: 0; }
-  .patient-name { font-size: 1.05rem; font-weight: 700; color: #1e293b; margin-bottom: 3px; }
-  .patient-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
-  .meta-chip { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; color: #64748b; font-weight: 500; }
-  .meta-chip i { font-size: .82rem; }
-  .status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 20px; font-size: .78rem; font-weight: 700; }
-  .status-pill.pending  { background: #fef3c7; color: #92400e; }
-  .status-pill.reported { background: #dcfce7; color: #166534; }
+  .patient-name { font-size: .98rem; font-weight: 700; color: #0f172a; }
+  .patient-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 3px; }
+  .meta-chip { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; color: #475569; font-weight: 500; }
+  .meta-chip i { font-size: .78rem; }
+  .status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 6px; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+  .status-pill.pending  { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .status-pill.reported { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
   .case-card-body {
-    margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0;
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
   }
   .test-tag {
     background: #eff6ff; color: #021a71; border: 1px solid #bfdbfe;
-    border-radius: 6px; padding: 4px 12px; font-size: .82rem; font-weight: 600;
+    border-radius: 6px; padding: 3px 9px; font-size: .79rem; font-weight: 700; display: inline-block;
   }
-  .assign-meta { font-size: .77rem; color: #64748b; }
-  .card-actions { display: flex; gap: 8px; }
+  .assign-meta { font-size: .75rem; color: #475569; }
+  .card-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
   .btn-action {
-    padding: 7px 16px; border-radius: 8px; border: none; font-size: .82rem;
-    font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: all .18s;
+    padding: 5px 12px; border-radius: 7px; border: none; font-size: .79rem;
+    font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all .15s; white-space: nowrap;
   }
   .btn-action.primary { background: #021a71; color: #fff; }
   .btn-action.primary:hover { background: #1a3a9e; }
   .btn-action.success { background: #16a34a; color: #fff; }
   .btn-action.success:hover { background: #15803d; }
-  .btn-action.outline { background: transparent; color: #64748b; border: 1px solid #e2e8f0; }
-  .btn-action.outline:hover { background: #f4f6fb; color: #1e293b; }
+  .btn-action.outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+  .btn-action.outline:hover { background: #f1f5f9; color: #0f172a; }
 
   /* PAGINATION */
   .pagination-bar {
@@ -109,7 +136,7 @@
   .page-info { font-size: .83rem; color: #64748b; font-weight: 500; }
 
   /* EMPTY STATE */
-  .empty-state { text-align: center; padding: 60px 20px; color: #64748b; }
+  .empty-state { grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: #64748b; }
   .empty-state i { font-size: 3rem; opacity: .4; }
   .empty-state p { margin-top: 14px; font-size: .95rem; }
 
@@ -122,7 +149,7 @@
   }
   @keyframes dpFadeIn { from { opacity: 0; } to { opacity: 1; } }
   .dp-modal {
-    background: #fff; border-radius: 18px;
+    background: #fff; color: #0f172a; border-radius: 18px;
     width: 100%; max-width: 780px; max-height: 90vh;
     display: flex; flex-direction: column;
     box-shadow: 0 20px 60px rgba(0,0,0,.25);
@@ -146,11 +173,31 @@
   /* Patient banner */
   .patient-banner {
     background: linear-gradient(135deg, #eff6ff, #f0fdf4);
+    color: #0f172a;
     border-bottom: 1px solid #e2e8f0; padding: 14px 24px; flex-shrink: 0;
   }
-  .pt-name { font-size: 1.1rem; font-weight: 700; }
+  .pt-name { font-size: 1.1rem; font-weight: 700; color: #0f172a; }
   .pt-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
-  .pt-chip { font-size: .8rem; color: #64748b; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+  .pt-chip { font-size: .8rem; color: #475569; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+  .pt-copy-grid {
+    display: grid; grid-template-columns: 0.82fr 1.18fr;
+    grid-template-rows: repeat(4, auto); grid-auto-flow: column;
+    align-items: start; gap: 6px 18px; margin-top: 2px; user-select: text;
+  }
+  .pt-copy-row { font-size: 0.95rem; line-height: 1.35; color: #0f172a; display: flex; align-items: flex-start; flex-wrap: nowrap; gap: 5px; }
+  .pt-copy-lbl { font-weight: 700; color: #1e3a8a; white-space: nowrap; flex-shrink: 0; }
+  .pt-copy-val { font-weight: 700; color: #0f172a; }
+  .btn-copy-field {
+    border: none; background: transparent; color: #64748b; padding: 1px 4px;
+    border-radius: 5px; font-size: 0.82rem; cursor: pointer; line-height: 1;
+    flex-shrink: 0; margin-top: 2px;
+  }
+  .btn-copy-field:hover { background: #dbeafe; color: #1d4ed8; }
+  .btn-copy-header {
+    padding: 4px 12px; border-radius: 8px; border: 1px solid #93c5fd;
+    background: #fff; color: #1d4ed8; font-size: .78rem; font-weight: 700; cursor: pointer;
+  }
+  .btn-copy-header:hover { background: #dbeafe; }
   .pt-chip i { color: #021a71; }
 
   /* Modal inner tabs */
@@ -190,9 +237,10 @@
     color: #fff; flex-shrink: 0; display: flex; align-items: center;
     justify-content: center; font-weight: 700; font-size: .95rem;
   }
-  .chat-bubble { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0 12px 12px 12px; padding: 10px 14px; flex: 1; }
-  .chat-meta { font-size: .75rem; color: #64748b; margin-bottom: 4px; }
-  .chat-text { font-size: .9rem; line-height: 1.5; }
+  .chat-bubble { background: #f8fafc; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 0 12px 12px 12px; padding: 10px 14px; flex: 1; }
+  .chat-meta { font-size: .78rem; color: #475569; margin-bottom: 4px; }
+  .chat-meta strong { color: #0f172a; }
+  .chat-text { font-size: .92rem; line-height: 1.5; color: #0f172a; }
   .media-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .media-tile {
     width: 68px; height: 68px; border-radius: 8px; border: 1px solid #e2e8f0;
@@ -245,41 +293,57 @@
     <div class="spinner-ring"></div>
   </div>
 
-  <!-- STATS STRIP -->
+  <!-- STATS STRIP (CURRENT MONTH) -->
   <div class="stats-strip">
     <div class="stat-card pending">
-      <div class="stat-label">Pending Cases</div>
-      <div class="stat-value">[[ pendingCases.length ]]</div>
+      <div class="stat-label">Pending Cases ([[ monthLabel ]])</div>
+      <div class="stat-value">[[ monthPendingCount ]]</div>
     </div>
     <div class="stat-card reported">
-      <div class="stat-label">Reported Cases</div>
-      <div class="stat-value">[[ reportedCases.length ]]</div>
+      <div class="stat-label">Reported Cases ([[ monthLabel ]])</div>
+      <div class="stat-value">[[ monthReportedCount ]]</div>
     </div>
     <div class="stat-card total">
-      <div class="stat-label">Total Assigned</div>
-      <div class="stat-value">[[ pendingCases.length + reportedCases.length ]]</div>
+      <div class="stat-label">Total Assigned ([[ monthLabel ]])</div>
+      <div class="stat-value">[[ monthTotalCount ]]</div>
     </div>
   </div>
 
   <!-- CONTROLS BAR -->
   <div class="controls-bar">
-    <div class="seg-control">
-      <button class="seg-btn" :class="{active: activeTab==='pending'}" @click="switchTab('pending')">
-        Pending <span class="count-badge pending">[[ pendingCases.length ]]</span>
-      </button>
-      <button class="seg-btn" :class="{active: activeTab==='reported'}" @click="switchTab('reported')">
-        Reported <span class="count-badge reported">[[ reportedCases.length ]]</span>
+    <div class="controls-row">
+      <div class="seg-control">
+        <button class="seg-btn" :class="{active: activeTab==='pending'}" @click="switchTab('pending')">
+          Pending <span class="count-badge pending">[[ filteredPending.length ]]</span>
+        </button>
+        <button class="seg-btn" :class="{active: activeTab==='reported'}" @click="switchTab('reported')">
+          Reported <span class="count-badge reported">[[ filteredReported.length ]]</span>
+        </button>
+      </div>
+      <input class="dp-search" type="text" placeholder="Search BID, patient, MR No, test..." v-model="searchQuery" @input="resetPage" />
+      <input class="dp-date" type="date" v-model="fromDate" title="From lab date" @change="onManualDateChange" />
+      <input class="dp-date" type="date" v-model="toDate" title="To lab date" @change="onManualDateChange" />
+      <button class="btn-refresh" :class="{spinning: globalLoading}" @click="loadAll">
+        <i class="bi bi-arrow-clockwise"></i> Refresh
       </button>
     </div>
-    <input class="dp-search" type="text" placeholder="Search patient, MR No, test..." v-model="searchQuery" @input="resetPage" />
-    <input class="dp-date" type="date" v-model="fromDate" title="From date" @change="resetPage" />
-    <input class="dp-date" type="date" v-model="toDate" title="To date" @change="resetPage" />
-    <button class="btn-refresh" :class="{spinning: globalLoading}" @click="loadAll">
-      <i class="bi bi-arrow-clockwise"></i> Refresh
-    </button>
+    <div class="dp-quick-bar">
+      <span class="text-muted fw-bold text-uppercase" style="font-size:.69rem; letter-spacing:.4px;">Assigned (Lab Day 08:00&ndash;04:00):</span>
+      <button type="button" class="dp-qbtn" :class="{active: quickRange==='today'}" @click="setQuickRange('today')">Today</button>
+      <button type="button" class="dp-qbtn" :class="{active: quickRange==='yesterday'}" @click="setQuickRange('yesterday')">Yesterday</button>
+      <button type="button" class="dp-qbtn" :class="{active: quickRange==='7days'}" @click="setQuickRange('7days')">Last 7 Days</button>
+      <button type="button" class="dp-qbtn" :class="{active: quickRange==='month'}" @click="setQuickRange('month')">This Month</button>
+      <button type="button" class="dp-qbtn" :class="{active: quickRange==='all'}" @click="setQuickRange('all')">All</button>
+      <button type="button" class="btn-action zip ms-auto"
+        v-if="quickRange === 'today' || quickRange === 'yesterday'"
+        @click="downloadAllFilteredZips">
+        <i class="bi bi-file-earmark-zip-fill"></i>
+        Download All ZIPs ([[ activeDayZipFiles.length ]])
+      </button>
+    </div>
   </div>
 
-  <!-- CASE GRID -->
+  <!-- CASE CARD LIST -->
   <div class="case-grid">
 
     <!-- PENDING TAB -->
@@ -287,13 +351,17 @@
       <div v-if="filteredPending.length === 0" class="empty-state">
         <i class="bi bi-inbox"></i><p>No pending cases match your filters.</p>
       </div>
-      <div class="case-card" v-for="c in paginatedCases" :key="c.reporting_id">
+      <div class="case-card is-pending" v-for="c in paginatedCases" :key="'p-' + c.reporting_id">
         <div class="case-card-header">
           <div class="patient-info">
-            <div class="patient-name">[[ c.patient_name ]]</div>
+            <div class="patient-name d-flex align-items-center gap-2 flex-wrap">
+              <span class="bid-pill">BID #[[ c.display_booking_id || c.booking_id ]]</span>
+              <span>[[ c.patient_name ]]</span>
+            </div>
             <div class="patient-meta">
               <span class="meta-chip"><i class="bi bi-hash"></i>MR: [[ c.mr_no || 'N/A' ]]</span>
               <span class="meta-chip"><i class="bi bi-calendar-person"></i>[[ c.age ]] [[ c.age_unit || 'Years' ]] &middot; [[ c.gender ]]</span>
+              <span class="meta-chip" v-if="c.contact_no"><i class="bi bi-telephone"></i>[[ c.contact_no ]]</span>
               <span class="meta-chip"><i class="bi bi-person-circle"></i>Ref: [[ c.referred_by || 'Self' ]]</span>
             </div>
           </div>
@@ -302,9 +370,14 @@
         <div class="case-card-body">
           <div>
             <span class="test-tag"><i class="bi bi-activity"></i> [[ c.test_name ]]</span>
-            <div class="assign-meta mt-1">Assigned by [[ c.assigned_by ]] at [[ c.assigned_at ]]</div>
+            <div class="assign-meta mt-1">Assigned by [[ c.assigned_by ]] &middot; [[ c.assigned_at_display || formatCardDate(c.assigned_at) ]]</div>
           </div>
           <div class="card-actions">
+            <button class="btn-action" :class="c.zip_files && c.zip_files.length ? 'zip' : 'outline'"
+              @click="downloadCaseZip(c)"
+              :title="c.zip_files && c.zip_files.length ? ('Download ' + c.zip_files[0].name) : 'Check & Download ZIP from notes'">
+              <i class="bi bi-file-earmark-zip"></i> Download ZIP
+            </button>
             <button class="btn-action outline" @click="openModal(c, 'pending', 'comments')"
               :title="c.technician_comments ? 'View technician notes' : 'No notes'">
               <i class="bi" :class="c.technician_comments ? 'bi-chat-left-text-fill text-info' : 'bi-chat-left-text'"></i> Notes
@@ -322,13 +395,17 @@
       <div v-if="filteredReported.length === 0" class="empty-state">
         <i class="bi bi-check2-circle"></i><p>No reported cases match your filters.</p>
       </div>
-      <div class="case-card" v-for="c in paginatedCases" :key="c.report_details_id">
+      <div class="case-card is-reported" v-for="c in paginatedCases" :key="'r-' + c.report_details_id">
         <div class="case-card-header">
           <div class="patient-info">
-            <div class="patient-name">[[ c.patient_name ]]</div>
+            <div class="patient-name d-flex align-items-center gap-2 flex-wrap">
+              <span class="bid-pill">BID #[[ c.display_booking_id || c.booking_id ]]</span>
+              <span>[[ c.patient_name ]]</span>
+            </div>
             <div class="patient-meta">
               <span class="meta-chip"><i class="bi bi-calendar-person"></i>[[ c.age ]] [[ c.age_unit || 'Years' ]] &middot; [[ c.gender ]]</span>
-              <span class="meta-chip"><i class="bi bi-check2-square"></i>Reported: [[ c.reported_at ]]</span>
+              <span class="meta-chip" v-if="c.contact_no"><i class="bi bi-telephone"></i>[[ c.contact_no ]]</span>
+              <span class="meta-chip"><i class="bi bi-check2-square"></i>Reported: [[ c.reported_at_display || formatCardDate(c.reported_at) ]]</span>
             </div>
           </div>
           <span class="status-pill reported"><i class="bi bi-check-circle-fill"></i>Reported</span>
@@ -336,9 +413,14 @@
         <div class="case-card-body">
           <div>
             <span class="test-tag"><i class="bi bi-activity"></i> [[ c.tests && c.tests.test_name || 'N/A' ]]</span>
-            <div class="assign-meta mt-1">Assigned by [[ c.assigned_by ]] at [[ c.assigned_at ]]</div>
+            <div class="assign-meta mt-1">Assigned by [[ c.assigned_by ]] &middot; [[ c.assigned_at_display || formatCardDate(c.assigned_at) ]]</div>
           </div>
           <div class="card-actions">
+            <button class="btn-action" :class="c.zip_files && c.zip_files.length ? 'zip' : 'outline'"
+              @click="downloadCaseZip(c)"
+              :title="c.zip_files && c.zip_files.length ? ('Download ' + c.zip_files[0].name) : 'Check & Download ZIP from notes'">
+              <i class="bi bi-file-earmark-zip"></i> Download ZIP
+            </button>
             <button class="btn-action outline" @click="openModal(c, 'reported', 'comments')">
               <i class="bi bi-chat-left-text"></i> Notes
             </button>
@@ -375,13 +457,58 @@
 
       <!-- Patient banner -->
       <div class="patient-banner">
-        <div class="pt-name">[[ activeCase.patient_name ]]</div>
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+          <div class="pt-copy-grid flex-grow-1">
+            <div class="pt-copy-row">
+              <span class="pt-copy-lbl">BID:</span><span class="pt-copy-val">[[ activeCase.display_booking_id || activeCase.booking_id || '-' ]]</span>
+              <button type="button" class="btn-copy-field" title="Copy BID" @click="copySingleField('bid', 'BID: ' + (activeCase.display_booking_id || activeCase.booking_id || '-'))"><i class="bi" :class="copiedField === 'bid' ? 'bi-check2 text-success' : 'bi-clipboard'"></i></button>
+            </div>
+            <div class="pt-copy-row">
+              <span class="pt-copy-lbl">Name:</span><span class="pt-copy-val">[[ activeCase.patient_name || '-' ]]</span>
+              <button type="button" class="btn-copy-field" title="Copy Name" @click="copySingleField('name', 'Name: ' + (activeCase.patient_name || '-'))"><i class="bi" :class="copiedField === 'name' ? 'bi-check2 text-success' : 'bi-clipboard'"></i></button>
+            </div>
+            <div class="pt-copy-row">
+              <span class="pt-copy-lbl">Age:</span><span class="pt-copy-val">[[ activeCase.age || '-' ]] [[ activeCase.age_unit || 'Years' ]]</span>
+              <button type="button" class="btn-copy-field" title="Copy Age" @click="copySingleField('age', 'Age: ' + (activeCase.age || '-') + ' ' + (activeCase.age_unit || 'Years'))"><i class="bi" :class="copiedField === 'age' ? 'bi-check2 text-success' : 'bi-clipboard'"></i></button>
+            </div>
+            <div class="pt-copy-row">
+              <span class="pt-copy-lbl">Gender:</span><span class="pt-copy-val">[[ activeCase.gender || '-' ]]</span>
+              <button type="button" class="btn-copy-field" title="Copy Gender" @click="copySingleField('gender', 'Gender: ' + (activeCase.gender || '-'))"><i class="bi" :class="copiedField === 'gender' ? 'bi-check2 text-success' : 'bi-clipboard'"></i></button>
+            </div>
+            <div class="pt-copy-row">
+              <span class="pt-copy-lbl">Examination:</span><span class="pt-copy-val">[[ activeCaseTestName || '-' ]]</span>
+              <button type="button" class="btn-copy-field" title="Copy Examination" @click="copySingleField('exam', 'Examination: ' + (activeCaseTestName || '-'))"><i class="bi" :class="copiedField === 'exam' ? 'bi-check2 text-success' : 'bi-clipboard'"></i></button>
+            </div>
+            <div class="pt-copy-row">
+              <span class="pt-copy-lbl">Scan Date:</span><span class="pt-copy-val">[[ activeCaseScanDate || '-' ]]</span>
+              <button type="button" class="btn-copy-field" title="Copy Scan Date" @click="copySingleField('scan_date', 'Scan Date: ' + (activeCaseScanDate || '-'))"><i class="bi" :class="copiedField === 'scan_date' ? 'bi-check2 text-success' : 'bi-clipboard'"></i></button>
+            </div>
+            <div class="pt-copy-row">
+              <span class="pt-copy-lbl">Reporting Date:</span><span class="pt-copy-val">[[ activeCaseReportingDate || '-' ]]</span>
+              <button type="button" class="btn-copy-field" title="Copy Reporting Date" @click="copySingleField('rep_date', 'Reporting Date: ' + (activeCaseReportingDate || '-'))"><i class="bi" :class="copiedField === 'rep_date' ? 'bi-check2 text-success' : 'bi-clipboard'"></i></button>
+            </div>
+            <div class="pt-copy-row">
+              <span class="pt-copy-lbl">Referred By:</span><span class="pt-copy-val">[[ activeCase.referred_by || '-' ]]</span>
+              <button type="button" class="btn-copy-field" title="Copy Referred By" @click="copySingleField('ref', 'Referred By: ' + (activeCase.referred_by || '-'))"><i class="bi" :class="copiedField === 'ref' ? 'bi-check2 text-success' : 'bi-clipboard'"></i></button>
+            </div>
+          </div>
+          <div class="d-flex flex-column gap-1 flex-shrink-0">
+            <button type="button" class="btn-copy-header" @click="copyCaseHeader">
+              <i class="bi" :class="copiedHeader ? 'bi-check2-all text-success' : 'bi-clipboard'"></i>
+              [[ copiedHeader ? 'Copied!' : 'Copy All' ]]
+            </button>
+            <button type="button" class="btn-copy-header"
+              :style="(activeCase.zip_files && activeCase.zip_files.length) ? 'background:#0f766e;color:#fff;border-color:#0f766e;' : ''"
+              @click="downloadCaseZip(activeCase)">
+              <i class="bi bi-file-earmark-zip"></i> Download ZIP
+            </button>
+          </div>
+        </div>
         <div class="pt-chips">
+          <span class="pt-chip"><i class="bi bi-ticket-detailed"></i>Booking ID: #[[ activeCase.display_booking_id || activeCase.booking_id ]]</span>
           <span class="pt-chip" v-if="activeCase.mr_no"><i class="bi bi-hash"></i>MR: [[ activeCase.mr_no ]]</span>
-          <span class="pt-chip"><i class="bi bi-calendar-person"></i>[[ activeCase.age ]] [[ activeCase.age_unit || 'Years' ]] &middot; [[ activeCase.gender ]]</span>
-          <span class="pt-chip" v-if="activeCase.referred_by"><i class="bi bi-person-circle"></i>Ref: [[ activeCase.referred_by ]]</span>
-          <span class="pt-chip"><i class="bi bi-activity"></i>[[ activeCaseTestName ]]</span>
-          <span class="pt-chip"><i class="bi bi-person-badge"></i>Assigned by [[ activeCase.assigned_by ]]</span>
+          <span class="pt-chip" v-if="activeCase.contact_no"><i class="bi bi-telephone"></i>[[ activeCase.contact_no ]]</span>
+          <span class="pt-chip"><i class="bi bi-person-badge"></i>Assigned by [[ activeCase.assigned_by ]] &middot; [[ activeCase.assigned_at_display || formatCardDate(activeCase.assigned_at) ]]</span>
         </div>
       </div>
 
@@ -532,7 +659,7 @@
           </button>
         </div>
         <div class="d-flex gap-2">
-          <button style="padding:8px 18px;border-radius:8px;background:#e2e8f0;border:none;cursor:pointer;font-weight:600;"
+          <button style="padding:8px 18px;border-radius:8px;background:#e2e8f0;color:#0f172a;border:none;cursor:pointer;font-weight:600;"
             @click="closeModal">Close</button>
           <button class="btn-submit"
             v-if="activeCaseType === 'pending' && modalTab === 'report'"
@@ -565,16 +692,20 @@
   createApp({
     delimiters: ['[[', ']]'],
     data() {
-      const now   = new Date();
-      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      const labToday = typeof getGlobalLabDateObj === 'function'
+        ? getGlobalLabDateObj(0)
+        : (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return d; })();
+      const first = new Date(labToday.getFullYear(), labToday.getMonth(), 1);
+      const fmtYmd = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
       return {
         doctorId: DOCTOR_ID,
         activeTab: 'pending',
         pendingCases: [],
         reportedCases: [],
         searchQuery: '',
-        fromDate: first.toISOString().split('T')[0],
-        toDate:   now.toISOString().split('T')[0],
+        quickRange: 'month',
+        fromDate: fmtYmd(first),
+        toDate:   fmtYmd(labToday),
         currentPage: 1,
         pageSize: 12,
         globalLoading: false,
@@ -595,6 +726,8 @@
         showReplaceZone: false,
         chatMessages: [],
         chatLoading: false,
+        copiedHeader: false,
+        copiedField: '',
       };
     },
 
@@ -604,17 +737,58 @@
         if (this.activeCaseType === 'pending') return this.activeCase.test_name || '';
         return (this.activeCase.tests && this.activeCase.tests.test_name) || '';
       },
+      activeCaseScanDate() {
+        if (!this.activeCase) return '';
+        return this.activeCase.scan_date || (this.activeCase.assigned_at ? String(this.activeCase.assigned_at).split(' ')[0] : '');
+      },
+      activeCaseReportingDate() {
+        if (!this.activeCase) return '';
+        if (this.activeCase.reporting_date) return this.activeCase.reporting_date;
+        if (this.activeCase.reported_at) return String(this.activeCase.reported_at).split(' ')[0];
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const d = new Date();
+        return `${String(d.getDate()).padStart(2,'0')}-${months[d.getMonth()]}-${d.getFullYear()}`;
+      },
       filteredPending() {
         return this.applyFilters(this.pendingCases, c =>
-          (c.patient_name||'') + ' ' + (c.mr_no||'') + ' ' + (c.test_name||''),
+          (c.patient_name||'') + ' ' + (c.mr_no||'') + ' ' + (c.booking_id||'') + ' ' + (c.display_booking_id||'') + ' ' + (c.test_name||''),
           c => c.assigned_at
         );
       },
       filteredReported() {
         return this.applyFilters(this.reportedCases, c =>
-          (c.patient_name||'') + ' ' + ((c.tests && c.tests.test_name)||''),
-          c => c.reported_at
+          (c.patient_name||'') + ' ' + (c.booking_id||'') + ' ' + (c.display_booking_id||'') + ' ' + ((c.tests && c.tests.test_name)||''),
+          c => c.assigned_at || c.reported_at
         );
+      },
+      monthLabel() {
+        const d = typeof getGlobalLabDateObj === 'function'
+          ? getGlobalLabDateObj(0)
+          : (() => { const x = new Date(); if (x.getHours() < 8) x.setDate(x.getDate() - 1); return x; })();
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return `${months[d.getMonth()]} ${d.getFullYear()}`;
+      },
+      monthPendingCount() {
+        return this.countInCurrentLabMonth(this.pendingCases, c => c.assigned_at);
+      },
+      monthReportedCount() {
+        return this.countInCurrentLabMonth(this.reportedCases, c => c.assigned_at || c.reported_at);
+      },
+      monthTotalCount() {
+        return this.monthPendingCount + this.monthReportedCount;
+      },
+      activeDayZipFiles() {
+        const seen = new Set();
+        const list = [];
+        this.activeFiltered.forEach(c => {
+          (c.zip_files || []).forEach(z => {
+            if (z && z.url && !seen.has(z.url)) {
+              seen.add(z.url);
+              list.push(z);
+            }
+          });
+        });
+        return list;
       },
       activeFiltered() {
         return this.activeTab === 'pending' ? this.filteredPending : this.filteredReported;
@@ -648,17 +822,59 @@
         } finally { this.globalLoading = false; }
       },
 
+      getLabDateStr(offsetDays = 0) {
+        const d = typeof getGlobalLabDateObj === 'function'
+          ? getGlobalLabDateObj(offsetDays)
+          : (() => { const x = new Date(); if (x.getHours() < 8) x.setDate(x.getDate() - 1); x.setDate(x.getDate() + offsetDays); return x; })();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      },
+      setQuickRange(range) {
+        this.quickRange = range;
+        if (range === 'all') {
+          this.fromDate = '';
+          this.toDate = '';
+        } else if (range === 'today') {
+          const t = this.getLabDateStr(0);
+          this.fromDate = t; this.toDate = t;
+        } else if (range === 'yesterday') {
+          const y = this.getLabDateStr(-1);
+          this.fromDate = y; this.toDate = y;
+        } else if (range === '7days') {
+          this.fromDate = this.getLabDateStr(-6);
+          this.toDate = this.getLabDateStr(0);
+        } else if (range === 'month') {
+          const today = typeof getGlobalLabDateObj === 'function'
+            ? getGlobalLabDateObj(0)
+            : (() => { const x = new Date(); if (x.getHours() < 8) x.setDate(x.getDate() - 1); return x; })();
+          const first = new Date(today.getFullYear(), today.getMonth(), 1);
+          this.fromDate = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-01`;
+          this.toDate = this.getLabDateStr(0);
+        }
+        this.resetPage();
+      },
+      onManualDateChange() {
+        this.quickRange = 'custom';
+        this.resetPage();
+      },
       applyFilters(list, textFn, dateFn) {
-        const q    = (this.searchQuery || '').toLowerCase().trim();
-        const from = this.fromDate ? new Date(this.fromDate + 'T00:00:00') : null;
-        const to   = this.toDate   ? new Date(this.toDate   + 'T23:59:59') : null;
+        const q = (this.searchQuery || '').toLowerCase().trim();
+        let from = null, to = null;
+        if (this.fromDate) {
+          from = new Date(this.fromDate + 'T08:00:00');
+        }
+        if (this.toDate) {
+          const endBase = new Date(this.toDate + 'T08:00:00');
+          to = new Date(endBase.getTime() + 20 * 60 * 60 * 1000); // 04:00 AM next day
+        }
         return list.filter(c => {
           if (q && !textFn(c).toLowerCase().includes(q)) return false;
           const raw = dateFn(c);
           if (raw && (from || to)) {
-            const d = new Date(raw);
-            if (from && d < from) return false;
-            if (to   && d > to)   return false;
+            const d = new Date(String(raw).replace(' ', 'T'));
+            if (!isNaN(d.getTime())) {
+              if (from && d < from) return false;
+              if (to   && d > to)   return false;
+            }
           }
           return true;
         });
@@ -854,11 +1070,112 @@
         finally { this.chatLoading = false; }
       },
 
+      countInCurrentLabMonth(list, dateFn) {
+        const today = typeof getGlobalLabDateObj === 'function'
+          ? getGlobalLabDateObj(0)
+          : (() => { const x = new Date(); if (x.getHours() < 8) x.setDate(x.getDate() - 1); return x; })();
+        const monthStart = new Date(today.getFullYear(), today.getMonth(), 1, 8, 0, 0, 0);
+        const nextMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1, 4, 0, 0, 0);
+        return list.filter(c => {
+          const raw = dateFn(c);
+          if (!raw) return false;
+          const d = new Date(String(raw).replace(' ', 'T'));
+          return !isNaN(d.getTime()) && d >= monthStart && d <= nextMonthEnd;
+        }).length;
+      },
+      downloadAllFilteredZips() {
+        const zips = this.activeDayZipFiles;
+        if (!zips.length) {
+          Swal.fire('No ZIPs Found', 'No ZIP/archive files found in technician notes for the selected day.', 'info');
+          return;
+        }
+        zips.forEach((z, idx) => {
+          setTimeout(() => {
+            const a = document.createElement('a');
+            a.href = z.url;
+            a.download = z.name || `scan_${idx + 1}.zip`;
+            a.target = '_blank';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          }, idx * 350);
+        });
+      },
+      formatCardDate(ts) {
+        if (!ts) return '-';
+        try {
+          const d = new Date(String(ts).replace(' ', 'T'));
+          if (isNaN(d.getTime())) return ts;
+          const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          let h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+          const ampm = h >= 12 ? 'PM' : 'AM';
+          h = h % 12 || 12;
+          return `${String(d.getDate()).padStart(2,'0')}-${months[d.getMonth()]}-${d.getFullYear()} ${String(h).padStart(2,'0')}:${m} ${ampm}`;
+        } catch { return ts; }
+      },
+      async downloadCaseZip(c) {
+        let zips = (c && c.zip_files) ? c.zip_files : [];
+        if (!zips.length && c && c.booking_id) {
+          try {
+            const res = await axios.get('/booking/api/v1/bookings/' + c.booking_id + '/chat');
+            const msgs = (res.data && res.data.messages) || [];
+            msgs.forEach(msg => {
+              (msg.media || []).forEach(att => {
+                const nm = (att.name || '').toLowerCase();
+                const tp = (att.type || '').toLowerCase();
+                if (att.url && (/\.(zip|rar|7z|tar|gz)$/i.test(nm) || /zip|rar|7z|compressed/.test(tp))) {
+                  zips.push({ url: att.url, name: att.name || 'scan.zip' });
+                }
+              });
+            });
+          } catch (e) { console.error(e); }
+        }
+        if (!zips.length) {
+          Swal.fire('No ZIP Found', 'No ZIP/archive file was found in technician notes for this case.', 'info');
+          return;
+        }
+        const target = zips[0];
+        const a = document.createElement('a');
+        a.href = target.url;
+        a.download = target.name || 'scan.zip';
+        a.target = '_blank';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      },
       formatMsgTime(ts) {
         if (!ts) return '';
         try {
-          return new Date(ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+          return new Date(ts).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second: '2-digit'});
         } catch { return ts; }
+      },
+      copySingleField(key, val) {
+        const txt = String(val == null ? '' : val).trim();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt);
+        }
+        this.copiedField = key;
+        setTimeout(() => { if (this.copiedField === key) this.copiedField = ''; }, 1400);
+      },
+      copyCaseHeader() {
+        if (!this.activeCase) return;
+        const c = this.activeCase;
+        const lines = [
+          `BID: ${c.display_booking_id || c.booking_id || '-'}`,
+          `Name: ${c.patient_name || '-'}`,
+          `Age: ${c.age || '-'} ${c.age_unit || 'Years'}`,
+          `Gender: ${c.gender || '-'}`,
+          `Examination: ${this.activeCaseTestName || '-'}`,
+          `Scan Date: ${this.activeCaseScanDate || '-'}`,
+          `Reporting Date: ${this.activeCaseReportingDate || '-'}`,
+          `Referred By: ${c.referred_by || '-'}`
+        ];
+        const txt = lines.join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt);
+        }
+        this.copiedHeader = true;
+        setTimeout(() => { this.copiedHeader = false; }, 1800);
       },
     },
 

@@ -11,6 +11,7 @@ env/
 # Environment variables & secrets
 .env
 key.py
+instance/
 
 # IDE/editor files
 .vscode/
@@ -34,6 +35,11 @@ migrations/versions/*.pyc
 # SQLite DB (if used)
 *.sqlite
 *.db
+
+# Local dev compose & DB backups/previews
+docker-compose.dev.yml
+preview.sql
+*.dump
 
 # Compiled files
 *.so

@@ -27,7 +27,8 @@ $(document).ready(function () {
 
                 $.each(data, function (i, item) {
                     let reportIDHtml = `<span>R#${item.reporting_id}</span>`;
-                    let bookingIdHtml = `<span>${item.booking_id}</span>`;
+                    let dispBid = item.display_booking_id || item.booking_id;
+                    let bookingIdHtml = `<span>${dispBid}</span>${item.is_transferred_in ? ' <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.65rem;">Transferred</span>' : ''}`;
                     let testsHtml = `<span class="badge badge-test">${item.test_name}</span>`;
                     let statusHtml = `<span class="badge bg-warning text-dark">${item.status}</span>`;
                     
@@ -136,7 +137,7 @@ $(document).ready(function () {
         currentItem = JSON.parse(decodeURIComponent($(this).data('item')));
         
         // Populate Compact Form Fields
-        $('#rep_bookingId').val(currentItem.booking_id);
+        $('#rep_bookingId').val(currentItem.display_booking_id || currentItem.booking_id);
         $('#rep_mrNo').val(currentItem.mr_no || 'N/A');
         $('#rep_patientName').val(currentItem.patient_name || 'N/A');
         $('#rep_age').val(currentItem.age || 'N/A');
@@ -306,7 +307,7 @@ $(document).ready(function () {
                 messages.forEach(msg => {
                     const senderName = msg.user_name || 'System';
                     const initial = senderName.charAt(0).toUpperCase();
-                    const timeLabel = new Date(msg.created_at).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'});
+                    const timeLabel = new Date(msg.created_at).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit', second: '2-digit'});
 
                     let mediaHtml = '';
                     if (msg.media && msg.media.length > 0) {

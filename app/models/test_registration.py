@@ -19,6 +19,7 @@ class Test_registration(db.Model):
     department_id = db.Column(db.Integer)
     category = db.Column(db.String(50), nullable=True, default="Other", index=True)
     charges = db.Column(db.Float, nullable=False)
+    max_discounted_price = db.Column(db.Float, nullable=True)
     report_charges = db.Column(db.Float, default=0.0)
 
     required_days = db.Column(db.String(225), nullable=False)

@@ -47,7 +47,7 @@ def to_local(dt, fmt: str | None = None):
 
     Examples
     --------
-    >>> to_local(booking.create_at, "%d-%b-%Y %I:%M %p")
+    >>> to_local(booking.create_at, "%d-%b-%Y %I:%M:%S %p")
     '21-Sep-2026 10:30 PM'
     >>> to_local(datetime.now(timezone.utc))         # returns aware PKT datetime
     """
