@@ -36,6 +36,11 @@ migrations/versions/*.pyc
 *.sqlite
 *.db
 
+# Local dev compose & DB backups/previews
+docker-compose.dev.yml
+preview.sql
+*.dump
+
 # Compiled files
 *.so
 *.egg-info/
