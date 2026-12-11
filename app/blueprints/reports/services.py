@@ -1164,6 +1164,21 @@ def get_monthly_case_logs(branch_id, from_date_str, to_date_str, referred_dr_id=
     query = query.order_by(TestBooking.create_at.desc())
     rows = query.all()
 
+    tests_by_booking = {}
+    booking_ids = [r.booking_id for r in rows]
+    if booking_ids:
+        from app.models.test_booking_details import TestBookingDetails
+        from app.models.test_registration import Test_registration
+        test_rows = (
+            db.session.query(TestBookingDetails.booking_id, Test_registration.test_name)
+            .join(Test_registration, Test_registration.id == TestBookingDetails.test_id)
+            .filter(TestBookingDetails.booking_id.in_(booking_ids))
+            .all()
+        )
+        for b_id, t_name in test_rows:
+            if t_name:
+                tests_by_booking.setdefault(b_id, []).append(t_name)
+
     return [{
         "s_no": i,
         "booking_id": r.booking_id,
@@ -1172,6 +1187,7 @@ def get_monthly_case_logs(branch_id, from_date_str, to_date_str, referred_dr_id=
         "date": to_local(r.create_at, "%Y-%m-%d") if r.create_at else "",
         "patient_name": r.patient_name or "",
         "mr_no": r.mr_no or "",
+        "tests": ", ".join(tests_by_booking.get(r.booking_id, [])) or "-",
         "referred_dr": r.referred_dr_name or "-",
         "referred_non_dr": r.referred_non_dr_name or "-",
         "charge": float(r.net_receivable or 0),

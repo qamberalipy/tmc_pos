@@ -1225,6 +1225,178 @@
     });
 
     // =====================================================
+    // BIOMETRIC ATTENDANCE MACHINE TAB
+    // =====================================================
+    function loadAttendanceTab() {
+        const dateVal = $("#attDateInput").val() || getTodayDateStr();
+        $("#attDateInput").val(dateVal);
+        axios.get("/admin/api/payroll/attendance/overview", {
+            params: { branch_id: selectedBranchId || "", date: dateVal }
+        }).then(res => {
+            const d = res.data || {};
+            const sum = d.summary || {};
+            $("#attActiveMachines").text(sum.devices_active || 0);
+            $("#attPresentCount").text(sum.present || 0);
+            $("#attAbsentCount").text(sum.absent || 0);
+            $("#badgeAttendanceDevices").text(sum.devices_total || 0);
+
+            const devices = d.devices || [];
+            if (!devices.length) {
+                $("#attDevicesBody").html('<tr><td colspan="8" class="text-center py-4 text-muted">No biometric machines registered yet. Click "Add Biometric Machine" to generate an API key.</td></tr>');
+            } else {
+                $("#attDevicesBody").html(devices.map(dev => `
+                    <tr>
+                        <td class="fw-semibold">${escH(dev.name)}</td>
+                        <td>${escH(dev.branch_name)}</td>
+                        <td><span class="small">${escH(dev.device_model || "-")}</span>${dev.device_serial ? `<div class="text-muted" style="font-size:0.72rem;">S/N: ${escH(dev.device_serial)}</div>` : ""}</td>
+                        <td><code>${escH(dev.ip_address || "-")}:${escH(dev.port || 4370)}</code></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-1">
+                                <code class="small text-truncate" style="max-width:150px;">${escH(dev.api_key)}</code>
+                                <button type="button" class="btn btn-xs btn-outline-secondary btn-copy-bio-key" data-key="${escH(dev.api_key)}" title="Copy API Key"><i class="bi bi-clipboard"></i></button>
+                            </div>
+                        </td>
+                        <td class="small">${escH(dev.last_sync_at)}</td>
+                        <td>${dev.is_active ? '<span class="badge bg-success-subtle text-success">Active</span>' : '<span class="badge bg-secondary-subtle text-secondary">Disabled</span>'}</td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-sm btn-outline-secondary btn-toggle-bio-dev me-1" data-id="${dev.id}" title="Toggle Active"><i class="bi bi-power"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-del-bio-dev" data-id="${dev.id}" title="Delete"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join(""));
+            }
+
+            const daily = d.daily_attendance || [];
+            if (!daily.length) {
+                $("#attDailyBody").html('<tr><td colspan="8" class="text-center py-4 text-muted">No active employees in selected branch.</td></tr>');
+            } else {
+                $("#attDailyBody").html(daily.map(row => {
+                    const badgeCls = row.status === "Present" ? "bg-success-subtle text-success" : (row.status === "Single Punch" ? "bg-warning-subtle text-warning" : "bg-secondary-subtle text-secondary");
+                    return `
+                        <tr>
+                            <td><div class="fw-semibold">${escH(row.name)}</div><div class="text-muted" style="font-size:0.74rem;">${escH(row.designation)}</div></td>
+                            <td>${escH(row.branch_name)}</td>
+                            <td>
+                                <div class="input-group input-group-sm" style="max-width:170px;">
+                                    <input type="text" class="form-control bio-badge-input" data-emp-id="${row.employee_id}" value="${escH(row.biometric_user_id)}" placeholder="e.g. 101">
+                                    <button type="button" class="btn btn-outline-primary btn-save-bio-badge" data-emp-id="${row.employee_id}" title="Save Badge ID"><i class="bi bi-check-lg"></i></button>
+                                </div>
+                            </td>
+                            <td class="small">${escH(row.shift_timing)}</td>
+                            <td class="small fw-semibold">${escH(row.check_in || "-")}</td>
+                            <td class="small fw-semibold">${escH(row.check_out || "-")}</td>
+                            <td class="small">${row.worked_hours != null ? `${row.worked_hours} hrs` : "-"}</td>
+                            <td><span class="badge ${badgeCls}">${escH(row.status)}</span></td>
+                        </tr>
+                    `;
+                }).join(""));
+            }
+
+            const punches = d.recent_punches || [];
+            if (!punches.length) {
+                $("#attPunchesBody").html('<tr><td colspan="6" class="text-center py-4 text-muted">No attendance punches recorded yet.</td></tr>');
+            } else {
+                $("#attPunchesBody").html(punches.map(p => `
+                    <tr>
+                        <td class="small">${escH(p.punch_time)}</td>
+                        <td class="fw-semibold">${escH(p.employee_name)}</td>
+                        <td><code>${escH(p.biometric_user_id)}</code></td>
+                        <td class="small">${escH(p.device_name)} (${escH(p.branch_name)})</td>
+                        <td><span class="badge bg-info-subtle text-info">${escH(p.punch_type)}</span></td>
+                        <td class="small">${escH(p.verify_mode)} <span class="text-muted">(${escH(p.source)})</span></td>
+                    </tr>
+                `).join(""));
+            }
+        }).catch(() => {
+            if (typeof toastr !== "undefined") toastr.error("Failed to load attendance data.");
+        });
+    }
+
+    $(document).on("click", ".btn-copy-bio-key", function () {
+        const key = $(this).data("key");
+        if (navigator.clipboard && key) {
+            navigator.clipboard.writeText(key);
+            if (typeof toastr !== "undefined") toastr.success("Machine API key copied.");
+        }
+    });
+
+    $(document).on("click", ".btn-save-bio-badge", function () {
+        const empId = $(this).data("emp-id");
+        const val = $(`.bio-badge-input[data-emp-id="${empId}"]`).val();
+        axios.put(`/admin/api/payroll/attendance/employees/${empId}/biometric-id`, { biometric_user_id: val })
+            .then(() => {
+                if (typeof toastr !== "undefined") toastr.success("Biometric badge ID saved.");
+                loadAttendanceTab();
+            })
+            .catch(err => {
+                if (typeof toastr !== "undefined") toastr.error(err?.response?.data?.error || "Failed to save badge ID.");
+            });
+    });
+
+    $(document).on("click", ".btn-toggle-bio-dev", function () {
+        const id = $(this).data("id");
+        axios.post(`/admin/api/payroll/attendance/devices/${id}/toggle`).then(loadAttendanceTab);
+    });
+
+    $(document).on("click", ".btn-del-bio-dev", function () {
+        const id = $(this).data("id");
+        if (!confirm("Remove this biometric machine?")) return;
+        axios.delete(`/admin/api/payroll/attendance/devices/${id}`).then(() => {
+            if (typeof toastr !== "undefined") toastr.success("Machine removed.");
+            loadAttendanceTab();
+        });
+    });
+
+    $("#btnOpenAddDeviceModal").on("click", function () {
+        $("#bioDevName, #bioDevModel, #bioDevSerial, #bioDevIp").val("");
+        $("#bioDevPort").val("4370");
+        if (selectedBranchId) $("#bioDevBranch").val(selectedBranchId);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("biometricDeviceModal")).show();
+    });
+
+    $("#btnSaveBioDevice").on("click", function () {
+        axios.post("/admin/api/payroll/attendance/devices", {
+            name: $("#bioDevName").val(),
+            branch_id: $("#bioDevBranch").val(),
+            device_model: $("#bioDevModel").val(),
+            device_serial: $("#bioDevSerial").val(),
+            ip_address: $("#bioDevIp").val(),
+            port: $("#bioDevPort").val()
+        }).then(() => {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("biometricDeviceModal")).hide();
+            if (typeof toastr !== "undefined") toastr.success("Biometric machine registered.");
+            loadAttendanceTab();
+        }).catch(err => {
+            if (typeof toastr !== "undefined") toastr.error(err?.response?.data?.error || "Failed to register machine.");
+        });
+    });
+
+    $("#btnOpenManualPunchModal").on("click", function () {
+        const emps = (payrollData && payrollData.employees) ? payrollData.employees.filter(e => e.is_active) : [];
+        $("#punchEmpSelect").html(emps.map(e => `<option value="${e.id}">${escH(e.name)} (${escH(e.branch_name || "")})</option>`).join(""));
+        const now = new Date();
+        const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        $("#punchTimeInput").val(localIso);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("manualPunchModal")).show();
+    });
+
+    $("#btnSaveManualPunch").on("click", function () {
+        axios.post("/admin/api/payroll/attendance/punches", {
+            employee_id: $("#punchEmpSelect").val(),
+            punch_type: $("#punchTypeSelect").val(),
+            punch_time: $("#punchTimeInput").val()
+        }).then(() => {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("manualPunchModal")).hide();
+            if (typeof toastr !== "undefined") toastr.success("Attendance punch saved.");
+            loadAttendanceTab();
+        }).catch(err => {
+            if (typeof toastr !== "undefined") toastr.error(err?.response?.data?.error || "Failed to record punch.");
+        });
+    });
+
+    $("#attDateInput").on("change", loadAttendanceTab);
+
+    // =====================================================
     // TAB & FILTER BINDINGS
     // =====================================================
     $(document).ready(function () {
@@ -1232,11 +1404,12 @@
             $(".pr-tab-pill").removeClass("active");
             $(this).addClass("active");
             activeTab = $(this).data("tab");
-            $("#panePayroll, #paneOvertime, #paneHistory, #paneDirectory, #paneIncrements").hide();
+            $("#panePayroll, #paneOvertime, #paneHistory, #paneDirectory, #paneIncrements, #paneAttendance").hide();
             if (activeTab === "payroll") $("#panePayroll").show();
             else if (activeTab === "overtime") $("#paneOvertime").show();
             else if (activeTab === "history") $("#paneHistory").show();
             else if (activeTab === "directory") $("#paneDirectory").show();
+            else if (activeTab === "attendance") { $("#paneAttendance").show(); loadAttendanceTab(); }
             else $("#paneIncrements").show();
         });
 
@@ -1247,6 +1420,7 @@
             $(".pr-branch-btn").removeClass("active");
             $(`.pr-branch-btn[data-branch-id="${selectedBranchId}"]`).addClass("active");
             loadPayroll();
+            if (activeTab === "attendance") loadAttendanceTab();
         });
 
         $("#btnPrRefresh").on("click", loadPayroll);

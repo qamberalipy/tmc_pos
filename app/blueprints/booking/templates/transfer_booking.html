@@ -36,13 +36,21 @@
                 </div>
                 <div class="card-body p-4 readonly-bg">
                     <div class="row g-3">
-                        <div class="col-md-6">
+                        <div class="col-md-3">
+                            <label class="small text-muted fw-bold text-uppercase">Booking ID</label>
+                            <div class="fw-bold text-primary fs-5" id="lbl_booking_id">#{{ booking_id }}</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small text-muted fw-bold text-uppercase">MR Number</label>
+                            <div class="fw-bold text-dark fs-5" id="lbl_mr_no">--</div>
+                        </div>
+                        <div class="col-md-3">
                             <label class="small text-muted fw-bold text-uppercase">Patient Name</label>
                             <div class="fw-bold text-dark fs-5" id="lbl_patient_name">--</div>
                         </div>
-                        <div class="col-md-6">
-                            <label class="small text-muted fw-bold text-uppercase">MR Number</label>
-                            <div class="fw-bold text-dark fs-5" id="lbl_mr_no">--</div>
+                        <div class="col-md-3">
+                            <label class="small text-muted fw-bold text-uppercase">Origin Branch</label>
+                            <div class="fw-bold text-dark fs-6" id="lbl_origin_branch">--</div>
                         </div>
                     </div>
                 </div>
@@ -62,11 +70,12 @@
                             <thead class="table-light">
                                 <tr>
                                     <th>Test Name</th>
+                                    <th class="text-end" style="width: 120px;">Amount</th>
                                     <th class="text-center" style="width: 120px;">Film Status</th>
                                 </tr>
                             </thead>
                             <tbody id="originalTestsBody">
-                                <tr><td colspan="2" class="text-center text-muted small py-3">Loading tests...</td></tr>
+                                <tr><td colspan="3" class="text-center text-muted small py-3">Loading tests...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -113,18 +122,28 @@
                 </div>
                 <div class="card-body p-4">
 
+                    <div class="d-flex justify-content-between mb-2 border-bottom pb-2">
+                        <span class="text-muted fw-bold">Gross Total:</span>
+                        <span class="fw-bold text-dark" id="summary_gross_total">Rs. 0.00</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-2 border-bottom pb-2">
+                        <span class="text-muted fw-bold">Discount:</span>
+                        <span class="fw-bold text-warning" id="summary_discount">Rs. 0.00</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-2 border-bottom pb-2">
+                        <span class="text-muted fw-bold">Original Net Total:</span>
+                        <span class="fw-bold text-dark" id="summary_new_total">Rs. 0.00</span>
+                    </div>
+
                     <div class="d-flex justify-content-between mb-3 border-bottom pb-2">
                         <span class="text-muted fw-bold">Pre-Paid at Origin:</span>
                         <span class="fw-bold text-success" id="summary_held_cash">Rs. 0.00</span>
                     </div>
 
-                    <div class="d-flex justify-content-between mb-3 border-bottom pb-2">
-                        <span class="text-muted fw-bold">Original Net Total:</span>
-                        <span class="fw-bold text-dark" id="summary_new_total">Rs. 0.00</span>
-                    </div>
-
                     <div class="d-flex justify-content-between mb-4 bg-light p-2 rounded border">
-                        <span class="text-muted fw-bold text-uppercase">Additional Due at Target:</span>
+                        <span class="text-muted fw-bold text-uppercase">Remaining Due at Target:</span>
                         <span class="fw-bold text-success fs-5" id="summary_due_amount">Rs. 0.00</span>
                     </div>
 
@@ -149,6 +168,5 @@
 {% endblock %}
 
 {% block javascript %}
-<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-<script src="{{ url_for('booking.static', filename='js/transfer_booking.js') }}"></script>
+<script src="{{ url_for('booking.static', filename='js/transfer_booking.js') }}?v=3"></script>
 {% endblock %}

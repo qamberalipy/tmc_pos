@@ -155,12 +155,12 @@ def api_start_shift():
     try:
         user_id = session.get("user_id")
         branch_id = session.get("branch_id")
-        data = request.get_json(silent=True) or {}
-        password = data.get("password") or ""
+        if not user_id:
+            return jsonify({"error": "session_expired", "message": "Session expired. Please sign in again."}), 401
 
         user = User.query.get(user_id)
-        if not user or not user.is_active or not password or not check_password_hash(user.password, password):
-            return jsonify({"error": "Invalid password. Please enter your account password to start shift."}), 401
+        if not user or not user.is_active:
+            return jsonify({"error": "session_expired", "message": "Session expired. Please sign in again."}), 401
 
         shift = users_services.start_user_shift(user_id, branch_id)
         

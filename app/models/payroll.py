@@ -18,6 +18,7 @@ class Employee(db.Model):
     overtime_multiplier = db.Column(db.Float, nullable=False, default=1.5)
     custom_overtime_rate = db.Column(db.Float, nullable=True)  # Optional fixed Rs./hr override
     shift_timing = db.Column(db.String(80), nullable=True)     # e.g. "09:00 AM - 05:00 PM"
+    biometric_user_id = db.Column(db.String(64), nullable=True, index=True)
     joining_date = db.Column(db.Date, nullable=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True, index=True)
     notes = db.Column(db.Text, nullable=True)
@@ -171,6 +172,44 @@ class EmployeeOvertimeLog(db.Model):
     reviewed_at = db.Column(db.DateTime(timezone=True), nullable=True)
     review_note = db.Column(db.Text, nullable=True)
     is_deleted = db.Column(db.Boolean, nullable=False, default=False, index=True)
+
+    created_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
+
+
+class BiometricDevice(db.Model):
+    """Registered biometric attendance machines (ZKTeco, Hikvision, Anviz, or local bridge)."""
+    __tablename__ = "biometric_devices"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(150), nullable=False)
+    branch_id = db.Column(db.Integer, db.ForeignKey("branch.id"), nullable=False, index=True)
+    device_serial = db.Column(db.String(120), nullable=True, unique=True)
+    device_model = db.Column(db.String(120), nullable=True)
+    ip_address = db.Column(db.String(64), nullable=True)
+    port = db.Column(db.Integer, nullable=False, default=4370)
+    api_key = db.Column(db.String(96), nullable=False, unique=True, index=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True, index=True)
+    last_sync_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    created_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class AttendancePunchLog(db.Model):
+    """Raw & manual biometric attendance punches for employees."""
+    __tablename__ = "attendance_punch_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    employee_id = db.Column(db.Integer, db.ForeignKey("employees.id"), nullable=True, index=True)
+    biometric_user_id = db.Column(db.String(64), nullable=True, index=True)
+    device_id = db.Column(db.Integer, db.ForeignKey("biometric_devices.id"), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey("branch.id"), nullable=True, index=True)
+    punch_time = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+    punch_type = db.Column(db.String(16), nullable=False, default="AUTO")  # IN | OUT | AUTO
+    verify_mode = db.Column(db.String(24), nullable=False, default="FINGERPRINT")  # FINGERPRINT | FACE | CARD | PIN | MANUAL
+    source = db.Column(db.String(24), nullable=False, default="DEVICE_PUSH")  # DEVICE_PUSH | MANUAL
+    raw_payload = db.Column(db.Text, nullable=True)
 
     created_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False, index=True)

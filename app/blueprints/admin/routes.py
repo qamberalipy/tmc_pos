@@ -10,6 +10,8 @@ def enforce_admin_blueprint_roles():
     """Default-deny non-admin access across /admin/* except explicitly shared endpoints."""
     if request.endpoint and request.endpoint.endswith('.static'):
         return
+    if request.endpoint == 'admin.api_attendance_device_push':
+        return
 
     is_api = (
         request.path.startswith('/admin/api/')
@@ -764,3 +766,89 @@ def api_admin_global_search():
     from app.blueprints.admin.global_search_service import admin_global_search
     q = request.args.get("q", "")
     return jsonify(admin_global_search(q)), 200
+
+
+# =============================================================
+# BIOMETRIC ATTENDANCE MACHINE (PAYROLL MODULE)
+# =============================================================
+@admin_bp.route('/api/payroll/attendance/overview', methods=['GET'])
+@login_required
+def api_payroll_attendance_overview():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.blueprints.admin import attendance_services
+    res, code = attendance_services.get_attendance_overview(
+        branch_id=request.args.get("branch_id"),
+        date_str=request.args.get("date"),
+    )
+    return jsonify(res), code
+
+
+@admin_bp.route('/api/payroll/attendance/devices', methods=['POST'])
+@login_required
+def api_payroll_attendance_create_device():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.blueprints.admin import attendance_services
+    res, code = attendance_services.create_biometric_device(request.get_json() or {}, session.get("user_id"))
+    return jsonify(res), code
+
+
+@admin_bp.route('/api/payroll/attendance/devices/<int:device_id>/toggle', methods=['POST'])
+@login_required
+def api_payroll_attendance_toggle_device(device_id):
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.blueprints.admin import attendance_services
+    res, code = attendance_services.toggle_biometric_device(device_id)
+    return jsonify(res), code
+
+
+@admin_bp.route('/api/payroll/attendance/devices/<int:device_id>', methods=['DELETE'])
+@login_required
+def api_payroll_attendance_delete_device(device_id):
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.blueprints.admin import attendance_services
+    res, code = attendance_services.delete_biometric_device(device_id)
+    return jsonify(res), code
+
+
+@admin_bp.route('/api/payroll/attendance/employees/<int:emp_id>/biometric-id', methods=['PUT'])
+@login_required
+def api_payroll_attendance_set_bio_id(emp_id):
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.blueprints.admin import attendance_services
+    data = request.get_json() or {}
+    res, code = attendance_services.update_employee_biometric_id(
+        emp_id, data.get("biometric_user_id"), session.get("user_id")
+    )
+    return jsonify(res), code
+
+
+@admin_bp.route('/api/payroll/attendance/punches', methods=['POST'])
+@login_required
+def api_payroll_attendance_record_punch():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.blueprints.admin import attendance_services
+    res, code = attendance_services.record_punch(request.get_json() or {}, user_id=session.get("user_id"))
+    return jsonify(res), code
+
+
+@admin_bp.route('/api/attendance/device-push', methods=['POST'])
+def api_attendance_device_push():
+    """Machine-to-portal webhook authenticated via X-Device-Key header (for ZKTeco/Hikvision bridges)."""
+    from app.blueprints.admin import attendance_services
+    api_key = request.headers.get("X-Device-Key") or ""
+    res, code = attendance_services.ingest_device_webhook(api_key, request.get_json(silent=True) or {})
+    return jsonify(res), code
+
+
+@admin_bp.route('/manuals')
+@login_required
+def view_role_manuals():
+    if session.get("user_role") != "admin":
+        return redirect(url_for('main.error_page'))
+    return render_template('role_manuals.html')

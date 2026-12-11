@@ -385,6 +385,7 @@
         <div class="films-num" id="filmsBalance">—</div>
         <div class="films-label">Sheets in Printer (Live Balance)</div>
         <div class="films-packet" id="filmsPacket"></div>
+        <div id="filmsLastUsed" class="text-muted mt-1" style="font-size:0.74rem; line-height:1.35;"></div>
         <div class="mt-3">
           <button type="button" class="btn btn-success btn-sm fw-semibold shadow-sm px-3" id="btnDashAddFilms">
             <i class="bi bi-plus-circle me-1"></i>Add Films
@@ -639,7 +640,7 @@
   }
 
   // ── Films ──
-  function renderFilms(balance, lastPacketDate, lastPacket) {
+  function renderFilms(balance, lastPacketDate, lastPacket, lastFilmUsage) {
     document.getElementById('filmsBalance').textContent = balance !== null && balance !== undefined ? balance : '—';
     var pkt = document.getElementById('filmsPacket');
     if (lastPacket && lastPacket.date) {
@@ -655,6 +656,16 @@
       pkt.innerHTML = '<i class="bi bi-box-seam-fill text-warning me-1"></i> Last packet inserted: ' + escDash(lastPacketDate);
     } else {
       pkt.innerHTML = '<i class="bi bi-info-circle me-1"></i> No packet inserted yet';
+    }
+    var usedEl = document.getElementById('filmsLastUsed');
+    if (usedEl) {
+      if (lastFilmUsage && lastFilmUsage.patient_name) {
+        var qty = Number(lastFilmUsage.films_used || 0);
+        usedEl.innerHTML =
+          '<i class="bi bi-film me-1"></i>Last used: <strong>' + escDash(lastFilmUsage.patient_name) + '</strong> (' + qty + ' film' + (qty === 1 ? '' : 's') + ') &middot; Tech: <strong>' + escDash(lastFilmUsage.tech_name || 'Pending') + '</strong>';
+      } else {
+        usedEl.textContent = '';
+      }
     }
   }
 
@@ -708,7 +719,7 @@
         renderDues(d.dues);
         renderTransfers(d.transfers_in, d.transfers_out);
         renderExpenses(d.today_expense_total, d.today_expenses);
-        renderFilms(d.films_balance, d.last_packet_date, d.last_packet);
+        renderFilms(d.films_balance, d.last_packet_date, d.last_packet, d.last_film_usage);
         renderResults(d.recent_results);
         renderRecentBookings(d.recent_bookings);
       })

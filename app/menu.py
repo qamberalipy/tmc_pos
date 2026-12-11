@@ -122,6 +122,12 @@ MENU = {
                 {"label": "Branch", "icon": "bi-house-add-fill", "endpoint": "admin.view_branch"},
             ]
         },
+        {
+            "label": "Role Manuals",
+            "icon": "bi-book-half",
+            "endpoint": "admin.view_role_manuals",
+            "css_class": "nav-group-dashboard"
+        },
     ],
     
     "staff": [

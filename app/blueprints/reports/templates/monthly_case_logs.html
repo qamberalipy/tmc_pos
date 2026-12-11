@@ -132,6 +132,7 @@
                     <th>Date</th>
                     <th>Patient Name</th>
                     <th>MR No</th>
+                    <th>Test Name</th>
                     <th>Referred Dr</th>
                     <th>Referred Non-Dr</th>
                     <th class="text-end">Charge</th>
@@ -153,5 +154,5 @@
 <script src="https://cdn.datatables.net/responsive/2.2.6/js/dataTables.responsive.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
-<script src="{{ url_for('reports.static', filename='js/monthly_case_logs.js') }}?v=2"></script>
+<script src="{{ url_for('reports.static', filename='js/monthly_case_logs.js') }}?v=3"></script>
 {% endblock %}

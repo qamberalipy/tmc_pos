@@ -798,10 +798,11 @@ def get_staff_dashboard_summary(branch_id):
     films_balance = 0
     last_packet_date = None
     last_packet = None
+    last_film_usage = None
     try:
         films_balance = booking_services.get_current_film_balance(branch_id)
         import re as _re
-        from app.models.test_booking import FilmInventoryTransaction
+        from app.models.test_booking import FilmInventoryTransaction, TestFilmUsage
         from app.models.inventory import InventoryOutRequest
         last_in_row = (
             db.session.query(
@@ -834,6 +835,25 @@ def get_staff_dashboard_summary(branch_id):
                     "packet_id": pkt_code,
                     "quantity": int(tx.quantity or 0),
                 }
+        TechUser = aliased(User)
+        last_use_row = (
+            db.session.query(
+                TestFilmUsage.films_used,
+                TestBooking.patient_name,
+                TechUser.name.label("tech_name"),
+            )
+            .join(TestBooking, TestBooking.id == TestFilmUsage.booking_id)
+            .outerjoin(TechUser, TechUser.id == TestBooking.tech_done_by)
+            .filter(TestFilmUsage.branch_id == branch_id)
+            .order_by(TestFilmUsage.used_at.desc(), TestFilmUsage.id.desc())
+            .first()
+        )
+        if last_use_row:
+            last_film_usage = {
+                "patient_name": last_use_row.patient_name or "Unknown",
+                "films_used": int(last_use_row.films_used or 0),
+                "tech_name": (last_use_row.tech_name or "Not Attended Yet").strip(),
+            }
     except Exception:
         films_balance = 0
 
@@ -997,6 +1017,7 @@ def get_staff_dashboard_summary(branch_id):
         "films_balance": films_balance,
         "last_packet_date": last_packet_date,
         "last_packet": last_packet,
+        "last_film_usage": last_film_usage,
         "recent_bookings": recent_bookings,
         "recent_results": recent_results,
     }

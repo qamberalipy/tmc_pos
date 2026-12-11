@@ -4645,16 +4645,24 @@ def add_chat_message(booking_id, user_id, message_text, media_payloads=None, mar
         else:
             booking.technician_comments = legacy_append_str.strip()
 
-        # 4. Auto-transition Waiting -> Attended on technician submit
-        if mark_done and (booking.tech_work_status or "Preparing") not in ("Done", "Attended"):
+        # 4. Auto-transition Waiting -> Attended ONLY when a technician submits
+        from app.models.role import Role
+        sender_role = ""
+        if user_record and getattr(user_record, "role_id", None):
+            r_obj = Role.query.get(user_record.role_id)
+            sender_role = (r_obj.role or "").strip().lower() if r_obj else ""
+
+        transitioned = False
+        if mark_done and sender_role == "techician" and (booking.tech_work_status or "Preparing") not in ("Done", "Attended"):
             booking.tech_work_status = "Done"
             booking.tech_done_at = now_utc
             booking.tech_done_by = user_id
+            transitioned = True
 
         db.session.commit()
         final_ui_status = "Attended" if (booking.tech_work_status or "") in ("Done", "Attended") else "Waiting"
         return {
-            "message": "Submitted and moved to Attended",
+            "message": "Submitted and moved to Attended" if transitioned else "Comment saved",
             "chat_id": new_chat.id,
             "tech_work_status": final_ui_status,
             "tech_done_at": to_local(booking.tech_done_at, "%d-%b %I:%M %p") if booking.tech_done_at else None,

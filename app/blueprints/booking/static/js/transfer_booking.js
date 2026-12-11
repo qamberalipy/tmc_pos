@@ -4,6 +4,11 @@ $(document).ready(function () {
     let originBranchId = null;
     let originalTests = [];   // populated from the booking's own details — read-only display
 
+    function fmtRs(val) {
+        const num = parseFloat(val || 0) || 0;
+        return `Rs. ${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
     // --- 1. INITIALIZATION ---
     loadBranches();
     fetchOriginalBookingDetails();
@@ -19,23 +24,35 @@ $(document).ready(function () {
             axios.get(`${baseUrl}/booking/test-booking/${bookingId}`)
         ])
             .then(([detailsRes, bookingRes]) => {
-                const meta   = detailsRes.data.booking;  // {booking_id, patient_name, mr_no, branch_id, branch_name, paid_amount}
-                const booking = bookingRes.data;           // flat booking object from get_booking_details
+                const meta = detailsRes.data.booking || {};
+                const booking = bookingRes.data || {};
+                const fin = booking.financials || {};
 
-                $("#lbl_patient_name").text(meta.patient_name);
-                $("#lbl_mr_no").text(meta.mr_no);
+                const dispId = booking.display_booking_id || meta.booking_id || bookingId;
+                $("#lbl_booking_id").text(`#${dispId}`);
+                $("#lbl_patient_name").text(meta.patient_name || booking.patient_name || "--");
+                $("#lbl_mr_no").text(meta.mr_no || booking.mr_no || "--");
+                $("#lbl_origin_branch").text(meta.branch_name || (booking.branch && booking.branch.name) || "--");
 
                 originBranchId = meta.branch_id;
-                originalHeldCash = parseFloat(meta.paid_amount || 0);
-                $("#summary_held_cash").text(`Rs. ${originalHeldCash.toFixed(2)}`);
+                const grossTotal = parseFloat(fin.gross_total ?? 0) || 0;
+                const discountVal = parseFloat(fin.discount_value ?? 0) || 0;
+                const netTotal = parseFloat(fin.net_payable ?? 0) || 0;
+                originalHeldCash = parseFloat(fin.received ?? meta.paid_amount ?? 0) || 0;
+                const remainingDue = parseFloat(fin.balance ?? Math.max(0, netTotal - originalHeldCash)) || 0;
 
-                // tests[] from get_booking_details has {test_name, amount, no_of_films, ...}
+                $("#summary_gross_total").text(fmtRs(grossTotal));
+                $("#summary_discount").text(fmtRs(discountVal));
+                $("#summary_new_total").text(fmtRs(netTotal));
+                $("#summary_held_cash").text(fmtRs(originalHeldCash));
+                $("#summary_due_amount")
+                    .text(fmtRs(remainingDue))
+                    .toggleClass("text-danger", remainingDue > 0)
+                    .toggleClass("text-success", remainingDue <= 0);
+
                 const tests = booking.tests || [];
-                const netTotal = booking.financials ? booking.financials.net_payable : 0;
-
                 originalTests = tests;
-                renderOriginalTests(tests, netTotal);
-                calculateFinancials();
+                renderOriginalTests(tests);
 
                 // Now that we have originBranchId, filter the branches dropdown
                 filterOriginBranch();
@@ -47,15 +64,16 @@ $(document).ready(function () {
             .finally(() => myhideLoader());
     }
 
-    function renderOriginalTests(tests, netTotal) {
+    function renderOriginalTests(tests) {
         let html = "";
         if (!tests || tests.length === 0) {
-            html = `<tr><td colspan="2" class="text-center text-muted small py-3">No tests found.</td></tr>`;
+            html = `<tr><td colspan="3" class="text-center text-muted small py-3">No tests found.</td></tr>`;
         } else {
             tests.forEach(t => {
                 html += `
                     <tr>
                         <td class="align-middle">${t.test_name || `Test #${t.id}`}</td>
+                        <td class="text-end align-middle fw-semibold">${fmtRs(t.amount)}</td>
                         <td class="text-center align-middle">
                             <span class="badge ${t.film_issued ? 'bg-success' : 'bg-secondary'}">
                                 ${t.film_issued ? 'Issued' : 'Pending'}
@@ -65,14 +83,13 @@ $(document).ready(function () {
             });
         }
         $("#originalTestsBody").html(html);
-        $("#summary_new_total").text(`Rs. ${parseFloat(netTotal).toFixed(2)}`);
     }
 
     // --- 3. FETCH TARGET BRANCHES ---
     function loadBranches() {
-        axios.get(`${baseUrl}/admin/branches`)
+        axios.get(`${baseUrl}/admin/branch/list`)
             .then(res => {
-                window._allBranches = res.data || [];
+                window._allBranches = Array.isArray(res.data) ? res.data : (res.data && res.data.data ? res.data.data : []);
                 filterOriginBranch();
             })
             .catch(err => console.error("Error loading branches", err));
@@ -82,8 +99,9 @@ $(document).ready(function () {
         let branchData = window._allBranches || [];
         let options = '<option value="">-- Choose Branch --</option>';
         branchData.forEach(b => {
+            const bName = b.branch_name || b.name || `Branch #${b.id}`;
             if (b.id != originBranchId) {
-                options += `<option value="${b.id}">${b.branch_name}</option>`;
+                options += `<option value="${b.id}">${bName}</option>`;
             }
         });
         $("#target_branch_id").html(options);

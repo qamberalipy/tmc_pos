@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
 {% block stylesheets %}
 <link href="https://releases.transloadit.com/uppy/v3.21.0/uppy.min.css" rel="stylesheet">
@@ -174,7 +174,7 @@
                 <div class="workspace-drop-overlay__card">
                     <i class="bi bi-cloud-arrow-up-fill fs-1 text-primary mb-2"></i>
                     <div class="fw-bold text-dark">Drop files here to attach</div>
-                    <div class="small text-muted">Files will upload automatically â€” no button click needed</div>
+                    <div class="small text-muted">Files will upload automatically — no button click needed</div>
                 </div>
             </div>
             
@@ -187,7 +187,7 @@
                         <h5 class="m-0 fw-bold text-dark patient-name-truncate d-flex align-items-center gap-2 flex-wrap" style="letter-spacing: -0.5px;">
                             <span>[[ selectedBooking.patient_name || 'Unregistered' ]]</span>
                             <span v-if="selectedBooking.tech_work_status === 'Attended'" class="badge bg-success" style="font-size:0.68rem;">
-                                <i class="bi bi-check-circle-fill me-1"></i>Attended[[ selectedBooking.tech_done_at ? ' Â· ' + selectedBooking.tech_done_at : '' ]]
+                                <i class="bi bi-check-circle-fill me-1"></i>Attended[[ selectedBooking.tech_done_at ? ' · ' + selectedBooking.tech_done_at : '' ]]
                             </span>
                             <span v-else class="badge bg-warning text-dark" style="font-size:0.68rem;">
                                 <i class="bi bi-hourglass-split me-1"></i>Waiting
@@ -303,7 +303,7 @@
                 </div>
             </div>
 
-            <!-- â”€â”€ Docked Films Panel â”€â”€ -->
+            <!-- ── Docked Films Panel ── -->
             <div class="films-panel" :class="{'open': filmsOpen}" v-show="filmsOpen">
                 <div class="films-panel__header d-flex align-items-center justify-content-between p-3 border-bottom bg-white" style="flex-shrink: 0;">
                     <div class="d-flex align-items-center gap-2">
@@ -358,12 +358,12 @@
                     </button>
                 </div>
             </div>
-            <!-- â”€â”€ /Docked Films Panel â”€â”€ -->
+            <!-- ── /Docked Films Panel ── -->
 
         </div>
     </div>
 
-    <!-- â”€â”€ Direct Phone Camera QR Scanner Overlay (Native-App Mobile Sheet) â”€â”€ -->
+    <!-- ── Direct Phone Camera QR Scanner Overlay (Native-App Mobile Sheet) ── -->
     <div v-if="qrModalOpen" class="tech-qr-overlay" @click.self="closeQrScannerModal">
         <div class="tech-qr-dialog">
             <div class="tech-qr-header">
@@ -448,15 +448,15 @@
                     <div class="tech-qr-spec-list">
                         <div class="tech-qr-spec-row">
                             <span class="tech-qr-spec-k"><i class="bi bi-building me-2"></i>Branch</span>
-                            <span class="tech-qr-spec-v">[[ (qrUnit.branch_name || 'â€”').replace(' Branch', '') ]]</span>
+                            <span class="tech-qr-spec-v">[[ (qrUnit.branch_name || '—').replace(' Branch', '') ]]</span>
                         </div>
                         <div class="tech-qr-spec-row">
                             <span class="tech-qr-spec-k"><i class="bi bi-upc me-2"></i>Lot Number</span>
-                            <span class="tech-qr-spec-v">[[ qrUnit.lot_number || 'â€”' ]]</span>
+                            <span class="tech-qr-spec-v">[[ qrUnit.lot_number || '—' ]]</span>
                         </div>
                         <div class="tech-qr-spec-row">
                             <span class="tech-qr-spec-k"><i class="bi bi-calendar-event me-2"></i>Expiry</span>
-                            <span class="tech-qr-spec-v">[[ qrUnit.expiry_date || 'â€”' ]]</span>
+                            <span class="tech-qr-spec-v">[[ qrUnit.expiry_date || '—' ]]</span>
                         </div>
                     </div>
 
@@ -503,7 +503,6 @@
 {% endblock %}
 
 {% block javascript %}
-<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="https://releases.transloadit.com/uppy/v3.21.0/uppy.min.js"></script>
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>

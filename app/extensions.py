@@ -24,6 +24,8 @@ class CSRFProtect:
         def _verify_csrf():
             if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
                 return
+            if request.path == "/admin/api/attendance/device-push":
+                return
             expected = session.get("_csrf_token")
             submitted = (
                 request.headers.get("X-CSRFToken")
