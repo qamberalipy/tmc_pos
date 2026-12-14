@@ -218,10 +218,17 @@
       var expSplit = (Number(b.expenses || 0) > 0)
         ? '<div class="text-muted" style="font-size:0.69rem;">C: ' + fmtMoney(b.cash_expenses) + ' · O: ' + fmtMoney(b.online_expenses) + '</div>'
         : '';
+      var trIn = Number(b.transfers_in || 0);
+      var trOut = Number(b.transfers_out || 0);
+      var trHeld = Number(b.cash_held_out || 0);
+      var trCell = '<span class="sp-num">' + trIn + ' / ' + trOut + '</span>' +
+        (trHeld > 0 ? '<div class="text-muted" style="font-size:0.68rem;">Held: ' + fmtMoney(trHeld) + '</div>' : '');
+
       return '<tr class="sp-br-row" data-branch-card="' + b.branch_id + '">' +
         '<td class="fw-semibold">' + esc(b.branch_name.replace(/\s*Branch$/i, '')) + '</td>' +
         '<td>' + staffCell + '</td>' +
         '<td class="text-center sp-num fw-semibold">' + Number(b.bookings || 0) + '</td>' +
+        '<td class="text-center sp-num">' + trCell + '</td>' +
         '<td class="text-end sp-num"><div>' + fmtMoney(b.collected) + '</div>' + colSplit + '</td>' +
         '<td class="text-end sp-num text-muted"><div>' + fmtMoney(b.expenses) + '</div>' + expSplit + '</td>' +
         '<td class="text-end sp-num fw-bold" style="color:' + netColor + ';">' + fmtMoney(b.net_cash) + '</td>' +
@@ -534,7 +541,7 @@
 
     if (state.activeTab === 'films') {
       var frows = films.filter(function (f) { return match([f.booking_id, f.patient_name, f.branch_name, f.usage_type, f.reason, f.used_by]); });
-      var trows = transfers.filter(function (t) { return match([t.old_booking_id, t.new_booking_id, t.patient_name, t.from_branch, t.to_branch, t.reason, t.transferred_by]); });
+      var trows = transfers.filter(function (t) { return match([t.old_booking_id, t.new_booking_id, t.patient_name, t.from_branch, t.to_branch, t.payment_type, t.booked_by, t.transferred_by, t.received_by, t.reason]); });
       if (!frows.length && !trows.length) {
         container.innerHTML = '<div class="sp-empty"><i class="bi bi-film"></i>No film usage or branch transfers recorded on this day</div>';
         return;
@@ -542,15 +549,19 @@
       var outHtml = '';
       if (trows.length) {
         outHtml += '<div class="px-3 py-2 fw-semibold small text-muted" style="background:var(--sp-surface-subtle); border-bottom:1px solid var(--sp-border);">Branch Transfers (' + trows.length + ')</div>';
-        outHtml += '<table class="sp-table"><thead><tr><th>Time</th><th>Patient / ID</th><th>Route</th><th class="text-end">Cash Held</th><th>Reason</th><th>By</th></tr></thead><tbody>' +
+        outHtml += '<table class="sp-table"><thead><tr><th>Time</th><th>Patient / ID</th><th>Route</th><th class="text-end">Held Amount</th><th>Booked By</th><th>Transferred By</th><th>2nd Branch</th><th>Reason</th></tr></thead><tbody>' +
           trows.map(function (t) {
+            var isCash = String(t.payment_type || 'Cash').toLowerCase().indexOf('cash') !== -1;
+            var payPill = '<span class="sp-pill ' + (isCash ? 'sp-pill-ok' : 'sp-pill-muted') + '" style="font-size:0.65rem;">' + esc(t.payment_type || 'Cash') + '</span>';
             return '<tr>' +
               '<td class="sp-num text-muted">' + esc(t.time) + '</td>' +
               '<td class="fw-semibold">#' + esc(t.old_booking_id) + ' · ' + esc(t.patient_name) + '</td>' +
               '<td>' + esc(t.from_branch) + ' &rarr; <strong>' + esc(t.to_branch) + '</strong></td>' +
-              '<td class="text-end sp-num fw-semibold">' + fmtMoney(t.cash_held) + '</td>' +
+              '<td class="text-end sp-num fw-semibold"><div>' + fmtMoney(t.cash_held) + '</div>' + (Number(t.cash_held || 0) > 0 ? payPill : '') + '</td>' +
+              '<td>' + esc(t.booked_by || '—') + '</td>' +
+              '<td>' + esc(t.transferred_by || 'Staff') + '</td>' +
+              '<td>' + esc(t.received_by || '—') + '</td>' +
               '<td>' + esc(t.reason || '—') + '</td>' +
-              '<td>' + esc(t.transferred_by) + '</td>' +
             '</tr>';
           }).join('') + '</tbody></table>';
       }
@@ -576,6 +587,48 @@
     }
   }
 
+  function renderTransfersPanel(d) {
+    var o = d.operations || {};
+    var L = d.ledgers || {};
+    var transfers = L.transfers || [];
+    var pillsEl = document.getElementById('spTrSummaryPills');
+    var tbody = document.getElementById('spTransfersTbody');
+    if (!pillsEl || !tbody) return;
+
+    var inCnt = Number(o.transfers_in_count || 0);
+    var outCnt = Number(o.transfers_out_count || 0);
+    var heldTot = Number(o.transfers_held_total || 0);
+    var heldCash = Number(o.transfers_held_cash || 0);
+    var heldOnline = Number(o.transfers_held_online || 0);
+
+    pillsEl.innerHTML =
+      '<span class="sp-pill sp-pill-muted">In: <strong>' + inCnt + '</strong></span>' +
+      '<span class="sp-pill sp-pill-warn">Out: <strong>' + outCnt + '</strong></span>' +
+      '<span class="sp-pill sp-pill-ok">Held: <strong>' + fmtMoney(heldTot) + '</strong> (C: ' + fmtMoney(heldCash) + ' · O: ' + fmtMoney(heldOnline) + ')</span>';
+
+    if (!transfers.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="sp-empty">No inter-branch transfers recorded on this day</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = transfers.map(function (t) {
+      var isCash = String(t.payment_type || 'Cash').toLowerCase().indexOf('cash') !== -1;
+      var payPill = Number(t.cash_held || 0) > 0
+        ? '<div><span class="sp-pill ' + (isCash ? 'sp-pill-ok' : 'sp-pill-muted') + '" style="font-size:0.65rem;">' + esc(t.payment_type || 'Cash') + '</span></div>'
+        : '';
+      return '<tr>' +
+        '<td class="sp-num text-muted">' + esc(t.time) + '</td>' +
+        '<td class="fw-semibold">#' + esc(t.old_booking_id) + (t.new_booking_id ? ' &rarr; #' + esc(t.new_booking_id) : '') + ' · ' + esc(t.patient_name) + '</td>' +
+        '<td>' + esc(t.from_branch) + ' &rarr; <strong>' + esc(t.to_branch) + '</strong></td>' +
+        '<td class="text-end sp-num fw-semibold"><div>' + fmtMoney(t.cash_held) + '</div>' + payPill + '</td>' +
+        '<td>' + esc(t.booked_by || '—') + '</td>' +
+        '<td>' + esc(t.transferred_by || 'Staff') + '</td>' +
+        '<td><span class="sp-pill sp-pill-muted">' + esc(t.received_by || '—') + '</span></td>' +
+        '<td class="text-muted">' + esc(t.reason || '—') + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
   function renderAll(d) {
     state.payload = d;
     renderHeader(d);
@@ -584,6 +637,7 @@
     renderBranchComparison(d);
     renderOperations(d);
     renderPeople(d);
+    renderTransfersPanel(d);
     renderLedgers();
     scheduleAutoSync();
   }

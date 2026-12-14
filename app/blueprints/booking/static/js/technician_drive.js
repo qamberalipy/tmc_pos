@@ -246,7 +246,7 @@ const app = createApp({
                 })
                 .catch(err => {
                     console.error('Failed to load chat:', err);
-                    this.showToast('error', 'Failed to load comments.');
+                    this.showToast('error', err.response?.data?.error || 'Failed to load comments.');
                 })
                 .finally(() => {
                     this.loadingChat = false;
@@ -620,34 +620,78 @@ const app = createApp({
             await this.stopQrCamera();
             this.qrErrorMsg = '';
             if (typeof Html5Qrcode === 'undefined') {
-                this.qrErrorMsg = 'Camera QR library failed to load. Please enter the 6-digit ID below.';
+                this.qrErrorMsg = 'Camera QR library failed to load. You can use Camera Photo or enter the 4-digit ID below.';
                 this.qrShowManual = true;
                 return;
             }
             const readerNode = document.getElementById('techQrReader');
             if (!readerNode) return;
 
+            const qrBoxFn = (vw, vh) => {
+                const s = Math.max(160, Math.min(250, Math.floor(Math.min(vw, vh) * 0.72)));
+                return { width: s, height: s };
+            };
+            const onDecoded = async (decodedText) => {
+                if (!decodedText) return;
+                await this.stopQrCamera();
+                this.lookupQrCode(decodedText.trim());
+            };
+
             try {
                 this.qrScannerInst = new Html5Qrcode('techQrReader');
                 this.qrCameraRunning = true;
-                const qrBoxFn = (vw, vh) => {
-                    const s = Math.max(160, Math.min(250, Math.floor(Math.min(vw, vh) * 0.72)));
-                    return { width: s, height: s };
-                };
-                await this.qrScannerInst.start(
-                    { facingMode: 'environment' },
-                    { fps: 10, qrbox: qrBoxFn },
-                    async (decodedText) => {
-                        if (!decodedText) return;
-                        await this.stopQrCamera();
-                        this.lookupQrCode(decodedText.trim());
-                    },
-                    () => {}
-                );
+                try {
+                    await this.qrScannerInst.start(
+                        { facingMode: 'environment' },
+                        { fps: 10, qrbox: qrBoxFn },
+                        onDecoded,
+                        () => {}
+                    );
+                } catch (primaryErr) {
+                    const cams = await Html5Qrcode.getCameras();
+                    if (!cams || !cams.length) throw primaryErr;
+                    const rear = cams.find(c => /back|rear|environment/i.test(c.label || '')) || cams[cams.length - 1];
+                    await this.qrScannerInst.start(
+                        rear.id,
+                        { fps: 10, qrbox: qrBoxFn },
+                        onDecoded,
+                        () => {}
+                    );
+                }
             } catch (err) {
                 console.error('Direct QR camera error:', err);
                 this.qrCameraRunning = false;
-                this.qrErrorMsg = 'Unable to open phone camera (ensure camera permission is allowed and HTTPS/localhost is used). You can enter the 6-digit ID below.';
+                this.qrErrorMsg = 'Unable to open live camera (browsers require HTTPS or localhost for live video). Use "Scan Using Phone Camera Photo" or enter the 4-digit ID below.';
+                this.qrShowManual = true;
+            }
+        },
+        triggerQrPhotoScan() {
+            if (this.$refs.qrPhotoInput) {
+                this.$refs.qrPhotoInput.value = '';
+                this.$refs.qrPhotoInput.click();
+            }
+        },
+        async scanQrFromPhoto(e) {
+            const file = e && e.target && e.target.files ? e.target.files[0] : null;
+            if (!file) return;
+            if (typeof Html5Qrcode === 'undefined') {
+                this.qrErrorMsg = 'QR decoder library not loaded. Please enter the 4-digit ID below.';
+                return;
+            }
+            this.qrErrorMsg = '';
+            try {
+                await this.stopQrCamera();
+                const fileQr = new Html5Qrcode('techQrFileReader');
+                const decoded = await fileQr.scanFile(file, false);
+                try { fileQr.clear(); } catch (_) {}
+                if (decoded) {
+                    this.lookupQrCode(String(decoded).trim());
+                } else {
+                    this.qrErrorMsg = 'No QR code detected in that photo. Try again closer or enter the 4-digit ID below.';
+                }
+            } catch (err) {
+                console.error('QR photo scan error:', err);
+                this.qrErrorMsg = 'Could not read a QR code from that photo. Hold steady & retry or enter the 4-digit ID below.';
                 this.qrShowManual = true;
             }
         },

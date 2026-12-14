@@ -249,11 +249,52 @@ $(document).ready(function () {
             });
     });
 
+    // Staff 2-button recipient toggle in Issue Referral Share modal
+    function setStaffShareMode(mode) {
+        const isDr = mode === "dr";
+        $("#staffShareMode").val(isDr ? "dr" : "nondr");
+        $("#btnShareModeDr")
+            .toggleClass("btn-primary", isDr)
+            .toggleClass("btn-outline-primary", !isDr);
+        $("#btnShareModeNonDr")
+            .toggleClass("btn-success", !isDr)
+            .toggleClass("btn-outline-success", isDr);
+        $("#staffLockedDoctorBox").toggleClass("d-none", !isDr);
+        $("#staffNonDrBox").toggleClass("d-none", isDr);
+    }
+    window.setStaffShareMode = setStaffShareMode;
+
+    $("#btnShareModeDr").on("click", function () {
+        if ($(this).prop("disabled")) return;
+        setStaffShareMode("dr");
+    });
+    $("#btnShareModeNonDr").on("click", function () {
+        setStaffShareMode("nondr");
+    });
+
     // Confirm Issue Referral Share (Dual Share / Commission Expense)
     $("#btnConfirmIssueShare").on("click", function () {
         let bookingId = $("#issueShareBookingId").val();
         let shareAmount = parseFloat($("#issueShareAmountInput").val());
-        let providerId = $("#issueShareProviderSelect").val();
+        const isStaffUser = (typeof userRole !== "undefined" && String(userRole).toLowerCase() === "staff");
+        let providerId = "";
+        if (isStaffUser) {
+            if ($("#staffShareMode").val() === "dr") {
+                providerId = $("#staffLockedDoctorId").val();
+                if (!providerId) {
+                    showToastMessage("error", "This booking has no Referring Doctor. Please select Non-Doctor / Agent.");
+                    return;
+                }
+            } else {
+                providerId = $("#staffNonDrSelect").val();
+                if (!providerId) {
+                    showToastMessage("error", "Please select a Non-Doctor / Agent.");
+                    return;
+                }
+            }
+        } else {
+            providerId = $("#issueShareProviderSelect").val();
+        }
         let notes = $("#issueShareNotesInput").val().trim();
 
         if (!bookingId) {
@@ -433,6 +474,22 @@ $(document).ready(function () {
             : (parseFloat(bookingData.paid_amount ?? bookingData.received ?? 0) || 0);
         let paidAmount = paidVal.toLocaleString(undefined, {minimumFractionDigits: 2});
 
+        const origPayType = String(bookingData.payment_type || bookingData.origin_payment_type || "Cash").toLowerCase();
+        const showRefundMethodSelect = (!isTrOut && !isTrIn && paidVal > 0 && !origPayType.includes("cash"));
+        const refundMethodHtml = showRefundMethodSelect ? `
+                <div class="mb-3 text-start">
+                    <label class="form-label small fw-bold text-dark mb-1">
+                        Refund Payout Method <span class="text-danger">*</span>
+                    </label>
+                    <select id="swalRefundMethod" class="form-select form-select-sm">
+                        <option value="Online" selected>Online / Bank Account (returned via bank)</option>
+                        <option value="Cash">Cash from Counter Drawer (on the spot)</option>
+                    </select>
+                    <div class="form-text text-muted" style="font-size: 0.72rem;">
+                        <i class="bi bi-bank me-1 text-info"></i>Same-day <strong>Online</strong> refunds void cleanly; <strong>Cash</strong> from counter records a Cash Refund expense so your drawer stays balanced.
+                    </div>
+                </div>` : '';
+
         let transferContextHtml = "";
         if (isTrOut || isTrIn) {
             let curBr = shortBranchName(bookingData.branch, "This Branch");
@@ -476,6 +533,7 @@ $(document).ready(function () {
                 </div>
 
                 ${adminSelectHtml}
+                ${refundMethodHtml}
 
                 <div class="mb-3 text-start">
                     <label class="form-label small fw-bold text-dark mb-1">
@@ -520,6 +578,7 @@ $(document).ready(function () {
                 const adminPassword = document.getElementById("swalAdminPassword").value.trim();
                 const reason = document.getElementById("swalRefundReason").value.trim();
                 const adminId = document.getElementById("swalAdminId") ? document.getElementById("swalAdminId").value : null;
+                const refundMethod = document.getElementById("swalRefundMethod") ? document.getElementById("swalRefundMethod").value : "Cash";
 
                 if (!reason) {
                     Swal.showValidationMessage("Please provide a reason for the refund.");
@@ -529,7 +588,8 @@ $(document).ready(function () {
                 return axios.post(`${baseUrl}/booking/refund/${bookingId}`, {
                     admin_password: adminPassword,
                     admin_id: adminId ? parseInt(adminId) : null,
-                    reason: reason
+                    reason: reason,
+                    refund_method: refundMethod
                 })
                 .then(response => response.data)
                 .catch(error => {
@@ -568,6 +628,187 @@ $(document).ready(function () {
                 getAllTestBookings();
                 if (typeof refreshRefundHistoryBadge === "function") refreshRefundHistoryBadge();
                 if (typeof pollRemoteRefundNotifications === "function") pollRemoteRefundNotifications();
+            }
+        });
+    });
+
+    // Recall / Send Back Transfer Action
+    $(document).on("click", ".recall-transfer-btn", function (e) {
+        e.preventDefault();
+        const bookingId = $(this).data("id");
+        const dir = $(this).data("dir") || "recall";
+        const isSendBack = dir === "sendback";
+        const actionTitle = isSendBack ? "Send Back to Origin Branch?" : "Recall Transfer Back to This Branch?";
+        const actionBtn = isSendBack ? "Yes, Send Back" : "Yes, Recall Booking";
+
+        Swal.fire({
+            title: actionTitle,
+            html: `
+                <p class="small text-muted mb-2">
+                    Restores the booking, tests, and any unpaid due back to the origin branch, cancels pending held-cash settlements (or creates a reverse settlement if already settled), and queues the patient for today.
+                </p>
+                <div class="text-start">
+                    <label class="form-label small fw-bold">Reason <span class="text-danger">*</span></label>
+                    <input type="text" id="swalRecallReason" class="form-control form-control-sm" placeholder="e.g., Patient returned to origin branch">
+                </div>`,
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonColor: "#0d6efd",
+            confirmButtonText: actionBtn,
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                const reason = (document.getElementById("swalRecallReason").value || "").trim();
+                if (!reason) {
+                    Swal.showValidationMessage("Please enter a reason.");
+                    return false;
+                }
+                return axios.post(`${baseUrl}/booking/recall-transfer/${bookingId}`, { reason })
+                    .then(res => res.data)
+                    .catch(err => {
+                        Swal.showValidationMessage(err.response?.data?.error || "Failed to recall transfer.");
+                    });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then((res) => {
+            if (res.isConfirmed && res.value) {
+                const d = res.value;
+                let extra = "";
+                if (d.reverse_settlement_amount > 0) {
+                    extra = ` Reverse settlement of Rs. ${Number(d.reverse_settlement_amount).toLocaleString()} created.`;
+                }
+                Swal.fire({
+                    icon: "success",
+                    title: "Transfer Recalled",
+                    text: `${d.message}${extra}`,
+                    confirmButtonColor: "#198754"
+                });
+                getAllTestBookings();
+            }
+        });
+    });
+
+    // Admin-Only Edit Patient Information
+    $(document).on("click", ".admin-edit-patient-btn", function (e) {
+        e.preventDefault();
+        if (typeof userRole === "undefined" || userRole !== "admin") return;
+        const bookingId = $(this).data("id");
+        const bk = window.bookingsMap[bookingId];
+        if (!bk) {
+            showToastMessage("error", "Booking data not found.");
+            return;
+        }
+
+        const providers = Object.values(window.referredProvidersMap || {});
+        const doctors = providers.filter(p => p.is_doctor || p.type === true);
+        const nonDoctors = providers.filter(p => !p.is_doctor && p.type !== true);
+
+        const escAttr = (v) => String(v == null ? "" : v)
+            .replace(/&/g, "&amp;")
+            .replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+
+        let drOpts = '<option value="">-- Self / No Doctor --</option>';
+        doctors.forEach(d => {
+            const sel = String(bk.referred_dr_id || "") === String(d.id) ? "selected" : "";
+            drOpts += `<option value="${d.id}" ${sel}>${escAttr(d.name)}</option>`;
+        });
+
+        let nonDrOpts = '<option value="">-- None --</option>';
+        nonDoctors.forEach(d => {
+            const sel = String(bk.referred_non_dr_id || "") === String(d.id) ? "selected" : "";
+            nonDrOpts += `<option value="${d.id}" ${sel}>${escAttr(d.name)}</option>`;
+        });
+
+        const ageUnit = bk.age_unit || "Years";
+        const gender = bk.gender || "Male";
+
+        Swal.fire({
+            title: `<span class="text-primary"><i class="bi bi-pencil-square me-1"></i>Edit Patient Info (#${escAttr(bk.display_booking_id || bk.booking_id)})</span>`,
+            width: 540,
+            html: `
+                <div class="text-start small">
+                    <div class="row g-2">
+                        <div class="col-12">
+                            <label class="form-label fw-bold mb-1">Patient Name <span class="text-danger">*</span></label>
+                            <input type="text" id="swalEditPatName" class="form-control form-control-sm" value="${escAttr(bk.patient_name || "")}" maxlength="225">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold mb-1">Contact No. <span class="text-danger">*</span></label>
+                            <input type="text" id="swalEditPatContact" class="form-control form-control-sm" value="${escAttr(bk.contact_no || "")}" maxlength="15">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold mb-1">Gender <span class="text-danger">*</span></label>
+                            <select id="swalEditPatGender" class="form-select form-select-sm">
+                                <option value="Male" ${gender === "Male" ? "selected" : ""}>Male</option>
+                                <option value="Female" ${gender === "Female" ? "selected" : ""}>Female</option>
+                                <option value="Other" ${gender === "Other" ? "selected" : ""}>Other</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold mb-1">Age</label>
+                            <input type="number" id="swalEditPatAge" class="form-control form-control-sm" min="0" max="150" value="${escAttr(bk.age != null ? bk.age : "")}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold mb-1">Age Unit</label>
+                            <select id="swalEditPatAgeUnit" class="form-select form-select-sm">
+                                <option value="Years" ${ageUnit === "Years" ? "selected" : ""}>Years</option>
+                                <option value="Months" ${ageUnit === "Months" ? "selected" : ""}>Months</option>
+                                <option value="Days" ${ageUnit === "Days" ? "selected" : ""}>Days</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold mb-1">Referring Doctor</label>
+                            <select id="swalEditPatDr" class="form-select form-select-sm">${drOpts}</select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold mb-1">Non-Doctor / Agent</label>
+                            <select id="swalEditPatNonDr" class="form-select form-select-sm">${nonDrOpts}</select>
+                        </div>
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: "#0d6efd",
+            confirmButtonText: '<i class="bi bi-check2-circle me-1"></i>Save Changes',
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                const patient_name = (document.getElementById("swalEditPatName").value || "").trim();
+                const contact_no = (document.getElementById("swalEditPatContact").value || "").trim();
+                const genderVal = document.getElementById("swalEditPatGender").value;
+                const age = document.getElementById("swalEditPatAge").value;
+                const age_unit = document.getElementById("swalEditPatAgeUnit").value;
+                const referred_dr = document.getElementById("swalEditPatDr").value;
+                const referred_non_dr = document.getElementById("swalEditPatNonDr").value;
+
+                if (!patient_name) {
+                    Swal.showValidationMessage("Patient name is required.");
+                    return false;
+                }
+                if (!contact_no) {
+                    Swal.showValidationMessage("Contact number is required.");
+                    return false;
+                }
+
+                return axios.post(`${baseUrl}/booking/api/admin/edit-patient/${bookingId}`, {
+                    patient_name,
+                    contact_no,
+                    gender: genderVal,
+                    age,
+                    age_unit,
+                    referred_dr: referred_dr || null,
+                    referred_non_dr: referred_non_dr || null
+                })
+                .then(res => res.data)
+                .catch(err => {
+                    Swal.showValidationMessage(err.response?.data?.error || "Failed to update patient info.");
+                });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then((res) => {
+            if (res.isConfirmed && res.value) {
+                showToastMessage("success", res.value.message || "Patient info updated.");
+                getAllTestBookings();
             }
         });
     });
@@ -902,8 +1143,8 @@ function renderTestBookingsTable() {
         : "desc";
 
     data.sort((a, b) => {
-        const tsA = String(a.raw_create_at || "");
-        const tsB = String(b.raw_create_at || "");
+        const tsA = String(a.effective_sort_ts || a.raw_create_at || "");
+        const tsB = String(b.effective_sort_ts || b.raw_create_at || "");
         let cmp = tsA.localeCompare(tsB);
         if (cmp === 0) {
             const idA = Number(a.booking_id) || 0;
@@ -1158,6 +1399,20 @@ function renderTestBookingsTable() {
             transferPill = `<div class="mt-1"><span class="badge badge-transfer-out fw-bold shadow-sm px-2 py-1 text-wrap text-start" style="font-size:0.70rem;" title="Transferred out to ${t.to_branch_name || 'Partner Branch'}"><i class="bi bi-box-arrow-up-right me-1"></i>Transferred Out to ${t.to_branch_name || 'Partner Branch'}</span></div>`;
         } else if (isTrIn) {
             transferPill = `<div class="mt-1"><span class="badge badge-transfer-in fw-bold shadow-sm px-2 py-1 text-wrap text-start" style="font-size:0.70rem;" title="Transferred in from ${t.from_branch_name || 'Origin Branch'}"><i class="bi bi-box-arrow-in-right me-1"></i>Transferred In from ${t.from_branch_name || 'Origin Branch'}</span></div>`;
+        } else if (t.is_recalled_transfer) {
+            const recMetaParts = [];
+            if (t.recalled_by) recMetaParts.push(`By: ${t.recalled_by}`);
+            if (t.recalled_at) recMetaParts.push(t.recalled_at);
+            const recMetaLine = recMetaParts.length
+                ? `<div class="text-muted mt-1" style="font-size:0.66rem;">${recMetaParts.join(" &bull; ")}</div>`
+                : "";
+            const recReasonLine = t.recall_reason
+                ? `<div class="text-muted" style="font-size:0.65rem;">Reason: ${t.recall_reason}</div>`
+                : "";
+            transferPill = `<div class="mt-1"><span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle fw-semibold px-2 py-1 text-wrap text-start" style="font-size:0.68rem;" title="Transferred out and recalled back from ${t.recalled_from_branch_name || 'Partner Branch'}"><i class="bi bi-arrow-return-left me-1"></i>Recalled from ${t.recalled_from_branch_name || 'Partner Branch'}</span>${recMetaLine}${recReasonLine}</div>`;
+        }
+        if (t.is_prior_day_queued) {
+            transferPill += `<div class="mt-1"><span class="badge bg-info-subtle text-info-emphasis border border-info-subtle fw-semibold px-2 py-1" style="font-size:0.67rem;" title="Booked on ${t.date_formatted || ''}; queued/done in this period"><i class="bi bi-calendar-check me-1"></i>Queued Today (Paid ${t.date_formatted || 'Earlier'})</span></div>`;
         }
 
         let docAssignBadge = "";
@@ -1191,6 +1446,10 @@ function renderTestBookingsTable() {
 
         const filmHistoryBtnHtml = `<button class="btn btn-action shadow-sm film-history-btn" style="color:#6f42c1;" data-id="${t.booking_id}" title="Film Issue &amp; Received History (Synced Across Branches)"><i class="bi bi-film"></i></button>`;
 
+        const adminEditPatientBtnHtml = (typeof userRole !== "undefined" && userRole === "admin")
+            ? `<button class="btn btn-action shadow-sm admin-edit-patient-btn" style="color:#0d6efd; border-color:#93c5fd;" data-id="${t.booking_id}" title="Admin Only: Edit Patient Information (Name, Contact, Age, Gender, Referral)"><i class="bi bi-pencil-square"></i></button>`
+            : ``;
+
         const adminDeleteBtnHtml = (typeof userRole !== "undefined" && userRole === "admin")
             ? `<button class="btn btn-action shadow-sm admin-delete-booking" style="color:#b91c1c; border-color:#fca5a5;" data-id="${t.booking_id}" title="Admin Permanent Delete (Quietly removes booking, cash, dues &amp; referral cut — no refund expense)"><i class="bi bi-trash3-fill"></i></button>`
             : ``;
@@ -1207,15 +1466,18 @@ function renderTestBookingsTable() {
             actions = `
             <div class="action-grid">
                 ${commonColorfulActions}
+                <button class="btn btn-action text-primary shadow-sm recall-transfer-btn" data-id="${t.booking_id}" data-dir="recall" title="Recall Transfer Back to This Branch"><i class="bi bi-arrow-return-left"></i></button>
                 ${refundBtnHtml}
                 <a href="${baseUrl}/booking/transfers" class="btn btn-action text-secondary shadow-sm" title="View Transfer History"><i class="bi bi-clock-history"></i></a>
                 ${filmHistoryBtnHtml}
+                ${adminEditPatientBtnHtml}
                 ${adminDeleteBtnHtml}
             </div>`;
         } else {
             let transferBtnHtml = (!isTrIn)
                 ? `<a href="${baseUrl}/booking/transfer/${t.booking_id}" class="btn btn-action text-info shadow-sm" title="Transfer to Another Branch"><i class="bi bi-arrow-left-right"></i></a>`
-                : `<a href="${baseUrl}/booking/transfers" class="btn btn-action text-secondary shadow-sm" title="View Transfer History"><i class="bi bi-clock-history"></i></a>`;
+                : `<button class="btn btn-action text-warning shadow-sm recall-transfer-btn" data-id="${t.booking_id}" data-dir="sendback" title="Send Back to Origin Branch"><i class="bi bi-arrow-return-left"></i></button>
+                   <a href="${baseUrl}/booking/transfers" class="btn btn-action text-secondary shadow-sm" title="View Transfer History"><i class="bi bi-clock-history"></i></a>`;
 
             let convertToNormalBtnHtml = (t.is_appointment && !isTrIn)
                 ? `<button class="btn btn-action text-success shadow-sm convert-appointment" data-id="${t.booking_id}" title="Confirm Appointment"><i class="bi bi-calendar2-check"></i></button>`
@@ -1234,6 +1496,7 @@ function renderTestBookingsTable() {
                 ${transferBtnHtml}
                 ${refundBtnHtml}
                 ${filmHistoryBtnHtml}
+                ${adminEditPatientBtnHtml}
                 ${adminDeleteBtnHtml}
             </div>`;
         }
@@ -1406,6 +1669,7 @@ function renderTestBookingsTable() {
             paidCol = `<div class="text-end tabular-nums">
                 <div class="fw-bold text-success">Rs. ${paidVal.toLocaleString()}</div>
                 ${paidVal > 0 ? `<div>${renderPayMethodBadge(t.payment_type || "Cash")}</div>` : ""}
+                ${(paidVal > 0 && (t.is_recalled_transfer || t.is_prior_day_queued) && t.date_formatted) ? `<div class="text-muted mt-1" style="font-size:0.65rem;">Paid: ${t.date_formatted}</div>` : ""}
             </div>`;
             if (dueVal > 0) {
                 dueCol = `<div class="text-end tabular-nums">
@@ -1423,7 +1687,7 @@ function renderTestBookingsTable() {
 
         const isTechAttended = Boolean(t.tech_attended || t.tech_work_status === "Attended" || t.tech_work_status === "Done");
         const techDriveBookingId = (isTrOut && t.transferred_to_booking_id) ? t.transferred_to_booking_id : t.booking_id;
-        const techStatusCapsule = `<div><a href="${baseUrl}/booking/view/technician-drive?booking_id=${techDriveBookingId}" target="_blank" class="tech-status-capsule ${isTechAttended ? 'is-attended' : 'is-waiting'}" title="Open ${escR(t.patient_name)}'s docket in Technician Drive"><i class="bi ${isTechAttended ? 'bi-check-circle-fill' : 'bi-clock-fill'}"></i>${isTechAttended ? 'Attended' : 'Waiting'}</a></div>`;
+        const techStatusCapsule = `<div><a href="${baseUrl}/booking/view/technician-drive?booking_id=${techDriveBookingId}" target="_blank" rel="opener" class="tech-status-capsule ${isTechAttended ? 'is-attended' : 'is-waiting'}" title="Open ${escR(t.patient_name)}'s docket in Technician Drive"><i class="bi ${isTechAttended ? 'bi-check-circle-fill' : 'bi-clock-fill'}"></i>${isTechAttended ? 'Attended' : 'Waiting'}</a></div>`;
 
         rowsToAdd.push([
             chkHtml,
@@ -1599,15 +1863,53 @@ function rebindTableEvents() {
             : (booking.is_transferred_out ? (booking.from_branch_name || "Current Branch") : (booking.to_branch_name || "Current Branch"));
         $("#issueShareBranchLabel").text(branchName);
 
-        let providerId = "";
-        if (booking.referral_share && booking.referral_share.referred_id) {
-            providerId = booking.referral_share.referred_id;
-        } else if (booking.give_share_to) {
-            providerId = booking.give_share_to;
-        } else if (booking.referred_dr_id) {
-            providerId = booking.referred_dr_id;
+        const isStaffUser = (typeof userRole !== "undefined" && String(userRole).toLowerCase() === "staff");
+        if (isStaffUser) {
+            $("#adminShareProviderWrap").addClass("d-none");
+            $("#staffShareRecipientWrap").removeClass("d-none");
+
+            const drId = booking.referred_dr_id ? String(booking.referred_dr_id) : "";
+            const drName = booking.referred_dr || "No Referring Doctor";
+            $("#staffLockedDoctorId").val(drId);
+            $("#staffLockedDoctorName").text(drName);
+            $("#btnShareModeDr").prop("disabled", !drId);
+
+            // Original non-doctor: prefer referred_non_dr_id, else existing non-dr share/give_share_to
+            let origNonDrId = booking.referred_non_dr_id ? String(booking.referred_non_dr_id) : "";
+            if (!origNonDrId && booking.give_share_to && window.referredProvidersMap) {
+                const p = window.referredProvidersMap[booking.give_share_to];
+                if (p && !p.is_doctor && p.type !== true) origNonDrId = String(booking.give_share_to);
+            }
+            if (!origNonDrId && booking.referral_share && booking.referral_share.referred_id && window.referredProvidersMap) {
+                const p = window.referredProvidersMap[booking.referral_share.referred_id];
+                if (p && !p.is_doctor && p.type !== true) origNonDrId = String(booking.referral_share.referred_id);
+            }
+            $("#staffNonDrSelect").val(origNonDrId || "");
+
+            // Default to Non-Dr if no Dr on booking OR existing share/give_share_to is Non-Dr
+            let defaultToNonDr = !drId;
+            if (!defaultToNonDr && window.referredProvidersMap) {
+                const activeId = (booking.referral_share && booking.referral_share.referred_id) || booking.give_share_to;
+                const activeProv = activeId ? window.referredProvidersMap[activeId] : null;
+                if (activeProv && !activeProv.is_doctor && activeProv.type !== true) {
+                    defaultToNonDr = true;
+                }
+            }
+            setStaffShareMode(defaultToNonDr ? "nondr" : "dr");
+        } else {
+            $("#staffShareRecipientWrap").addClass("d-none");
+            $("#adminShareProviderWrap").removeClass("d-none");
+
+            let providerId = "";
+            if (booking.referral_share && booking.referral_share.referred_id) {
+                providerId = booking.referral_share.referred_id;
+            } else if (booking.give_share_to) {
+                providerId = booking.give_share_to;
+            } else if (booking.referred_dr_id) {
+                providerId = booking.referred_dr_id;
+            }
+            $("#issueShareProviderSelect").val(providerId || "").trigger("change");
         }
-        $("#issueShareProviderSelect").val(providerId || "").trigger("change");
 
         let suggestedAmount = 500;
         if (booking.referral_share && booking.referral_share.share_amount) {
@@ -1790,6 +2092,10 @@ function loadShareProviders() {
             if ($issueSelect.length) {
                 $issueSelect.empty().append('<option value="">-- Select Provider --</option>');
             }
+            let $staffNonDrSelect = $("#staffNonDrSelect");
+            if ($staffNonDrSelect.length) {
+                $staffNonDrSelect.empty().append('<option value="">-- Select Non-Doctor / Agent --</option>');
+            }
 
             let doctors = data.filter(d => d.is_doctor || d.type === true);
             let others = data.filter(d => !d.is_doctor && d.type !== true);
@@ -1810,6 +2116,9 @@ function loadShareProviders() {
                 others.forEach(d => { 
                     $g1.append(`<option value="${d.id}">${d.name}</option>`); 
                     $g2.append(`<option value="${d.id}">${d.name}</option>`); 
+                    if ($staffNonDrSelect.length) {
+                        $staffNonDrSelect.append(`<option value="${d.id}">${d.name}</option>`);
+                    }
                 });
                 $select.append($g1);
                 if ($issueSelect.length) $issueSelect.append($g2);
@@ -2661,6 +2970,7 @@ $(document).on('click', '.btn-toggle-refund-details, .btn-toggle-refund-row', fu
             else if (isAppt) apptCount++;
             else normalCount++;
 
+            const isPriorDayQueued = Boolean(b.is_prior_day_queued);
             const origCash = Number(b.origin_cash_held ?? b.transferred_cash_held ?? 0);
             const destCash = Number(b.dest_cash_collected ?? 0);
             const paidVal = (isTrOut || isTrIn)
@@ -2670,14 +2980,16 @@ $(document).on('click', '.btn-toggle-refund-details, .btn-toggle-refund-row', fu
                 ? Number(b.destination_due || 0)
                 : Number(b.due_amount || b.balance || 0);
 
-            grandTotal += totalVal;
-            grandDiscount += discAmt;
-            grandNet += netVal;
-            grandPaid += paidVal;
+            if (!isPriorDayQueued) {
+                grandTotal += totalVal;
+                grandDiscount += discAmt;
+                grandNet += netVal;
+                grandPaid += paidVal;
+                localRowCashFallback += Number(b.local_cash_paid || 0);
+                localRowOnlineFallback += Number(b.local_online_paid || 0);
+            }
             grandDue += dueVal;
 
-            localRowCashFallback += Number(b.local_cash_paid || 0);
-            localRowOnlineFallback += Number(b.local_online_paid || 0);
             if (isTrIn && origCash > 0) {
                 heldAtPartnerTotal += origCash;
                 heldAtPartnerCases++;
@@ -2693,6 +3005,8 @@ $(document).on('click', '.btn-toggle-refund-details, .btn-toggle-refund-row', fu
                 bookingIdLabel += origId ? `\n[Tr. In <- #${origId}]` : `\n[Tr. In]`;
             } else if (isAppt) {
                 bookingIdLabel += `\n[Appointment]`;
+            } else if (b.is_recalled_transfer) {
+                bookingIdLabel += `\n[Recalled]`;
             }
 
             // Tests, Films & Clinical Doctor Status
@@ -2711,14 +3025,23 @@ $(document).on('click', '.btn-toggle-refund-details, .btn-toggle-refund-row', fu
             }
             const routeLine = isTrOut
                 ? `Handoff: ${curBrPdf} -> ${toBrPdf}`
-                : (isTrIn ? `Handoff: ${fromBrPdf} -> ${curBrPdf}` : "");
-            const testsColTxt = [testLines.join("\n"), clinicalLine, routeLine].filter(Boolean).join("\n");
+                : (isTrIn
+                    ? `Handoff: ${fromBrPdf} -> ${curBrPdf}`
+                    : (b.is_recalled_transfer
+                        ? `Recalled from ${safeAscii(b.recalled_from_branch_name || "Partner")}${b.recalled_by ? ` by ${safeAscii(b.recalled_by)}` : ""}${b.recalled_at ? ` (${safeAscii(b.recalled_at)})` : ""}${b.recall_reason ? `\nReason: ${safeAscii(b.recall_reason)}` : ""}`
+                        : ""));
+            const priorDayLine = isPriorDayQueued ? `Queued Today (Booked ${safeAscii(b.date_formatted || "-")})` : "";
+            const testsColTxt = [testLines.join("\n"), clinicalLine, routeLine, priorDayLine].filter(Boolean).join("\n");
 
             // Paid (with Method + Transfer Branch Split)
             const payMethod = safeAscii(b.payment_type || b.origin_payment_type || "Cash");
             const origTag = b.origin_payment_type ? ` (${safeAscii(b.origin_payment_type)})` : "";
             const destTag = b.dest_payment_type ? ` (${safeAscii(b.dest_payment_type)})` : "";
-            let paidText = paidVal > 0 ? `${fmtRs(paidVal)}\n(${payMethod})` : "Rs. 0";
+            let paidText = paidVal > 0
+                ? ((b.is_recalled_transfer || isPriorDayQueued)
+                    ? `${fmtRs(paidVal)}\n(${payMethod})\nPaid: ${safeAscii(b.date_formatted || "-")}`
+                    : `${fmtRs(paidVal)}\n(${payMethod})`)
+                : "Rs. 0";
 
             if (isTrOut) {
                 if (origCash > 0 && destCash > 0) {

@@ -363,6 +363,68 @@
   }
   .cmd-inline-link:hover { text-decoration: underline; }
 
+  .cmd-exp-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid var(--cmd-border);
+    background: var(--cmd-bg-soft, #f1f5f9);
+    font-size: 0.65rem;
+    font-weight: 700;
+  }
+  .cmd-exp-toggle button {
+    border: none;
+    background: transparent;
+    color: var(--cmd-ink-muted);
+    padding: 1px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    line-height: 1.3;
+  }
+  .cmd-exp-toggle button.active {
+    background: var(--cmd-accent);
+    color: #fff;
+  }
+
+  .cmd-appr-preview {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .cmd-appr-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.68rem;
+    line-height: 1.25;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.04);
+    color: var(--cmd-ink-secondary);
+    text-decoration: none;
+  }
+  .cmd-appr-item:hover {
+    background: rgba(37, 99, 235, 0.09);
+    color: var(--cmd-ink);
+  }
+  .cmd-appr-tag {
+    font-size: 0.60rem;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .cmd-appr-tag.is-refund { background: #fee2e2; color: #b91c1c; }
+  .cmd-appr-tag.is-inventory { background: #fef3c7; color: #b45309; }
+  .cmd-appr-tag.is-settlement { background: #e0f2fe; color: #0369a1; }
+  .cmd-appr-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .cmd-appr-meta { font-weight: 700; color: var(--cmd-ink); flex-shrink: 0; }
+
   /* ── Live Operational Telemetry Strip (Frosted Glass) ── */
   .cmd-telemetry-strip {
     display: grid;
@@ -998,6 +1060,7 @@
         <a href="{{ url_for('admin.view_approvals') }}" class="cmd-inline-link">Review <i class="bi bi-arrow-right"></i></a>
       </div>
       <div class="cmd-tele-sub" id="teleApprSub">Refunds · Inventory · Settlements</div>
+      <div class="cmd-appr-preview" id="teleApprPreview"></div>
     </div>
 
     <div class="cmd-tele-cell">
@@ -1007,7 +1070,10 @@
       </div>
       <div class="cmd-tele-main">
         <span class="cmd-tele-val" id="teleTechVal">—</span>
-        <span class="cmd-tele-sub" id="teleTechWait">Waiting: —</span>
+        <span class="d-inline-flex align-items-center gap-2">
+          <span class="cmd-tele-sub" id="teleTechWait">Waiting: —</span>
+          <a href="{{ url_for('booking.view_technician_drive') }}" class="cmd-inline-link">View <i class="bi bi-arrow-right"></i></a>
+        </span>
       </div>
       <div class="cmd-progress-rail"><div class="cmd-progress-fill" id="teleTechBar" style="width:0%;"></div></div>
     </div>
@@ -1287,6 +1353,8 @@
     }
   }
 
+  var expenseCardMode = 'month';
+
   function renderStatCards(d) {
     var colDeltaHtml = '<span class="cmd-delta cmd-delta-neutral">No prior day</span>';
     if (d.collection_delta_pct !== null && d.collection_delta_pct !== undefined) {
@@ -1312,11 +1380,18 @@
       ? '<span class="cmd-delta cmd-delta-down">' + dueCnt + ' open case' + (dueCnt === 1 ? '' : 's') + '</span>'
       : '<span class="cmd-delta cmd-delta-up">All settled</span>';
 
-    var expRatio = Number(d.expense_ratio_pct || 0);
-    var expDeltaHtml = '<span class="cmd-delta ' + (expRatio > 50 ? 'cmd-delta-warn' : 'cmd-delta-neutral') + '">' + expRatio.toFixed(1) + '% of MTD rev</span>';
+    var isTodayExp = (expenseCardMode === 'today');
+    var expVal = isTodayExp ? Number(d.todays_expenses || 0) : Number(d.month_expenses || 0);
+    var expRatio = isTodayExp ? Number(d.today_expense_ratio_pct || 0) : Number(d.expense_ratio_pct || 0);
+    var expDeltaHtml = '<span class="cmd-delta ' + (expRatio > 50 ? 'cmd-delta-warn' : 'cmd-delta-neutral') + '">' + expRatio.toFixed(1) + '% of ' + (isTodayExp ? 'today' : 'MTD') + ' rev</span>';
 
-    var netCash = Number(d.month_net_cash || 0);
+    var netCash = isTodayExp ? Number(d.today_net_cash || 0) : Number(d.month_net_cash || 0);
     var netColor = netCash >= 0 ? 'var(--cmd-emerald)' : 'var(--cmd-crimson)';
+
+    var expToggleHtml = '<span class="cmd-exp-toggle" role="group" aria-label="Expense Period">' +
+      '<button type="button" class="' + (isTodayExp ? 'active' : '') + '" data-exp-mode="today">Today</button>' +
+      '<button type="button" class="' + (!isTodayExp ? 'active' : '') + '" data-exp-mode="month">Month</button>' +
+    '</span>';
 
     var cards = [
       {
@@ -1326,8 +1401,8 @@
         delta: colDeltaHtml,
         accent: 'var(--cmd-accent)',
         icon: 'bi-cash-stack',
-        footLeft: 'MTD: <strong>' + fmtMoney(d.month_collection, 0) + '</strong>',
-        footRight: 'Avg: <strong>' + fmtMoney(d.avg_ticket_today, 0) + '</strong>'
+        footLeft: 'MTD: <strong>' + fmtMoney(d.month_collection, 0) + '</strong> · Avg: <strong>' + fmtMoney(d.avg_ticket_today, 0) + '</strong>',
+        footRight: '<a href="{{ url_for('admin.view_financials') }}" class="cmd-inline-link">View <i class="bi bi-arrow-right"></i></a>'
       },
       {
         idx: '02',
@@ -1336,8 +1411,8 @@
         delta: bkDeltaHtml,
         accent: 'var(--cmd-emerald)',
         icon: 'bi-clipboard2-pulse',
-        footLeft: 'MTD Cases: <strong>' + Number(d.month_bookings_count || 0).toLocaleString() + '</strong>',
-        footRight: 'Appts Today: <strong>' + Number(d.today_appointments || 0) + '</strong>'
+        footLeft: 'MTD: <strong>' + Number(d.month_bookings_count || 0).toLocaleString() + '</strong> · Appts: <strong>' + Number(d.today_appointments || 0) + '</strong>',
+        footRight: '<a href="{{ url_for('booking.view_view_booking') }}" class="cmd-inline-link">View <i class="bi bi-arrow-right"></i></a>'
       },
       {
         idx: '03',
@@ -1351,13 +1426,14 @@
       },
       {
         idx: '04',
-        label: "This Month's Expenses",
-        value: fmtMoney(d.month_expenses, 0),
+        label: isTodayExp ? "Today's Expenses" : "This Month's Expenses",
+        headExtra: expToggleHtml,
+        value: fmtMoney(expVal, 0),
         delta: expDeltaHtml,
         accent: 'var(--cmd-ochre)',
         icon: 'bi-receipt-cutoff',
-        footLeft: 'MTD Net Cash',
-        footRight: '<strong style="color:' + netColor + ';">' + fmtMoney(netCash, 0) + '</strong>'
+        footLeft: (isTodayExp ? 'Today Net: ' : 'MTD Net: ') + '<strong style="color:' + netColor + ';">' + fmtMoney(netCash, 0) + '</strong>',
+        footRight: '<a href="{{ url_for('transactions.view_expenses') }}" class="cmd-inline-link">View <i class="bi bi-arrow-right"></i></a>'
       }
     ];
 
@@ -1367,7 +1443,10 @@
         '<div>' +
           '<div class="cmd-kpi-head">' +
             '<span class="cmd-kpi-label"><span class="cmd-kpi-index">' + c.idx + '</span>' + c.label + '</span>' +
-            '<span class="cmd-kpi-icon"><i class="bi ' + c.icon + '"></i></span>' +
+            '<span class="d-inline-flex align-items-center gap-1">' +
+              (c.headExtra || '') +
+              '<span class="cmd-kpi-icon"><i class="bi ' + c.icon + '"></i></span>' +
+            '</span>' +
           '</div>' +
           '<div class="cmd-kpi-value-row">' +
             '<div class="cmd-kpi-value">' + c.value + '</div>' +
@@ -1380,6 +1459,16 @@
         '</div>' +
       '</div>';
     }).join('');
+
+    row.querySelectorAll('.cmd-exp-toggle button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mode = btn.getAttribute('data-exp-mode');
+        if (mode && mode !== expenseCardMode) {
+          expenseCardMode = mode;
+          if (lastPayload) renderStatCards(lastPayload);
+        }
+      });
+    });
   }
 
   function renderTelemetryStrip(d) {
@@ -1412,6 +1501,32 @@
       (appr.refund_requests || 0) + ' Refunds · ' +
       (appr.inventory_out || 0) + ' Inventory · ' +
       (appr.settlements || 0) + ' Settlements';
+
+    var apprPreviewEl = document.getElementById('teleApprPreview');
+    if (apprPreviewEl) {
+      var prevItems = Array.isArray(appr.items) ? appr.items : [];
+      if (!prevItems.length) {
+        apprPreviewEl.innerHTML = '';
+      } else {
+        var tagCls = function (t) {
+          var low = String(t || '').toLowerCase();
+          if (low === 'refund') return 'is-refund';
+          if (low === 'inventory') return 'is-inventory';
+          return 'is-settlement';
+        };
+        var itemsHtml = prevItems.map(function (it) {
+          return '<a href="/admin/approvals" class="cmd-appr-item" title="' + esc((it.type || '') + ': ' + (it.label || '')) + '">' +
+            '<span class="cmd-appr-tag ' + tagCls(it.type) + '">' + esc(it.type || '') + '</span>' +
+            '<span class="cmd-appr-lbl">' + esc(it.label || '') + '</span>' +
+            '<span class="cmd-appr-meta">' + esc(it.meta || '') + '</span>' +
+          '</a>';
+        }).join('');
+        if (apprTotal > prevItems.length) {
+          itemsHtml += '<div class="text-muted" style="font-size:0.65rem;padding-left:2px;">+' + (apprTotal - prevItems.length) + ' more pending</div>';
+        }
+        apprPreviewEl.innerHTML = itemsHtml;
+      }
+    }
 
     // 3. Technician Queue
     var tq = d.tech_queue || { attended: 0, waiting: 0, total: 0 };

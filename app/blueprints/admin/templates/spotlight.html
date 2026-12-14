@@ -505,6 +505,7 @@
             <th>Branch</th>
             <th>Staff On Duty / Shifts</th>
             <th class="text-center">Patients</th>
+            <th class="text-center">Transfers (In / Out)</th>
             <th class="text-end">Collected</th>
             <th class="text-end">Expenses</th>
             <th class="text-end">Net Cash</th>
@@ -580,6 +581,36 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Inter-Branch Transfers Summary & Accountability (ALWAYS VISIBLE) -->
+  <div class="sp-card sp-panel" id="spTransfersPanel">
+    <div class="sp-panel-head">
+      <div>
+        <h2 class="sp-panel-title">Inter-Branch Transfers</h2>
+        <div class="sp-sub">Transfers In/Out, held cash/online split, who booked, who transferred, and 2nd branch handler</div>
+      </div>
+      <div class="d-flex flex-wrap gap-1" id="spTrSummaryPills"></div>
+    </div>
+    <div class="table-responsive">
+      <table class="sp-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Case &amp; Patient</th>
+            <th>Route</th>
+            <th class="text-end">Held Amount</th>
+            <th>Booked By</th>
+            <th>Transferred By</th>
+            <th>2nd Branch Handler</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody id="spTransfersTbody">
+          <tr><td colspan="8" class="sp-empty">Loading transfers…</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 

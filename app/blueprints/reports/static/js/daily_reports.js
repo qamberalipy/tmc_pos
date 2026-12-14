@@ -84,10 +84,9 @@ $(document).ready(function () {
         fetchStaffShifts();
     });
 
-    // 1. Day Closing Sheet
+    // 1. Day Closing Sheet (always full lab day, independent of staff filter)
     $("#btnDaySheet").on("click", function () {
         let date = $("#report_date").val();
-        let userId = $("#staff_selector").val();
 
         if (!date) {
             showToast('warning', 'Please select a date.');
@@ -95,9 +94,6 @@ $(document).ready(function () {
         }
 
         let url = `/reports/day-sheet?date=${encodeURIComponent(date)}`;
-        if (userId) {
-            url += `&user_id=${encodeURIComponent(userId)}`;
-        }
         window.open(url, '_blank');
     });
 

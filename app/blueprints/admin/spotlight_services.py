@@ -389,6 +389,9 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
             SELECT
                 branch_id,
                 COUNT(*) FILTER (WHERE is_transferred_out IS FALSE OR is_transferred_out IS NULL) AS bookings,
+                COUNT(*) FILTER (WHERE is_transferred_in IS TRUE) AS transfers_in,
+                COUNT(*) FILTER (WHERE is_transferred_out IS TRUE) AS transfers_out,
+                COALESCE(SUM(transferred_cash_held) FILTER (WHERE is_transferred_out IS TRUE), 0)::float AS cash_held_out,
                 COALESCE(SUM(due_amount) FILTER (WHERE due_amount > 0 AND (is_transferred_out IS FALSE OR is_transferred_out IS NULL)), 0)::float AS new_dues,
                 COUNT(*) FILTER (WHERE (is_transferred_out IS FALSE OR is_transferred_out IS NULL) AND (is_appointment IS FALSE OR is_appointment IS NULL) AND COALESCE(tech_work_status, '') IN ('Done', 'Attended')) AS tech_attended,
                 COUNT(*) FILTER (WHERE (is_transferred_out IS FALSE OR is_transferred_out IS NULL) AND (is_appointment IS FALSE OR is_appointment IS NULL) AND COALESCE(tech_work_status, '') NOT IN ('Done', 'Attended')) AS tech_waiting
@@ -460,7 +463,10 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
                 'films_balance', COALESCE(bfb.films_balance, 0),
                 'active_shifts', COALESCE(bs.active_shifts, 0),
                 'tech_attended', COALESCE(bb.tech_attended, 0),
-                'tech_waiting', COALESCE(bb.tech_waiting, 0)
+                'tech_waiting', COALESCE(bb.tech_waiting, 0),
+                'transfers_in', COALESCE(bb.transfers_in, 0),
+                'transfers_out', COALESCE(bb.transfers_out, 0),
+                'cash_held_out', COALESCE(bb.cash_held_out, 0)::float
             ) ORDER BY ab.id), '[]'::json) AS arr
             FROM active_branches ab
             LEFT JOIN br_bk bb ON bb.branch_id = ab.id
@@ -599,13 +605,25 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
                     COALESCE(fb.branch_name, 'Branch #' || tl.from_branch_id::text) AS from_branch,
                     COALESCE(tb.branch_name, 'Branch #' || tl.to_branch_id::text) AS to_branch,
                     COALESCE(tl.transferred_cash_held, 0)::float AS cash_held,
+                    COALESCE(obk.payment_type::text, nbk.payment_type::text, 'Cash') AS payment_type,
                     COALESCE(tl.reason, '') AS reason,
+                    COALESCE(ubk.name, '—') AS booked_by,
                     COALESCE(u.name, 'Staff') AS transferred_by,
+                    CASE
+                        WHEN udst.name IS NOT NULL THEN udst.name
+                        WHEN nbk.id IS NULL THEN 'Recalled / Removed'
+                        WHEN nbk.is_queued IS FALSE THEN 'Pending Queue'
+                        ELSE 'Queued'
+                    END AS received_by,
                     tl.transferred_at AS transferred_at_iso
                 FROM booking_transfer_logs tl
                 LEFT JOIN branch fb ON fb.id = tl.from_branch_id
                 LEFT JOIN branch tb ON tb.id = tl.to_branch_id
                 LEFT JOIN "user" u ON u.id = tl.transferred_by_user_id
+                LEFT JOIN test_booking obk ON obk.id = tl.old_booking_id
+                LEFT JOIN test_booking nbk ON nbk.id = tl.new_booking_id
+                LEFT JOIN "user" ubk ON ubk.id = obk.create_by
+                LEFT JOIN "user" udst ON udst.id = COALESCE(nbk.queued_by, nbk.tech_done_by)
                 WHERE (:filter_branch = FALSE OR tl.from_branch_id = :branch_id OR tl.to_branch_id = :branch_id)
                   AND tl.transferred_at >= :start_utc AND tl.transferred_at <= :end_utc
                 ORDER BY tl.transferred_at DESC
@@ -848,8 +866,18 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
         })
 
     transfers_ledger = []
+    transfers_held_total = 0.0
+    transfers_held_cash = 0.0
+    transfers_held_online = 0.0
     for tr in (row["transfers_ledger_arr"] or []):
         dt = _parse_iso_dt(tr.get("transferred_at_iso"))
+        held_amt = float(tr.get("cash_held") or 0)
+        pay_type = str(tr.get("payment_type") or "Cash").strip()
+        transfers_held_total += held_amt
+        if "cash" in pay_type.lower():
+            transfers_held_cash += held_amt
+        else:
+            transfers_held_online += held_amt
         transfers_ledger.append({
             "id": tr.get("id"),
             "old_booking_id": tr.get("old_booking_id"),
@@ -857,9 +885,12 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
             "patient_name": tr.get("patient_name", ""),
             "from_branch": tr.get("from_branch", ""),
             "to_branch": tr.get("to_branch", ""),
-            "cash_held": float(tr.get("cash_held") or 0),
+            "cash_held": held_amt,
+            "payment_type": pay_type,
             "reason": tr.get("reason", ""),
+            "booked_by": tr.get("booked_by", "—"),
             "transferred_by": tr.get("transferred_by", "Staff"),
+            "received_by": tr.get("received_by", "—"),
             "time": to_local(dt, "%I:%M %p") if dt else "—",
         })
 
@@ -1102,6 +1133,9 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
             "appointments_count": int(row["appointments_count"] or 0),
             "transfers_in_count": int(row["transfers_in_count"] or 0),
             "transfers_out_count": int(row["transfers_out_count"] or 0),
+            "transfers_held_total": round(transfers_held_total, 2),
+            "transfers_held_cash": round(transfers_held_cash, 2),
+            "transfers_held_online": round(transfers_held_online, 2),
             "hourly": hourly,
             "categories": list(row["categories_arr"] or []),
             "tech_queue": {

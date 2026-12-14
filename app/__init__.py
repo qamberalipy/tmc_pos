@@ -54,8 +54,8 @@ def create_app():
                   'users.api_start_shift', 'users.api_end_shift', 'users.api_shift_status'}
         if request.endpoint in EXEMPT or (request.endpoint and request.endpoint.endswith('.static')):
             return
-        # Role-based exclusion: only fire for Staff portal roles
-        if session.get('user_role') != 'staff':
+        # Role-based exclusion: fire for Staff and Technician portal roles
+        if session.get('user_role') not in ('staff', 'techician'):
             return
         # Never serve the shift gate on admin-only routes; let admin_bp reject with 403.
         if request.blueprint == 'admin' and request.endpoint not in {

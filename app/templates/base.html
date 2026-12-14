@@ -36,10 +36,23 @@
     (function () {
       var nonce = {{ session_nonce|tojson }};
       var justLoggedIn = {{ session_just_logged_in|tojson }};
+      function getCookie(name) {
+        var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return m ? decodeURIComponent(m[1]) : null;
+      }
+      function setTabCookie(val) {
+        document.cookie = 'tmc_tab_nonce=' + encodeURIComponent(val) + '; path=/; SameSite=Lax';
+      }
       try {
         if (justLoggedIn) {
           sessionStorage.setItem('tmc_auth_nonce', nonce);
-        } else if (sessionStorage.getItem('tmc_auth_nonce') !== nonce) {
+          setTabCookie(nonce);
+        } else if (sessionStorage.getItem('tmc_auth_nonce') === nonce) {
+          if (getCookie('tmc_tab_nonce') !== nonce) setTabCookie(nonce);
+        } else if (getCookie('tmc_tab_nonce') === nonce) {
+          sessionStorage.setItem('tmc_auth_nonce', nonce);
+        } else {
+          document.cookie = 'tmc_tab_nonce=; path=/; Max-Age=0; SameSite=Lax';
           window.location.replace('/logout');
         }
       } catch (e) {}
@@ -63,10 +76,8 @@
     href="{{ url_for('static', filename='favicon/apple-touch-icon.png') }}" />
   <link rel="manifest" href="{{ url_for('static', filename='favicon/site.webmanifest') }}" />
   <title>TMC Diagnostic Center</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"
-    integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
-    integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/font/bootstrap-icons.css') }}">
   {% if session_user_role == 'admin' %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -75,7 +86,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10.1">
   <link rel="stylesheet" type="text/css"
     href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/css/toastr.min.css">
-  <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.5/dist/sweetalert2.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='vendor/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet">
 
   {% block stylesheets %}
   {% endblock %}
@@ -89,6 +100,129 @@
       #shiftTimerBadge { padding: 4px 6px !important; margin-right: 4px !important; }
       #btnStartShift, #btnEndShift { min-width: 34px; display: flex !important; align-items: center; justify-content: center; }
       .header-nav .nav-profile span { display: none !important; }
+    }
+
+    /* Glassmorphism Admin Branch Switcher */
+    .admin-glass-branch { position: relative; }
+    .admin-glass-branch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 195px;
+      padding: 5px 12px 5px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.58);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+      backdrop-filter: blur(14px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      color: #0f172a;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .admin-glass-branch-btn:hover,
+    .admin-glass-branch-btn[aria-expanded="true"] {
+      background: rgba(255, 255, 255, 0.82);
+      border-color: rgba(37, 99, 235, 0.42);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+    .admin-glass-branch-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(37, 99, 235, 0.12);
+      color: #2563eb;
+      font-size: 0.78rem;
+      flex-shrink: 0;
+    }
+    .admin-glass-branch-label {
+      flex: 1;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .admin-glass-branch-btn .glass-chevron {
+      font-size: 0.72rem;
+      color: #64748b;
+      transition: transform 0.18s ease;
+    }
+    .admin-glass-branch-btn[aria-expanded="true"] .glass-chevron {
+      transform: rotate(180deg);
+      color: #2563eb;
+    }
+    .admin-glass-branch-menu {
+      min-width: 230px;
+      padding: 6px;
+      margin-top: 8px !important;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.76);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .admin-glass-branch-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: #1e293b;
+      font-size: 0.81rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .admin-glass-branch-item:hover {
+      background: rgba(37, 99, 235, 0.10);
+      color: #1d4ed8;
+    }
+    .admin-glass-branch-item.is-active {
+      background: rgba(37, 99, 235, 0.14);
+      color: #1d4ed8;
+      font-weight: 700;
+    }
+    [data-bs-theme="dark"] .admin-glass-branch-btn {
+      background: rgba(15, 23, 42, 0.62);
+      border-color: rgba(255, 255, 255, 0.16);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      color: #f1f5f9;
+    }
+    [data-bs-theme="dark"] .admin-glass-branch-btn:hover,
+    [data-bs-theme="dark"] .admin-glass-branch-btn[aria-expanded="true"] {
+      background: rgba(30, 41, 59, 0.78);
+      border-color: rgba(96, 165, 250, 0.45);
+    }
+    [data-bs-theme="dark"] .admin-glass-branch-icon {
+      background: rgba(59, 130, 246, 0.22);
+      color: #60a5fa;
+    }
+    [data-bs-theme="dark"] .admin-glass-branch-menu {
+      background: rgba(15, 23, 42, 0.82);
+      border-color: rgba(255, 255, 255, 0.15);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    [data-bs-theme="dark"] .admin-glass-branch-item {
+      color: #e2e8f0;
+    }
+    [data-bs-theme="dark"] .admin-glass-branch-item:hover {
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+    }
+    [data-bs-theme="dark"] .admin-glass-branch-item.is-active {
+      background: rgba(59, 130, 246, 0.24);
+      color: #93c5fd;
     }
   </style>
 </head>
@@ -171,12 +305,14 @@
         {% endif %}
         {% if session.get('user_role') == 'admin' %}
         <li class="nav-item me-3">
-          <div class="input-group input-group-sm admin-branch-switcher">
-            <span class="input-group-text border-end-0">
-              <i class="bi bi-building"></i>
-            </span>
-            <select id="globalBranchSwitcher" class="form-select form-select-sm border-start-0"
-              style="min-width: 185px; font-weight: 500;">
+          <div class="dropdown admin-glass-branch">
+            <button type="button" id="glassBranchToggle" class="admin-glass-branch-btn" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Active Branch">
+              <span class="admin-glass-branch-icon"><i class="bi bi-building"></i></span>
+              <span class="admin-glass-branch-label" id="glassBranchLabel">Switch Branch...</span>
+              <i class="bi bi-chevron-down glass-chevron"></i>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end admin-glass-branch-menu" id="glassBranchMenu" aria-labelledby="glassBranchToggle"></div>
+            <select id="globalBranchSwitcher" class="d-none" aria-hidden="true">
               <option value="" disabled>Switch Branch...</option>
             </select>
           </div>
@@ -191,7 +327,7 @@
             <div id="liveDate" class="text-muted mt-1" style="font-size: 0.75rem; line-height: 1;">---</div>
           </div>
 
-          {% if session.get('user_role') == 'staff' %}
+          {% if session.get('user_role') in ('staff', 'techician') %}
           <div id="shiftUIContainer" class="d-flex align-items-center bg-light p-1 rounded border">
             <div id="shiftLoader" class="px-2 text-primary">
                 <span class="spinner-border spinner-border-sm" role="status"></span>
@@ -348,9 +484,7 @@
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"
     integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"
-    integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL"
-    crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
   <script>
     // Expose session variables to main.js - Matching your backend keys
@@ -376,8 +510,8 @@
 
   <script type="text/javascript"
     src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/js/toastr.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.5/dist/sweetalert2.all.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="{{ url_for('static', filename='vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/axios/axios.min.js') }}"></script>
   <script>
     (function () {
       var csrfMeta = document.querySelector('meta[name="csrf-token"]');

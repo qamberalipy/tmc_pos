@@ -544,7 +544,8 @@ def api_issue_booking_share(booking_id):
         user_id=user_id,
         branch_id=branch_id,
         provider_id=provider_id,
-        custom_description=custom_desc
+        custom_description=custom_desc,
+        actor_role=session.get("user_role")
     )
     return jsonify(result), status
 
@@ -565,6 +566,7 @@ def refund_booking_route(booking_id):
     reason = (data.get("reason") or "").strip()
     admin_password = (data.get("admin_password") or "").strip()
     admin_id = data.get("admin_id")
+    refund_method = (data.get("refund_method") or "Cash").strip()
 
     if not user_id:
         return jsonify({"error": "Unauthorized"}), 401
@@ -582,7 +584,8 @@ def refund_booking_route(booking_id):
             branch_id=branch_id,
             refund_reason=reason,
             admin_password=admin_password,
-            admin_id=admin_id
+            admin_id=admin_id,
+            refund_method=refund_method
         )
         if status == 200:
             result["mode"] = "instant"
@@ -596,7 +599,8 @@ def refund_booking_route(booking_id):
             user_id=user_id,
             branch_id=branch_id,
             reason=reason,
-            pin_mismatch=True
+            pin_mismatch=True,
+            refund_method=refund_method
         )
         if req_status == 201:
             req_res["mode"] = "remote_request"
@@ -613,7 +617,8 @@ def refund_booking_route(booking_id):
         booking_id=booking_id,
         user_id=user_id,
         branch_id=branch_id,
-        reason=reason
+        reason=reason,
+        refund_method=refund_method
     )
     if req_status == 201:
         req_res["mode"] = "remote_request"
@@ -665,6 +670,39 @@ def transfer_booking_rebook_route():
         reason=reason,
         due_amount=due_amount,
         assigned_to=assigned_to
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/recall-transfer/<int:booking_id>", methods=["POST"])
+@login_required
+def recall_transfer_route(booking_id):
+    user_id = session.get("user_id")
+    branch_id = session.get("branch_id")
+    data = request.get_json() or {}
+    reason = (data.get("reason") or "").strip()
+    if not reason:
+        return jsonify({"error": "Reason is required to recall or send back a transferred booking."}), 400
+
+    result, status = booking_services.recall_transferred_booking_service(
+        booking_id=booking_id,
+        reason=reason,
+        user_id=user_id,
+        acting_branch_id=branch_id
+    )
+    return jsonify(result), status
+
+
+@booking_bp.route("/api/admin/edit-patient/<int:booking_id>", methods=["POST"])
+@login_required
+def admin_edit_patient_route(booking_id):
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Admin access required."}), 403
+    data = request.get_json() or {}
+    result, status = booking_services.admin_edit_booking_patient_info_service(
+        booking_id=booking_id,
+        data=data,
+        admin_user_id=session.get("user_id")
     )
     return jsonify(result), status
 
@@ -993,6 +1031,7 @@ def create_refund_request_route(booking_id):
     branch_id = session.get("branch_id")
     data = request.get_json() or {}
     reason = (data.get("reason") or "").strip()
+    refund_method = (data.get("refund_method") or "Cash").strip()
     if not reason:
         return jsonify({"error": "Reason is required to request a refund."}), 400
 
@@ -1000,7 +1039,8 @@ def create_refund_request_route(booking_id):
         booking_id=booking_id,
         user_id=user_id,
         branch_id=branch_id,
-        reason=reason
+        reason=reason,
+        refund_method=refund_method
     )
     return jsonify(result), status
 

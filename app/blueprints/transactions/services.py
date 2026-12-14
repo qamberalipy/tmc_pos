@@ -139,6 +139,16 @@ def _is_overtime_head(expense_head_id):
     return bool(head and "overtime" in (head.name or "").lower())
 
 
+def _is_system_managed_expense_head(expense_head_id):
+    if not expense_head_id:
+        return False
+    head = db.session.get(Expense_head, int(expense_head_id))
+    if not head:
+        return False
+    hn = (head.name or "").strip().lower()
+    return any(k in hn for k in ("refund", "referred share", "referral share", "commission"))
+
+
 def get_branch_active_employees_for_advance(branch_id, user_role=None):
     """Returns active employees strictly belonging to the staff's current branch with transparent OT rates (base salary hidden from staff)."""
     try:
@@ -196,6 +206,8 @@ def create_expense(data):
 
         branch_id_int = int(data["Branch_id"])
         head_id_int = int(data["expense_head_id"])
+        if str(data.get("actor_role") or "").strip().lower() == "staff" and _is_system_managed_expense_head(head_id_int):
+            return {"error": "Refund and Referral Share expenses are system-managed and cannot be added manually by staff."}, 403
         employee_id_int = None
         emp_exp_type = None
         ot_hours_val = None

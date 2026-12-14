@@ -113,7 +113,7 @@ def admin_global_search(query_str):
                 "subtitle": f"MR: {b.mr_no or '-'} • {b.contact_no or '-'} • Rs. {float(b.net_receivable or 0):,.0f}",
                 "branch": short_br(b.branch_id),
                 "meta": meta,
-                "url": f"/booking/case-statuses?q=BK-{b.display_id}",
+                "url": f"/booking/view/case-statuses?q=BK-{b.display_id}",
             })
         if bk_items:
             group_map["bookings"] = {"key": "bookings", "label": "Bookings", "icon": "bi-clipboard2-pulse", "items": bk_items}
@@ -154,7 +154,7 @@ def admin_global_search(query_str):
             "subtitle": f"Booking #{r.booking_id} • Rs. {float(r.refund_amount or 0):,.0f} • {(r.reason or 'Refunded')[:55]}",
             "branch": short_br(r.branch_id),
             "meta": "Refunded",
-            "url": f"/booking/case-statuses?q=REF-{r.id}&status=refunded",
+            "url": f"/booking/view/case-statuses?q=REF-{r.id}&status=refunded",
         } for r in ref_rows]
         if ref_items:
             group_map["refunds"] = {"key": "refunds", "label": "Refunded Cases", "icon": "bi-arrow-counterclockwise", "items": ref_items}
@@ -191,7 +191,7 @@ def admin_global_search(query_str):
             "subtitle": f"MR: {d.mr_no or '-'} • {(d.reason or 'Deleted')[:55]}",
             "branch": short_br(d.branch_id),
             "meta": "Deleted",
-            "url": f"/booking/case-statuses?deleted_q={d.booking_id}",
+            "url": f"/booking/view/case-statuses?deleted_q={d.booking_id}",
         } for d in del_rows]
         if del_items:
             group_map["deleted"] = {"key": "deleted", "label": "Deleted Bookings", "icon": "bi-trash3", "items": del_items}

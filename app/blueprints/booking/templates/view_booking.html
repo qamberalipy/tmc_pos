@@ -1164,11 +1164,36 @@
                     </div>
                 </div>
 
-                <div class="mb-3">
+                <div class="mb-3" id="adminShareProviderWrap">
                     <label class="form-label small fw-bold text-dark">Referral Provider <span class="text-danger">*</span></label>
                     <select id="issueShareProviderSelect" class="form-select form-select-sm">
                         <option value="">-- Select Provider --</option>
                     </select>
+                </div>
+
+                <div class="mb-3 d-none" id="staffShareRecipientWrap">
+                    <label class="form-label small fw-bold text-dark mb-1">Give Share To <span class="text-danger">*</span></label>
+                    <div class="btn-group w-100 mb-2" role="group" aria-label="Share Recipient Type">
+                        <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" id="btnShareModeDr">
+                            <i class="bi bi-person-badge me-1"></i>Referring Doctor
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-success fw-semibold" id="btnShareModeNonDr">
+                            <i class="bi bi-people me-1"></i>Non-Doctor / Agent
+                        </button>
+                    </div>
+                    <input type="hidden" id="staffShareMode" value="dr">
+                    <input type="hidden" id="staffLockedDoctorId" value="">
+                    <div id="staffLockedDoctorBox" class="p-2 rounded border bg-light small">
+                        <i class="bi bi-lock-fill text-muted me-1"></i>
+                        <strong id="staffLockedDoctorName">—</strong>
+                        <span class="text-muted ms-1">(Locked to booking's referring doctor)</span>
+                    </div>
+                    <div id="staffNonDrBox" class="d-none">
+                        <select id="staffNonDrSelect" class="form-select form-select-sm">
+                            <option value="">-- Select Non-Doctor / Agent --</option>
+                        </select>
+                        <div class="form-text text-muted" style="font-size:0.72rem;">Original non-doctor is pre-selected; you can change to another non-doctor if needed.</div>
+                    </div>
                 </div>
 
                 <div class="mb-3">

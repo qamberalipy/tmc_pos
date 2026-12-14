@@ -399,6 +399,15 @@
                     <span>[[ qrErrorMsg ]]</span>
                 </div>
 
+                <!-- Native Camera Photo Fallback (works even on HTTP LAN IPs) -->
+                <div v-if="!qrUnit && !qrSuccessMsg" class="mt-3 text-center">
+                    <input type="file" accept="image/*" capture="environment" ref="qrPhotoInput" class="d-none" @change="scanQrFromPhoto">
+                    <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-semibold" @click="triggerQrPhotoScan">
+                        <i class="bi bi-camera-fill me-1"></i>Scan Using Phone Camera Photo
+                    </button>
+                    <div id="techQrFileReader" class="d-none"></div>
+                </div>
+
                 <!-- 2. Lookup Loading State -->
                 <div v-if="qrLoadingLookup" class="tech-qr-card text-center py-5 mt-2">
                     <div class="spinner-border text-primary mb-2" style="width:2rem;height:2rem;"></div>
@@ -505,7 +514,7 @@
 {% block javascript %}
 <script src="https://releases.transloadit.com/uppy/v3.21.0/uppy.min.js"></script>
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
 
 <script>
     const INTERNAL_USER_ID = parseInt("{{ session.get('user_id', 0) }}") || 0;

@@ -852,3 +852,38 @@ def view_role_manuals():
     if session.get("user_role") != "admin":
         return redirect(url_for('main.error_page'))
     return render_template('role_manuals.html')
+
+
+@admin_bp.route('/emails')
+@login_required
+def view_notification_flows():
+    if session.get("user_role") != "admin":
+        return redirect(url_for('main.error_page'))
+    return render_template('notification_flows.html')
+
+
+@admin_bp.route('/api/notification-flows', methods=['GET'])
+@login_required
+def api_get_notification_flows():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.utils.notification_flows import get_all_flows_status
+    return jsonify(get_all_flows_status()), 200
+
+
+@admin_bp.route('/api/notification-flows/<flow_key>/toggle', methods=['POST'])
+@login_required
+def api_toggle_notification_flow(flow_key):
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.utils.notification_flows import set_flow_enabled
+    data = request.get_json(silent=True) or {}
+    if "is_enabled" not in data:
+        return jsonify({"error": "Missing 'is_enabled' boolean in request body."}), 400
+    res, code = set_flow_enabled(
+        flow_key=flow_key,
+        enabled=bool(data.get("is_enabled")),
+        user_id=session.get("user_id"),
+        user_name=session.get("user_name"),
+    )
+    return jsonify(res), code

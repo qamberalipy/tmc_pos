@@ -207,6 +207,9 @@ def get_dashboard_summary(branch_id):
     from sqlalchemy import text
     from zoneinfo import ZoneInfo
 
+    from app.shift_guard import close_stale_shifts
+    close_stale_shifts()
+
     now_utc = datetime.now(timezone.utc)
     local_tz = ZoneInfo("Asia/Karachi")
     now_local = now_utc.astimezone(local_tz)
@@ -281,7 +284,9 @@ def get_dashboard_summary(branch_id):
             WHERE tb.branch_id = :branch_id
         ),
         exp_agg AS (
-            SELECT COALESCE(SUM(amount), 0) AS month_expenses
+            SELECT
+                COALESCE(SUM(amount), 0) AS month_expenses,
+                COALESCE(SUM(amount) FILTER (WHERE created_at >= :start_today AND created_at <= :end_today), 0) AS todays_expenses
             FROM expenses
             WHERE branch_id = :branch_id AND is_deleted IS FALSE AND created_at >= :month_start_date
         ),
@@ -408,6 +413,7 @@ def get_dashboard_summary(branch_id):
             due.total_due::float AS total_due,
             due.due_cases_count,
             exp.month_expenses::float AS month_expenses,
+            exp.todays_expenses::float AS todays_expenses,
             flm.films_balance,
             shf.active_shifts_count,
             app.pending_refunds,
@@ -444,6 +450,7 @@ def get_dashboard_summary(branch_id):
     yest_col_f = float(row["yesterdays_collection"] or 0)
     month_col_f = float(row["month_collection"] or 0)
     month_exp_f = float(row["month_expenses"] or 0)
+    todays_exp_f = float(row["todays_expenses"] or 0)
     total_due = float(row["total_due"] or 0)
     due_cases_count = int(row["due_cases_count"] or 0)
     films_balance = int(row["films_balance"] or 0)
@@ -489,7 +496,64 @@ def get_dashboard_summary(branch_id):
         collection_delta_pct = 100.0
 
     expense_ratio_pct = round((month_exp_f / month_col_f) * 100.0, 1) if month_col_f > 0 else 0.0
+    today_expense_ratio_pct = round((todays_exp_f / todays_col_f) * 100.0, 1) if todays_col_f > 0 else 0.0
     avg_ticket_today = round(todays_col_f / todays_bookings, 2) if todays_bookings > 0 else 0.0
+
+    # Brief preview of top pending approval requests across Refunds, Inventory, and Settlements
+    preview_items = []
+    try:
+        from app.models.test_booking import RefundApprovalRequest, InterBranchSettlement
+        from app.models.inventory import InventoryOutRequest
+        from app.models.branch import Branch
+
+        br_map = {b.id: b.branch_name for b in Branch.query.all()}
+
+        for r in (
+            RefundApprovalRequest.query.filter_by(status="Pending")
+            .order_by(RefundApprovalRequest.requested_at.desc())
+            .limit(3)
+            .all()
+        ):
+            preview_items.append({
+                "type": "Refund",
+                "label": f"#{r.booking_id} {r.patient_name or 'Patient'}",
+                "meta": f"Rs. {float(r.refund_amount or 0):,.0f}",
+                "ts": r.requested_at.isoformat() if r.requested_at else "",
+            })
+
+        for inv in (
+            InventoryOutRequest.query.filter_by(status="Pending")
+            .order_by(InventoryOutRequest.requested_at.desc())
+            .limit(3)
+            .all()
+        ):
+            item_lbl = inv.custom_item_name or inv.item_type or "Item"
+            preview_items.append({
+                "type": "Inventory",
+                "label": f"#{inv.unit_code} {item_lbl}",
+                "meta": f"{inv.units_per_pack}u",
+                "ts": inv.requested_at.isoformat() if inv.requested_at else "",
+            })
+
+        for st in (
+            InterBranchSettlement.query.filter_by(status="Pending")
+            .order_by(InterBranchSettlement.created_at.desc())
+            .limit(3)
+            .all()
+        ):
+            fb = (br_map.get(st.from_branch_id) or f"Br {st.from_branch_id}").replace(" Branch", "").replace(" BRANCH", "")
+            tb = (br_map.get(st.to_branch_id) or f"Br {st.to_branch_id}").replace(" Branch", "").replace(" BRANCH", "")
+            preview_items.append({
+                "type": "Settlement",
+                "label": f"{fb} -> {tb}",
+                "meta": f"Rs. {float(st.amount or 0):,.0f}",
+                "ts": st.created_at.isoformat() if st.created_at else "",
+            })
+
+        preview_items.sort(key=lambda x: x.get("ts") or "", reverse=True)
+        preview_items = preview_items[:3]
+    except Exception as _prev_err:
+        print("Pending approvals preview skipped:", _prev_err)
 
     return {
         "branch_name": row["branch_name"],
@@ -509,7 +573,10 @@ def get_dashboard_summary(branch_id):
         "total_due": total_due,
         "due_cases_count": due_cases_count,
         "month_expenses": month_exp_f,
+        "todays_expenses": todays_exp_f,
         "expense_ratio_pct": expense_ratio_pct,
+        "today_expense_ratio_pct": today_expense_ratio_pct,
+        "today_net_cash": round(todays_col_f - todays_exp_f, 2),
         "films_balance": films_balance,
         "active_shifts_count": active_shifts_count,
         "tech_queue": {
@@ -522,6 +589,7 @@ def get_dashboard_summary(branch_id):
             "inventory_out": pending_inventory,
             "settlements": pending_settlements,
             "total": pending_refunds + pending_inventory + pending_settlements,
+            "items": preview_items,
         },
         "trend": trend_list,
         "trend_summary": {
@@ -571,6 +639,9 @@ def get_staff_shifts_log_service(date_str=None, branch_id=None, scope="branch"):
     """Admin-only staff shift attendance log for any date (today or past days)."""
     from sqlalchemy import text
     from zoneinfo import ZoneInfo
+    from app.shift_guard import close_stale_shifts
+
+    close_stale_shifts()
 
     now_utc = datetime.now(timezone.utc)
     local_tz = ZoneInfo("Asia/Karachi")
@@ -1660,14 +1731,23 @@ def approve_refund_request(request_id, admin_user_id, admin_note=""):
         if not admin_user:
             return {"error": "Authorizing Admin account not found."}, 401
 
+        raw_reason = (req.reason or "").strip()
+        if "[refund method: online]" in raw_reason.lower():
+            parsed_refund_method = "Online"
+            clean_reason = raw_reason.replace("[Refund Method: Online]", "").replace("[refund method: online]", "").strip()
+        else:
+            parsed_refund_method = "Cash"
+            clean_reason = raw_reason
+
         res, code = booking_services.process_refund_service(
             booking_id=req.booking_id,
             user_id=req.requested_by,
             branch_id=req.branch_id,
-            refund_reason=req.reason,
+            refund_reason=clean_reason or raw_reason,
             remote_approved_admin=admin_user,
             approval_source="Remote Approval",
-            skip_request_id=req.id
+            skip_request_id=req.id,
+            refund_method=parsed_refund_method
         )
         if code != 200:
             return res, code
@@ -1862,6 +1942,12 @@ def approve_doctor_message(msg_id, admin_user_id, custom_message=None):
             return {"error": "Message approval record not found."}, 404
         if row.status == "Sent":
             return {"error": f"Message MSG-{row.id} has already been sent."}, 400
+
+        from app.utils.notification_flows import is_flow_enabled
+        if not is_flow_enabled("whatsapp_approval_dispatch"):
+            return {
+                "error": "WhatsApp Approval Dispatch flow is currently turned OFF in Emails & WhatsApp settings. Enable it first to send."
+            }, 400
 
         sibs = _dm_siblings(row)
         if row.id not in [x.id for x in sibs]:

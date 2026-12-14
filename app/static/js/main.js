@@ -82,18 +82,43 @@ $(document).ready(function () {
     // Only proceed if the switcher element exists and user is admin
     if (branchSwitcher && typeof userRole !== 'undefined' && userRole === 'admin') {
         
+        const glassMenu = document.getElementById('glassBranchMenu');
+        const glassLabel = document.getElementById('glassBranchLabel');
+
         // 1. Fetch the list of branches to populate the dropdown (with retry + sessionStorage fallback)
         const renderBranchOptions = (branches) => {
             if (!Array.isArray(branches) || branches.length === 0) return false;
             branchSwitcher.innerHTML = '';
+            if (glassMenu) glassMenu.innerHTML = '';
             branches.forEach(branch => {
+                const isSelected = (branch.id == currentSessionBranchId);
                 const option = document.createElement('option');
                 option.value = branch.id;
                 option.textContent = branch.name;
-                if (branch.id == currentSessionBranchId) {
+                if (isSelected) {
                     option.selected = true;
+                    if (glassLabel) glassLabel.textContent = branch.name;
                 }
                 branchSwitcher.appendChild(option);
+
+                if (glassMenu) {
+                    const itemBtn = document.createElement('button');
+                    itemBtn.type = 'button';
+                    itemBtn.className = 'admin-glass-branch-item' + (isSelected ? ' is-active' : '');
+                    itemBtn.innerHTML = `
+                        <span class="d-inline-flex align-items-center gap-2 text-truncate">
+                            <i class="bi bi-building${isSelected ? '-fill' : ''}"></i>
+                            <span class="text-truncate">${branch.name}</span>
+                        </span>
+                        ${isSelected ? '<i class="bi bi-check2-circle"></i>' : ''}
+                    `;
+                    itemBtn.addEventListener('click', () => {
+                        if (String(branch.id) === String(currentSessionBranchId)) return;
+                        branchSwitcher.value = branch.id;
+                        branchSwitcher.dispatchEvent(new Event('change'));
+                    });
+                    glassMenu.appendChild(itemBtn);
+                }
             });
             return true;
         };
@@ -223,8 +248,8 @@ $(document).ready(function () {
         initLiveClock();
     }
 
-    // Shift Logic - Only execute if user role is staff
-    if (typeof userRole !== 'undefined' && userRole === 'staff') {
+    // Shift Logic - Execute for staff and technician roles
+    if (typeof userRole !== 'undefined' && (userRole === 'staff' || userRole === 'techician')) {
         fetchShiftStatus();
     }
 

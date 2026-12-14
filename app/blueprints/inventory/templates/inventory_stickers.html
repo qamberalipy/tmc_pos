@@ -40,6 +40,50 @@
   .tb-btn.active { background: #2563eb; border-color: #3b82f6; }
   .tb-btn.active.is-mini-btn { background: #7c3aed; border-color: #8b5cf6; }
   .tb-btn.print-btn { background: #10b981; border-color: #059669; }
+  .tb-btn.fit-btn { background: #0284c7; border-color: #0ea5e9; }
+
+  .a4-resize-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #1e293b;
+    font-size: 12px;
+  }
+  .a4-resize-controls label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #cbd5e1;
+    font-weight: 600;
+  }
+  .a4-resize-controls select {
+    background: #0f172a;
+    color: #fff;
+    border: 1px solid #475569;
+    border-radius: 4px;
+    padding: 3px 6px;
+    font-size: 12px;
+  }
+  .a4-resize-controls input[type="range"] {
+    width: 110px;
+    accent-color: #38bdf8;
+    cursor: pointer;
+  }
+  .scale-badge {
+    min-width: 38px;
+    text-align: right;
+    font-weight: 700;
+    color: #38bdf8;
+    font-variant-numeric: tabular-nums;
+  }
+  body.mode-thermal .a4-resize-controls,
+  body.mode-thermal_mini .a4-resize-controls {
+    display: none;
+  }
 
   /* 1. Standard A4 Grid (3 cols x 8 rows = 24 per A4 page — Film Boxes / Standard Items) */
   body.mode-a4 .sheet-wrap {
@@ -49,23 +93,40 @@
     padding: 8mm;
     box-shadow: 0 4px 18px rgba(0,0,0,0.14);
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(var(--stk-cols, 3), 1fr);
     gap: 4mm;
   }
   body.mode-a4 .inv-sticker {
     border: 1px dashed #9ca3af;
     border-radius: 5px;
-    padding: 3.5mm;
-    height: 31mm;
+    padding: calc(3.5mm * var(--stk-scale, 1));
+    height: calc(31mm * var(--stk-scale, 1));
     display: flex;
     align-items: center;
-    gap: 3mm;
+    gap: calc(3mm * var(--stk-scale, 1));
     background: #fff;
     page-break-inside: avoid;
     break-inside: avoid;
+    overflow: hidden;
   }
-  body.mode-a4 .qr-box { width: 22mm; height: 22mm; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-  body.mode-a4 .qr-box img, body.mode-a4 .qr-box canvas { width: 22mm !important; height: 22mm !important; }
+  body.mode-a4 .qr-box {
+    width: calc(22mm * var(--stk-scale, 1));
+    height: calc(22mm * var(--stk-scale, 1));
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  body.mode-a4 .qr-box img,
+  body.mode-a4 .qr-box canvas {
+    width: calc(22mm * var(--stk-scale, 1)) !important;
+    height: calc(22mm * var(--stk-scale, 1)) !important;
+  }
+  body.mode-a4 .stk-brand { font-size: calc(7.2pt * var(--stk-scale, 1)); }
+  body.mode-a4 .stk-item { font-size: calc(8.8pt * var(--stk-scale, 1)); }
+  body.mode-a4 .stk-code { font-size: calc(15pt * var(--stk-scale, 1)); }
+  body.mode-a4 .stk-meta { font-size: calc(6.6pt * var(--stk-scale, 1)); }
+  body.mode-a4 .stk-pkt-blank { width: calc(16mm * var(--stk-scale, 1)); }
 
   /* 2. Mini / Vial A4 Grid (5 cols x 10 rows = 50 per A4 page — Small 20ml Contrast Vials & Mini Misc) */
   body.mode-mini .sheet-wrap {
@@ -75,28 +136,40 @@
     padding: 6mm;
     box-shadow: 0 4px 18px rgba(0,0,0,0.14);
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(var(--stk-cols, 5), 1fr);
     gap: 2.5mm;
   }
   body.mode-mini .inv-sticker {
     border: 1px dashed #9ca3af;
     border-radius: 4px;
-    padding: 2mm;
-    height: 24mm;
+    padding: calc(2mm * var(--stk-scale, 1));
+    height: calc(24mm * var(--stk-scale, 1));
     display: flex;
     align-items: center;
-    gap: 2mm;
+    gap: calc(2mm * var(--stk-scale, 1));
     background: #fff;
     page-break-inside: avoid;
     break-inside: avoid;
     overflow: hidden;
   }
-  body.mode-mini .qr-box { width: 14mm; height: 14mm; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-  body.mode-mini .qr-box img, body.mode-mini .qr-box canvas { width: 14mm !important; height: 14mm !important; }
-  body.mode-mini .stk-brand { font-size: 5.5pt; letter-spacing: 0.2px; }
-  body.mode-mini .stk-item { font-size: 6.5pt; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  body.mode-mini .stk-code { font-size: 11pt; letter-spacing: 0.5px; margin: 1px 0; }
-  body.mode-mini .stk-meta { font-size: 5.2pt; line-height: 1.15; }
+  body.mode-mini .qr-box {
+    width: calc(14mm * var(--stk-scale, 1));
+    height: calc(14mm * var(--stk-scale, 1));
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  body.mode-mini .qr-box img,
+  body.mode-mini .qr-box canvas {
+    width: calc(14mm * var(--stk-scale, 1)) !important;
+    height: calc(14mm * var(--stk-scale, 1)) !important;
+  }
+  body.mode-mini .stk-brand { font-size: calc(5.5pt * var(--stk-scale, 1)); letter-spacing: 0.2px; }
+  body.mode-mini .stk-item { font-size: calc(6.5pt * var(--stk-scale, 1)); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.mode-mini .stk-code { font-size: calc(11pt * var(--stk-scale, 1)); letter-spacing: 0.5px; margin: 1px 0; }
+  body.mode-mini .stk-meta { font-size: calc(5.2pt * var(--stk-scale, 1)); line-height: 1.15; }
+  body.mode-mini .stk-pkt-blank { width: calc(9mm * var(--stk-scale, 1)); }
   body.mode-mini .stk-batch-line { display: none; }
 
   /* 3. Standard Thermal Label (2.4in x 1.35in) */
@@ -161,6 +234,9 @@
     margin: 2px 0;
   }
   .stk-meta { font-size: 6.6pt; color: #4b5563; line-height: 1.22; }
+  .stk-supplier { font-weight: 700; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stk-pkt-line { margin-top: 1.5px; font-weight: 700; color: #111827; white-space: nowrap; }
+  .stk-pkt-blank { display: inline-block; width: 16mm; border-bottom: 1px solid #374151; margin-left: 2px; vertical-align: baseline; }
 
   @media print {
     .no-print { display: none !important; }
@@ -184,6 +260,23 @@
     <button type="button" class="tb-btn is-mini-btn {% if initial_mode == 'mini' %}active{% endif %}" id="btnModeMini">Mini / Vial A4 (50/pg)</button>
     <button type="button" class="tb-btn {% if initial_mode == 'thermal' %}active{% endif %}" id="btnModeThermal">Thermal (2.4&Prime;&times;1.35&Prime;)</button>
     <button type="button" class="tb-btn is-mini-btn {% if initial_mode == 'thermal_mini' %}active{% endif %}" id="btnModeThermalMini">Mini Thermal (1.5&Prime;&times;0.85&Prime;)</button>
+    <div class="a4-resize-controls" id="a4ResizeControls">
+      <label for="stkColsSelect">Cols:
+        <select id="stkColsSelect">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3" selected>3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+      </label>
+      <label for="stkScaleRange">Size:
+        <input type="range" id="stkScaleRange" min="60" max="220" step="5" value="100">
+        <span class="scale-badge" id="stkScaleLabel">100%</span>
+      </label>
+      <button type="button" class="tb-btn fit-btn" id="btnAutoFit">Auto-Fit A4</button>
+      <button type="button" class="tb-btn" id="btnResetSize">Reset</button>
+    </div>
     <button type="button" class="tb-btn print-btn" onclick="window.print()">Print Stickers</button>
   </div>
 </div>
@@ -197,8 +290,10 @@
       <div class="stk-item" title="{{ s.item_label }}">{{ s.short_label }}{% if s.item_type != 'MISC' %} ({{ s.units_per_pack }}{{ s.sub_unit }}){% elif s.units_per_pack > 1 %} ({{ s.units_per_pack }} {{ s.sub_unit }}){% endif %}</div>
       <div class="stk-code">#{{ s.unit_code }}</div>
       <div class="stk-meta">
+        {% if s.supplier_name %}<div class="stk-supplier" title="{{ s.supplier_name }}">Brand: {{ s.supplier_name }}</div>{% endif %}
         <div class="stk-batch-line">{{ s.batch_code }}{% if s.lot_number %} &bull; {{ s.lot_number }}{% endif %}</div>
         {% if s.expiry_date %}<div>Exp: {{ s.expiry_date }}</div>{% elif s.lot_number %}<div>Lot: {{ s.lot_number }}</div>{% endif %}
+        <div class="stk-pkt-line">Pkt No: <span class="stk-pkt-blank"></span></div>
       </div>
     </div>
   </div>
@@ -206,12 +301,68 @@
 </div>
 
 <script>
+  var currentMode = "{{ initial_mode }}";
+  var sheetWrap = document.querySelector(".sheet-wrap");
+  var colsSelect = document.getElementById("stkColsSelect");
+  var scaleRange = document.getElementById("stkScaleRange");
+  var scaleLabel = document.getElementById("stkScaleLabel");
+
+  function applyA4Layout(cols, scalePct) {
+    var clampedPct = Math.max(60, Math.min(220, Number(scalePct) || 100));
+    colsSelect.value = String(cols);
+    scaleRange.value = String(clampedPct);
+    scaleLabel.textContent = clampedPct + "%";
+    sheetWrap.style.setProperty("--stk-cols", String(cols));
+    sheetWrap.style.setProperty("--stk-scale", (clampedPct / 100).toFixed(2));
+  }
+
+  function resetA4Layout(mode) {
+    var defaultCols = mode === "mini" ? 5 : 3;
+    applyA4Layout(defaultCols, 100);
+  }
+
+  function autoFitA4() {
+    var count = document.querySelectorAll(".inv-sticker").length;
+    if (!count) return;
+
+    var cols = 3;
+    if (count <= 2) cols = 1;
+    else if (count <= 10) cols = 2;
+    else if (count <= 24) cols = 3;
+    else if (count <= 36) cols = 4;
+    else cols = 5;
+
+    var isMini = currentMode === "mini";
+    var baseHeightMm = isMini ? 24 : 31;
+    var gapMm = isMini ? 2.5 : 4;
+    var baseWidthMm = isMini ? 38 : 62;
+    var printableHeightMm = 275;
+    var printableWidthMm = isMini ? 198 : 194;
+
+    var rows = Math.ceil(count / cols);
+    var availHeight = printableHeightMm - Math.max(0, rows - 1) * gapMm;
+    var maxScaleByHeight = (availHeight / rows) / baseHeightMm;
+
+    var availColWidth = (printableWidthMm - Math.max(0, cols - 1) * gapMm) / cols;
+    var maxScaleByWidth = availColWidth / baseWidthMm;
+
+    var targetScale = Math.min(maxScaleByHeight, maxScaleByWidth);
+    var pct = Math.floor((targetScale * 100) / 5) * 5;
+    pct = Math.max(60, Math.min(220, pct));
+    applyA4Layout(cols, pct);
+  }
+
   function setPrintMode(mode) {
+    currentMode = mode;
     document.body.className = "mode-" + mode;
     document.getElementById("btnModeA4").classList.toggle("active", mode === "a4");
     document.getElementById("btnModeMini").classList.toggle("active", mode === "mini");
     document.getElementById("btnModeThermal").classList.toggle("active", mode === "thermal");
     document.getElementById("btnModeThermalMini").classList.toggle("active", mode === "thermal_mini");
+
+    if (mode === "a4" || mode === "mini") {
+      resetA4Layout(mode);
+    }
 
     var pageCss = "@page { size: A4 portrait; margin: 4mm; }";
     if (mode === "thermal") {
@@ -221,6 +372,17 @@
     }
     document.getElementById("dynamicPageStyle").textContent = pageCss;
   }
+
+  colsSelect.addEventListener("change", function () {
+    applyA4Layout(colsSelect.value, scaleRange.value);
+  });
+  scaleRange.addEventListener("input", function () {
+    applyA4Layout(colsSelect.value, scaleRange.value);
+  });
+  document.getElementById("btnAutoFit").addEventListener("click", autoFitA4);
+  document.getElementById("btnResetSize").addEventListener("click", function () {
+    resetA4Layout(currentMode);
+  });
 
   document.getElementById("btnModeA4").addEventListener("click", function () { setPrintMode("a4"); });
   document.getElementById("btnModeMini").addEventListener("click", function () { setPrintMode("mini"); });
@@ -232,8 +394,8 @@
     var payload = box.getAttribute("data-qr");
     new QRCode(box, {
       text: payload,
-      width: 128,
-      height: 128,
+      width: 256,
+      height: 256,
       colorDark: "#000000",
       colorLight: "#ffffff",
       correctLevel: QRCode.CorrectLevel.L

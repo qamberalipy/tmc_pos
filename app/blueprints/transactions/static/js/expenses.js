@@ -571,8 +571,13 @@ function loadExpenseHeads() {
             $select.html('<option value="">--Select Expense Head--</option>');
             const $filter = $("#filter_expense_head");
             $filter.html('<option value="">All</option>');
+            const isStaffRole = (typeof userRole !== "undefined" && String(userRole).toLowerCase() === "staff");
             data.forEach(function (item) {
-                $select.append(`<option value="${item.id}">${escExpH(item.name)}</option>`);
+                const nmLower = String(item.name || "").toLowerCase();
+                const isSystemManaged = nmLower.includes("refund") || nmLower.includes("referred share") || nmLower.includes("referral share") || nmLower.includes("commission");
+                if (!(isStaffRole && isSystemManaged)) {
+                    $select.append(`<option value="${item.id}">${escExpH(item.name)}</option>`);
+                }
                 $filter.append(`<option value="${item.id}">${escExpH(item.name)}</option>`);
             });
         })

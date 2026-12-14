@@ -1,3 +1,4 @@
+import random
 import re
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -65,36 +66,19 @@ def _resolve_item_display(item_type, custom_item_name=None, custom_unit_label=No
 
 
 def _allocate_4digit_unit_codes(qty):
-    """Allocates `qty` unique 4-digit unit codes (1001–9999), ignoring legacy 6-digit codes."""
+    """Allocates `qty` unique randomized 4-digit unit codes (1001–9999), ignoring legacy 6-digit codes."""
     rows = db.session.query(InventoryUnit.unit_code).all()
     used_4 = set()
-    max_4 = 1000
     for (uc,) in rows:
         if uc and str(uc).isdigit():
             n = int(uc)
             if 1000 <= n <= 9999:
                 used_4.add(n)
-                if n > max_4:
-                    max_4 = n
 
-    allocated = []
-    candidate = max_4 + 1
-    if candidate > 9999:
-        candidate = 1001
-
-    checked = 0
-    while len(allocated) < qty and checked < 9000:
-        if candidate not in used_4:
-            allocated.append(f"{candidate:04d}")
-            used_4.add(candidate)
-        candidate += 1
-        if candidate > 9999:
-            candidate = 1001
-        checked += 1
-
-    if len(allocated) < qty:
+    available = [n for n in range(1001, 10000) if n not in used_4]
+    if len(available) < qty:
         raise ValueError("Not enough unused 4-digit inventory IDs available (1001–9999).")
-    return allocated
+    return [f"{n:04d}" for n in random.sample(available, qty)]
 
 
 def create_inventory_batch_service(
@@ -1044,7 +1028,11 @@ def get_technician_scan_summary_service(user_id, branch_id):
 def get_units_for_stickers_service(batch_id=None, bundle_id=None, unit_codes_csv=None):
     """Returns ordered unit sticker payloads for printable A4 Standard, Mini Vial, or Thermal stickers."""
     try:
-        q = db.session.query(InventoryUnit, InventoryBatch.batch_code).outerjoin(
+        q = db.session.query(
+            InventoryUnit,
+            InventoryBatch.batch_code,
+            InventoryBatch.supplier_name,
+        ).outerjoin(
             InventoryBatch, InventoryBatch.id == InventoryUnit.batch_id
         )
         title = "Inventory QR Stickers"
@@ -1071,7 +1059,7 @@ def get_units_for_stickers_service(batch_id=None, bundle_id=None, unit_codes_csv
         rows = q.order_by(InventoryUnit.id.asc()).all()
         stickers = []
         mini_count = 0
-        for u, bcode in rows:
+        for u, bcode, supplier_name in rows:
             item_label, short_label, pack_noun, sub_unit = _resolve_item_display(
                 u.item_type, u.custom_item_name, u.custom_unit_label
             )
@@ -1089,6 +1077,7 @@ def get_units_for_stickers_service(batch_id=None, bundle_id=None, unit_codes_csv
                 "sub_unit": sub_unit,
                 "sticker_size": stk_sz,
                 "batch_code": bcode or "—",
+                "supplier_name": (supplier_name or "").strip(),
                 "lot_number": u.lot_number or "",
                 "expiry_date": u.expiry_date.strftime("%d-%b-%Y") if u.expiry_date else "",
             })
