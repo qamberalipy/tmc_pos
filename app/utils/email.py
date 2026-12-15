@@ -606,3 +606,199 @@ def build_referral_share_issued_email(
     text_body = "\n".join(text_lines)
 
     return full_html, text_body
+
+
+def build_pending_technician_email(
+    lab_date_label: str,
+    branch_groups: list[dict],
+    total_pending: int,
+    drive_url: str | None = None,
+) -> tuple[str, str]:
+    """
+    Nightly 11:30 PM alert email to Admins when patients are still pending (Waiting)
+    at the technician end. Returns (html_body, text_body).
+    """
+    esc = html.escape
+    sections_html = []
+    text_lines = [
+        f"PENDING TECHNICIAN PATIENTS ALERT ({lab_date_label})",
+        f"Total Pending Patients: {total_pending}",
+        "",
+    ]
+
+    for grp in branch_groups:
+        br_name = grp.get("branch_name") or "Branch"
+        items = grp.get("items") or []
+        text_lines.append(f"=== {br_name} ({len(items)} pending) ===")
+
+        rows_html = ""
+        for it in items:
+            bid = it.get("display_booking_id") or it.get("booking_id") or "-"
+            mr_no = it.get("mr_no") or "-"
+            patient = it.get("patient_name") or "Patient"
+            tests = it.get("tests_summary") or "-"
+            booked_at = it.get("booked_time") or "-"
+            booked_by = it.get("booked_by") or "Staff"
+            rows_html += (
+                f"<tr>"
+                f"<td style=\"padding:7px 9px;border-bottom:1px solid #edf2f7;font-size:12.5px;font-weight:700;color:{BRAND_PRIMARY_COLOR};\">#{esc(str(bid))}</td>"
+                f"<td style=\"padding:7px 9px;border-bottom:1px solid #edf2f7;font-size:12.5px;color:#1e293b;\"><strong>{esc(patient)}</strong><div style=\"font-size:11px;color:#64748b;\">MR: {esc(mr_no)}</div></td>"
+                f"<td style=\"padding:7px 9px;border-bottom:1px solid #edf2f7;font-size:12px;color:#334155;\">{esc(tests)}</td>"
+                f"<td style=\"padding:7px 9px;border-bottom:1px solid #edf2f7;font-size:12px;color:#475569;\">{esc(booked_at)}<div style=\"font-size:11px;color:#64748b;\">By: {esc(booked_by)}</div></td>"
+                f"</tr>"
+            )
+            text_lines.append(f"  - #{bid} | {patient} (MR: {mr_no}) | {tests} | {booked_at} by {booked_by}")
+        text_lines.append("")
+
+        sections_html.append(f"""
+          <div style="margin-bottom:18px;">
+            <div style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:8px;">
+              {esc(br_name)} <span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;font-size:11px;margin-left:6px;">{len(items)} Waiting</span>
+            </div>
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #e2e8f0;border-radius:6px;border-collapse:collapse;">
+              <thead>
+                <tr style="background:#f8fafc;">
+                  <th style="padding:7px 9px;text-align:left;font-size:11px;color:#64748b;border-bottom:1px solid #e2e8f0;">Booking</th>
+                  <th style="padding:7px 9px;text-align:left;font-size:11px;color:#64748b;border-bottom:1px solid #e2e8f0;">Patient</th>
+                  <th style="padding:7px 9px;text-align:left;font-size:11px;color:#64748b;border-bottom:1px solid #e2e8f0;">Tests</th>
+                  <th style="padding:7px 9px;text-align:left;font-size:11px;color:#64748b;border-bottom:1px solid #e2e8f0;">Booked</th>
+                </tr>
+              </thead>
+              <tbody>{rows_html}</tbody>
+            </table>
+          </div>
+        """)
+
+    cta_html = ""
+    if drive_url:
+        cta_html = f"""
+          <div style="margin-top:18px;text-align:center;">
+            <a href="{esc(drive_url)}" style="display:inline-block;background:{BRAND_PRIMARY_COLOR};color:#ffffff;text-decoration:none;font-weight:600;font-size:13.5px;padding:10px 22px;border-radius:6px;">
+              Open Technician Drive
+            </a>
+          </div>
+        """
+
+    body_html = f"""
+      <h2 style="margin:0 0 6px 0;color:#b45309;font-size:20px;">Pending Technician Patients Alert (11:30 PM)</h2>
+      <p style="margin:0 0 16px 0;color:#475569;font-size:14px;">
+        The following <strong>{total_pending}</strong> patient(s) for Lab Day <strong>{esc(lab_date_label)}</strong> are still marked <strong>Waiting</strong> at the technician end.
+      </p>
+      {''.join(sections_html)}
+      {cta_html}
+    """
+
+    full_html = render_email_layout(f"Pending Technician Patients ({total_pending}) - {lab_date_label}", body_html)
+    return full_html, "\n".join(text_lines)
+
+
+def build_daily_closing_sheet_email(
+    sheet_data: dict,
+    sheet_url: str | None = None,
+) -> tuple[str, str]:
+    """
+    Automated 1:00 AM Daily Closing Sheet email digest for Admins.
+    Returns (html_body, text_body).
+    """
+    esc = html.escape
+    meta = sheet_data.get("meta") or {}
+    inc = sheet_data.get("income") or {}
+    exp = sheet_data.get("expenses") or {}
+    recon = sheet_data.get("reconciliation") or {}
+    mri = sheet_data.get("mri") or {}
+    other_tests = sheet_data.get("other_tests") or {}
+    appts = sheet_data.get("appointments") or {}
+    xfers = sheet_data.get("transfers") or {}
+    ref_info = sheet_data.get("refunds_info") or {}
+
+    branch_name = meta.get("branch_name") or "Branch"
+    date_lbl = meta.get("date_formatted") or meta.get("date_iso") or "-"
+    day_name = meta.get("day_name") or ""
+
+    def _m(v):
+        return f"Rs. {float(v or 0):,.0f}"
+
+    summary_rows = [
+        ("Day Total Income", _m(inc.get("total"))),
+        ("  Cash / Online / Card", f"{_m(inc.get('cash'))} / {_m(inc.get('online'))} / {_m(inc.get('card'))}"),
+        ("  Transfer-Out Cash Held", _m(inc.get("transferred_out_held"))),
+        ("Day Total Expenses", _m(exp.get("total"))),
+        ("Expected Cash in Drawer", _m(recon.get("expected_drawer"))),
+        ("Appointments Given / Advance", f"{int(appts.get('given') or 0)} / {_m(appts.get('advance_collected'))}"),
+        ("Transfers Sent Out / Held", f"{int(xfers.get('transferred_out_cases') or 0)} / {_m(xfers.get('transferred_out_cash'))}"),
+        ("Transfers Received In / Dues", f"{int(xfers.get('transferred_in_cases') or 0)} / {_m(xfers.get('transferred_in_cash'))}"),
+        ("MRI Screening / Full / Contrast",
+         f"{int((mri.get('screening') or {}).get('cases') or 0)} ({_m((mri.get('screening') or {}).get('amount'))}) · "
+         f"{int((mri.get('full_study') or {}).get('cases') or 0)} ({_m((mri.get('full_study') or {}).get('amount'))}) · "
+         f"{int((mri.get('contrast') or {}).get('cases') or 0)} ({_m((mri.get('contrast') or {}).get('amount'))})"),
+        ("Other Category Tests", f"{int(other_tests.get('total_count') or 0)} ({_m(other_tests.get('total_amount'))})"),
+        ("Refunds (Count / Amount)", f"{int(ref_info.get('count') or 0)} / {_m(ref_info.get('amount'))}"),
+    ]
+
+    rows_html = "".join(
+        f"""<tr>
+              <td style="padding:7px 11px;border-bottom:1px solid #edf2f7;color:#64748b;font-size:12.5px;width:46%;">{esc(k)}</td>
+              <td style="padding:7px 11px;border-bottom:1px solid #edf2f7;color:#0f172a;font-size:12.5px;font-weight:700;text-align:right;">{esc(str(v))}</td>
+            </tr>"""
+        for k, v in summary_rows
+    )
+
+    exp_rows = exp.get("rows") or []
+    exp_list_html = ""
+    if exp_rows:
+        exp_items_parts = []
+        for r in exp_rows[:20]:
+            desc_val = (r.get("description") or "").strip()
+            desc_html = f'<div style="font-size:11px;color:#64748b;">{esc(desc_val)}</div>' if desc_val else ""
+            exp_items_parts.append(
+                "<tr>"
+                f'<td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;color:#1e293b;">{esc(r.get("name") or "Expense")}{desc_html}</td>'
+                f'<td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;font-weight:700;color:#b91c1c;text-align:right;">{esc(_m(r.get("amount")))}</td>'
+                "</tr>"
+            )
+        exp_items_html = "".join(exp_items_parts)
+        exp_list_html = f"""
+          <div style="margin-top:16px;">
+            <div style="font-size:12.5px;font-weight:700;color:#334155;margin-bottom:6px;text-transform:uppercase;">Day Expense Breakdown</div>
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #e2e8f0;border-radius:6px;border-collapse:collapse;">
+              {exp_items_html}
+            </table>
+          </div>
+        """
+
+    cta_html = ""
+    if sheet_url:
+        cta_html = f"""
+          <div style="margin-top:18px;text-align:center;">
+            <a href="{esc(sheet_url)}" style="display:inline-block;background:{BRAND_PRIMARY_COLOR};color:#ffffff;text-decoration:none;font-weight:600;font-size:13.5px;padding:10px 22px;border-radius:6px;">
+              Open Full Printable Day Closing Sheet
+            </a>
+          </div>
+        """
+
+    body_html = f"""
+      <h2 style="margin:0 0 6px 0;color:{BRAND_PRIMARY_COLOR};font-size:20px;">Daily Closing Sheet &mdash; {esc(branch_name)}</h2>
+      <p style="margin:0 0 16px 0;color:#475569;font-size:13.5px;">
+        Automated 1:00 AM Lab Day Summary for <strong>{esc(day_name)} {esc(date_lbl)}</strong> (08:00 AM &rarr; 04:00 AM+1).
+      </p>
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:12px 16px;margin-bottom:16px;text-align:center;">
+        <div style="font-size:11.5px;color:#166534;text-transform:uppercase;letter-spacing:0.5px;">Expected Cash in Drawer</div>
+        <div style="font-size:24px;font-weight:800;color:#15803d;">{esc(_m(recon.get('expected_drawer')))}</div>
+      </div>
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #e2e8f0;border-radius:6px;border-collapse:collapse;">
+        {rows_html}
+      </table>
+      {exp_list_html}
+      {cta_html}
+    """
+
+    full_html = render_email_layout(f"Daily Closing Sheet - {branch_name} ({date_lbl})", body_html)
+
+    text_lines = [
+        f"DAILY CLOSING SHEET - {branch_name} ({day_name} {date_lbl})",
+        "",
+    ] + [f"{k.strip()}: {v}" for k, v in summary_rows]
+    if sheet_url:
+        text_lines += ["", f"Open Printable Sheet: {sheet_url}"]
+
+    return full_html, "\n".join(text_lines)

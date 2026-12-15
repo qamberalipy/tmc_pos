@@ -4366,10 +4366,11 @@ def transfer_and_rebook_service(old_booking_id, target_branch_id, due_amount=0, 
         return {"error": str(e)}, 500
 
 
-def recall_transferred_booking_service(booking_id, reason="", user_id=None, acting_branch_id=None):
+def recall_transferred_booking_service(booking_id, reason="", user_id=None, acting_branch_id=None, actor_role=None):
     """
-    Recalls / sends back a transferred booking to its original branch (Branch A).
-    Can be triggered by either Branch A (Recall) or Branch B (Send Back).
+    Sends back a transferred booking from the receiving branch (Branch B, Transferred In)
+    to its original branch (Branch A).
+    An origin branch cannot unilaterally recall a transferred-out patient.
     Blocked if Branch B has already issued films, attended the scan, assigned a doctor,
     or collected due payments.
     """
@@ -4387,15 +4388,19 @@ def recall_transferred_booking_service(booking_id, reason="", user_id=None, acti
 
         reason = (reason or "").strip()
         if not reason:
-            return {"error": "Reason is required to recall or send back a transferred booking."}, 400
+            return {"error": "Reason is required to send back a transferred booking."}, 400
 
         bk = TestBooking.query.get(booking_id)
         if not bk:
             return {"error": "Booking not found."}, 404
 
         if getattr(bk, "is_transferred_out", False) and getattr(bk, "transferred_to_booking_id", None):
-            origin_booking = bk
-            dest_booking = TestBooking.query.get(bk.transferred_to_booking_id)
+            dest_bk = TestBooking.query.get(bk.transferred_to_booking_id)
+            dest_br = Branch.query.get(dest_bk.branch_id) if dest_bk else None
+            dest_br_name = dest_br.branch_name if dest_br else "the receiving branch"
+            return {
+                "error": f"A branch cannot recall a transferred-out patient on its own. Only the receiving branch ({dest_br_name}) can send this patient back."
+            }, 403
         elif getattr(bk, "is_transferred_in", False) and getattr(bk, "transferred_from_booking_id", None):
             dest_booking = bk
             origin_booking = TestBooking.query.get(bk.transferred_from_booking_id)
@@ -4409,6 +4414,11 @@ def recall_transferred_booking_service(booking_id, reason="", user_id=None, acti
         dest_branch = Branch.query.get(dest_booking.branch_id)
         origin_branch_name = origin_branch.branch_name if origin_branch else f"Branch {origin_booking.branch_id}"
         dest_branch_name = dest_branch.branch_name if dest_branch else f"Branch {dest_booking.branch_id}"
+
+        if acting_branch_id and int(acting_branch_id) != int(dest_booking.branch_id):
+            return {
+                "error": f"A branch cannot recall a transferred-out patient on its own. Only the receiving branch ({dest_branch_name}) can send this patient back."
+            }, 403
 
         # 1. Safety Guard: Doctor assignment
         active_doc = DoctorReportingdetails.query.filter(
@@ -4574,7 +4584,7 @@ def recall_transferred_booking_service(booking_id, reason="", user_id=None, acti
         db.session.commit()
 
         return {
-            "message": f"Booking #{origin_booking.id} recalled back to {origin_branch_name} successfully.",
+            "message": f"Booking #{origin_booking.id} sent back from {dest_branch_name} to {origin_branch_name} successfully.",
             "origin_booking_id": origin_booking.id,
             "origin_branch_name": origin_branch_name,
             "dest_branch_name": dest_branch_name,
@@ -4957,11 +4967,19 @@ def get_transfer_history_service(branch_id, user_role, from_date=None, to_date=N
 
 def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, search_term=None, deep_link_id=None):
     try:
+        from sqlalchemy.orm import aliased
+
         start_utc, end_utc = None, None
         # When searching by patient ID / name / MR#, ignore date bounds so older dockets are always reachable
-        if from_date and to_date and not search_term:
-            start_utc, end_utc = get_lab_date_bounds(from_date, to_date, branch_id)
+        if not search_term:
+            if from_date and not to_date:
+                to_date = from_date
+            elif to_date and not from_date:
+                from_date = to_date
+            if from_date and to_date:
+                start_utc, end_utc = get_lab_date_bounds(from_date, to_date, branch_id)
 
+        TechDoneU = aliased(User)
         query = (
             db.session.query(
                 TestBooking.id, TestBooking.mr_no, TestBooking.patient_name,
@@ -4969,9 +4987,11 @@ def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, searc
                 TestBooking.total_no_of_films_used, TestBooking.create_at, TestBooking.technician_comments,
                 TestBooking.is_transferred_in, TestBooking.transferred_from_booking_id,
                 TestBooking.tech_work_status, TestBooking.tech_done_at,
-                User.name.label("booked_by_name")
+                User.name.label("booked_by_name"),
+                TechDoneU.name.label("tech_done_by_name"),
             )
             .outerjoin(User, User.id == TestBooking.create_by)
+            .outerjoin(TechDoneU, TechDoneU.id == TestBooking.tech_done_by)
         )
 
         # When opened via deep link (single patient's Comments / Drive button), show ONLY that specific patient
@@ -4995,6 +5015,18 @@ def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, searc
             queued_filter = or_(TestBooking.is_queued == True, TestBooking.is_queued.is_(None))
             not_transferred_out = or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out.is_(None))
             query = query.filter(appointment_filter, queued_filter, not_transferred_out)
+
+            # Only show bookings with at least one test in Screening, Full Study, or Contrast (exclude Other-only cases)
+            allowed_cat_exists = (
+                db.session.query(TestBookingDetails.id)
+                .join(Test_registration, Test_registration.id == TestBookingDetails.test_id)
+                .filter(
+                    TestBookingDetails.booking_id == TestBooking.id,
+                    func.lower(func.trim(Test_registration.category)).in_(("screening", "full study", "contrast")),
+                )
+                .exists()
+            )
+            query = query.filter(allowed_cat_exists)
 
             if start_utc and end_utc:
                 effective_ts = func.coalesce(TestBooking.queued_at, TestBooking.create_at)
@@ -5069,6 +5101,7 @@ def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, searc
                 "date": to_local(b.create_at, "%Y-%m-%d %I:%M:%S %p") if b.create_at else None,
                 "tech_work_status": ("Attended" if (b.tech_work_status or "") in ("Done", "Attended") else "Waiting"),
                 "tech_done_at": to_local(b.tech_done_at, "%d-%b %I:%M %p") if b.tech_done_at else None,
+                "tech_done_by_name": (b.tech_done_by_name if (b.tech_work_status or "") in ("Done", "Attended") else None),
                 "has_comments": has_comments,
                 "tests": tests_map.get(b.id, []),
                 "test_count": len(tests_map.get(b.id, []))
@@ -5354,11 +5387,13 @@ def update_technician_work_status_service(booking_id, new_status, user_id, user_
 
         db.session.add(booking)
         db.session.commit()
+        actor = db.session.get(User, user_id) if (clean_status == "Attended" and user_id) else None
         return {
             "message": f"Booking #{booking.display_id} moved to {clean_status}.",
             "booking_id": booking.id,
             "tech_work_status": clean_status,
             "tech_done_at": to_local(booking.tech_done_at, "%d-%b %I:%M %p") if booking.tech_done_at else None,
+            "tech_done_by_name": (actor.name if actor else None),
         }, 200
     except Exception as e:
         db.session.rollback()

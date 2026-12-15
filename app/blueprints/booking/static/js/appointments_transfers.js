@@ -410,15 +410,14 @@ $(document).ready(function () {
                 }
 
                 let recallBtnHtml = '';
-                if (r.is_transferred_in || r.is_transferred_out) {
-                    const isSendBack = Boolean(r.is_transferred_in);
+                if (r.is_transferred_in) {
                     recallBtnHtml = `
                         <button type="button"
-                                class="btn btn-sm ${isSendBack ? 'btn-outline-warning' : 'btn-outline-info'} btn-recall-transfer"
+                                class="btn btn-sm btn-outline-warning btn-recall-transfer"
                                 data-id="${r.booking_id}"
-                                data-dir="${isSendBack ? 'sendback' : 'recall'}"
-                                title="${isSendBack ? 'Send Back to Origin Branch' : 'Recall Transfer Back to Origin Branch'}">
-                            <i class="bi bi-arrow-return-left me-1"></i>${isSendBack ? 'Send Back' : 'Recall'}
+                                data-dir="sendback"
+                                title="Send Back to Origin Branch">
+                            <i class="bi bi-arrow-return-left me-1"></i>Send Back
                         </button>`;
                 }
 

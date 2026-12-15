@@ -22,6 +22,29 @@ let viewerExpenseId = null;
 // Admin History modal state
 let currentHistAction = "all";
 
+// Group expenses table by Expense Head (default ON)
+let groupExpensesByHead = true;
+
+$(document).on("click", "#btnExpGroupHead", function () {
+    if (groupExpensesByHead) return;
+    groupExpensesByHead = true;
+    $("#btnExpGroupHead").removeClass("btn-outline-secondary").addClass("btn-primary");
+    $("#btnExpChrono").removeClass("btn-primary").addClass("btn-outline-secondary");
+    if ($.fn.DataTable.isDataTable("#expense_table")) {
+        $("#expense_table").DataTable().order([[1, "asc"], [9, "desc"]]).draw();
+    }
+});
+
+$(document).on("click", "#btnExpChrono", function () {
+    if (!groupExpensesByHead) return;
+    groupExpensesByHead = false;
+    $("#btnExpChrono").removeClass("btn-outline-secondary").addClass("btn-primary");
+    $("#btnExpGroupHead").removeClass("btn-primary").addClass("btn-outline-secondary");
+    if ($.fn.DataTable.isDataTable("#expense_table")) {
+        $("#expense_table").DataTable().order([[9, "desc"]]).draw();
+    }
+});
+
 function escExpH(s) {
     return String(s == null ? "" : s)
         .replace(/&/g, "&amp;")
@@ -605,7 +628,25 @@ function getAllExpenses() {
                 lengthChange: false,
                 destroy: true,
                 responsive: true,
-                order: [[9, "desc"]] // Sort by Created At (column 9 with Receipt column)
+                order: groupExpensesByHead ? [[1, "asc"], [9, "desc"]] : [[9, "desc"]],
+                drawCallback: function () {
+                    const api = this.api();
+                    const $tbody = $(api.table().body());
+                    $tbody.find("tr.exp-head-bundle-start").removeClass("exp-head-bundle-start");
+                    if (!groupExpensesByHead) return;
+
+                    const pageNodes = api.rows({ page: "current" }).nodes();
+                    const pageData = api.rows({ page: "current" }).data();
+                    let lastHead = null;
+
+                    for (let idx = 0; idx < pageData.length; idx++) {
+                        const headName = String(pageData[idx][1] || "-");
+                        if (idx > 0 && headName !== lastHead) {
+                            $(pageNodes[idx]).addClass("exp-head-bundle-start");
+                        }
+                        lastHead = headName;
+                    }
+                }
             });
             dtable.clear().draw();
 
@@ -639,6 +680,18 @@ function getAllExpenses() {
                     </button>
                 `;
 
+                const tsMs = exp.created_at ? new Date(exp.created_at).getTime() : 0;
+                const sortKey = String(isNaN(tsMs) ? 0 : tsMs).padStart(15, "0");
+                const createdCell = `
+                    <span class="d-none">${sortKey}</span>
+                    <div class="fw-semibold" style="font-size:0.82rem; line-height:1.25;">
+                        <i class="bi bi-person-fill text-primary me-1"></i>${escExpH(exp.created_by || "-")}
+                    </div>
+                    <div class="text-muted" style="font-size:0.76rem;">
+                        ${escExpH(formatDateTimeWithSeconds(exp.created_at) || "-")}
+                    </div>
+                `;
+
                 dtable.row.add([
                     exp.id,
                     escExpH(exp.expense_head || "-"),
@@ -649,7 +702,7 @@ function getAllExpenses() {
                     escExpH(exp.branch || "-"),
                     escExpH(exp.approved_by || exp.created_by || "-"),
                     receiptCell,
-                    formatDateTimeWithSeconds(exp.created_at) || "-",
+                    createdCell,
                     `${editBtn} ${deleteBtn}`
                 ]).draw(false);
             });
@@ -1054,41 +1107,273 @@ $(document).ready(function () {
     getAllExpenses();
 });
 
+function getOrderedExpensesForExport(rawRows) {
+    const list = (rawRows || []).slice();
+    if (!groupExpensesByHead) return list;
+    return list.sort((a, b) => {
+        const ha = String(a.expense_head || "-").toLowerCase();
+        const hb = String(b.expense_head || "-").toLowerCase();
+        if (ha < hb) return -1;
+        if (ha > hb) return 1;
+        const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+        return tb - ta;
+    });
+}
+
 // =============== PDF (Print View) ===============
 $(document).on("click", "#btnPrintPdf", function () {
     if (!window.__lastExpenseData || window.__lastExpenseData.length === 0) {
         showToastMessage("error", "No data loaded yet.");
         return;
     }
-    const rows = window.__lastExpenseData;
+    const rows = getOrderedExpensesForExport(window.__lastExpenseData);
     const from = $("#from_date").val() || "All", to = $("#to_date").val() || "All";
-    const branch = rows[0]?.branch || "All Branches";
-    const total = rows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+    const branchSet = [...new Set(rows.map(r => r.branch).filter(Boolean))];
+    const branch = branchSet.length === 1 ? branchSet[0] : "All Branches";
+    const printedAt = formatDateTimeWithSeconds(new Date().toISOString());
 
-    let bodyRows = rows.map((r, i) => `
-        <tr><td>${i + 1}</td><td>${escExpH(r.expense_head || "-")}</td><td style="text-align:right">${Number(r.amount || 0).toLocaleString(undefined,{minimumFractionDigits:2})}</td>
-        <td>${escExpH(r.paid_to || "-")}</td><td>${escExpH(r.description || "-")}</td><td>${escExpH(r.payment_method || "-")}</td>
-        <td>${escExpH(r.branch || "-")}</td><td>${escExpH(r.approved_by || r.created_by || "-")}</td><td>${formatDateTimeWithSeconds(r.created_at) || "-"}</td></tr>
-    `).join("");
+    let total = 0;
+    let cashTotal = 0;
+    let onlineOtherTotal = 0;
+    const headSubtotals = {};
+
+    rows.forEach(r => {
+        const amt = parseFloat(r.amount) || 0;
+        const pm = String(r.payment_method || "Cash").toLowerCase();
+        total += amt;
+        if (pm.includes("cash")) cashTotal += amt;
+        else onlineOtherTotal += amt;
+
+        const h = r.expense_head || "-";
+        if (!headSubtotals[h]) headSubtotals[h] = { name: h, count: 0, total: 0 };
+        headSubtotals[h].count += 1;
+        headSubtotals[h].total += amt;
+    });
+
+    const summaryPillsHtml = Object.values(headSubtotals)
+        .sort((a, b) => b.total - a.total)
+        .map(st => `
+            <div class="head-pill">
+                <span class="hp-name">${escExpH(st.name)}</span>
+                <span class="hp-cnt">${st.count}</span>
+                <span class="hp-amt">Rs. ${st.total.toLocaleString()}</span>
+            </div>
+        `).join("");
+
+    let lastHead = null;
+    let bodyRows = rows.map((r, i) => {
+        const h = r.expense_head || "-";
+        const isBundleStart = (groupExpensesByHead && i > 0 && h !== lastHead);
+        lastHead = h;
+        const pm = r.payment_method || "Cash";
+        const isCash = pm.toLowerCase().includes("cash");
+        const pmBadge = `<span class="pm-pill ${isCash ? 'pm-cash' : 'pm-online'}">${escExpH(pm)}</span>`;
+        return `
+        <tr class="${isBundleStart ? 'bundle-start' : ''}">
+            <td class="c-idx">${i + 1}</td>
+            <td class="c-head">${escExpH(h)}</td>
+            <td class="c-amt">${Number(r.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+            <td>${escExpH(r.paid_to || "-")}</td>
+            <td class="c-desc">${escExpH(r.description || "-")}</td>
+            <td class="c-ctr">${pmBadge}</td>
+            <td>${escExpH(r.branch || "-")}</td>
+            <td>${escExpH(r.approved_by || r.created_by || "-")}</td>
+            <td class="c-created">
+                <div class="cr-name">${escExpH(r.created_by || "-")}</div>
+                <div class="cr-time">${formatDateTimeWithSeconds(r.created_at) || "-"}</div>
+            </td>
+        </tr>`;
+    }).join("");
 
     const win = window.open("", "_blank");
-    win.document.write(`<html><head><title>Expense Report</title>
+    win.document.write(`<html><head><title>Expense Report — ${escExpH(branch)}</title>
     <style>
         @page { size: landscape; margin: 10mm; }
-        body { font-family: Arial, sans-serif; padding: 12px; font-size: 12px; }
-        h2 { margin: 0 0 2px; text-align: center; }
-        .meta { text-align: center; color: #555; margin-bottom: 14px; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #999; padding: 5px 7px; text-align: center; }
-        thead th { background: #f1f1f1; }
-        .grand-row td { background: #1e3a5f; color: #fff; font-weight: bold; }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            color: #0f172a;
+            margin: 0;
+            padding: 10px 14px;
+            font-size: 11px;
+            background: #ffffff;
+        }
+        .masthead {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            color: #ffffff;
+            border-radius: 10px;
+            padding: 14px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .mh-brand { font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; opacity: 0.8; font-weight: 700; }
+        .mh-title { font-size: 18px; font-weight: 800; margin: 2px 0; }
+        .mh-sub { font-size: 11px; opacity: 0.9; }
+        .mh-right { text-align: right; font-size: 10.5px; line-height: 1.5; }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .kpi-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 9px 12px;
+            background: #f8fafc;
+        }
+        .kpi-card.is-grand {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
+        .kpi-lbl { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; font-weight: 700; }
+        .kpi-val { font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 3px; font-variant-numeric: tabular-nums; }
+        .kpi-card.is-grand .kpi-val { color: #1d4ed8; }
+        .head-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 12px;
+            align-items: center;
+        }
+        .head-strip-lbl { font-size: 10px; font-weight: 700; color: #475569; text-transform: uppercase; margin-right: 4px; }
+        .head-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            padding: 3px 9px;
+            font-size: 10px;
+        }
+        .hp-name { font-weight: 700; color: #1e293b; }
+        .hp-cnt { background: #e2e8f0; color: #334155; border-radius: 999px; padding: 0 5px; font-weight: 700; font-size: 9px; }
+        .hp-amt { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+        table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
+        thead th {
+            background: #f1f5f9;
+            color: #334155;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            padding: 7px 7px;
+            border-bottom: 2px solid #cbd5e1;
+            border-right: 1px solid #e2e8f0;
+            text-align: left;
+        }
+        thead th.c-amt, thead th.c-ctr, thead th.c-idx { text-align: center; }
+        tbody td {
+            padding: 6px 7px;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #f1f5f9;
+            vertical-align: middle;
+        }
+        tbody tr:nth-child(even) { background: #fafcff; }
+        tbody tr.bundle-start td { border-top: 2px solid #94a3b8; }
+        .c-idx { text-align: center; color: #64748b; font-weight: 600; width: 32px; }
+        .c-head { font-weight: 700; color: #0f172a; }
+        .c-amt { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .c-desc { max-width: 220px; color: #334155; }
+        .c-ctr { text-align: center; }
+        .cr-name { font-weight: 600; color: #0f172a; font-size: 10.5px; }
+        .cr-time { color: #64748b; font-size: 9.5px; white-space: nowrap; }
+        .pm-pill {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 9.5px;
+            font-weight: 700;
+        }
+        .pm-cash { background: #dcfce7; color: #15803d; }
+        .pm-online { background: #dbeafe; color: #1d4ed8; }
+        .grand-row td {
+            background: #0f172a !important;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 12px;
+            padding: 8px 10px;
+            border-top: 2px solid #0f172a;
+        }
+        .footer-note {
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 9.5px;
+            color: #64748b;
+        }
+        @media print {
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 0; }
+        }
     </style></head><body>
-    <h2>EXPENSE REPORT &mdash; ${escExpH(branch)}</h2>
-    <div class="meta">From: ${from} &nbsp;|&nbsp; To: ${to}</div>
-    <table><thead><tr><th>S.No</th><th>Expense Head</th><th>Amount</th><th>Paid To</th><th>Description</th><th>Payment Method</th><th>Branch</th><th>Approved By</th><th>Created At</th></tr></thead>
-    <tbody>${bodyRows}
-    <tr class="grand-row"><td colspan="2" style="text-align:right;">Grand Total</td><td style="text-align:right;">${total.toLocaleString(undefined,{minimumFractionDigits:2})}</td><td colspan="6"></td></tr>
-    </tbody></table>
+    <div class="masthead">
+        <div>
+            <div class="mh-brand">TMC Diagnostic Center</div>
+            <div class="mh-title">Expense Report &mdash; ${escExpH(branch)}</div>
+            <div class="mh-sub">Period: <strong>${escExpH(from)}</strong> to <strong>${escExpH(to)}</strong> &bull; Order: ${groupExpensesByHead ? 'Bundled by Expense Head' : 'Chronological'}</div>
+        </div>
+        <div class="mh-right">
+            <div><strong>Printed At:</strong> ${escExpH(printedAt)}</div>
+            <div><strong>Total Records:</strong> ${rows.length}</div>
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-lbl">Total Entries</div>
+            <div class="kpi-val">${rows.length}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Cash Paid</div>
+            <div class="kpi-val">Rs. ${cashTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Online / Other</div>
+            <div class="kpi-val">Rs. ${onlineOtherTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+        </div>
+        <div class="kpi-card is-grand">
+            <div class="kpi-lbl">Grand Total</div>
+            <div class="kpi-val">Rs. ${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+        </div>
+    </div>
+
+    <div class="head-strip">
+        <span class="head-strip-lbl">By Head:</span>
+        ${summaryPillsHtml}
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th class="c-idx">#</th>
+                <th>Expense Head</th>
+                <th class="c-amt">Amount (Rs.)</th>
+                <th>Paid To</th>
+                <th>Description</th>
+                <th class="c-ctr">Method</th>
+                <th>Branch</th>
+                <th>Approved By</th>
+                <th>Created By / At</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${bodyRows}
+            <tr class="grand-row">
+                <td colspan="2" style="text-align:right;">Grand Total</td>
+                <td style="text-align:right; font-variant-numeric: tabular-nums;">Rs. ${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                <td colspan="6"></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="footer-note">
+        <span>Generated from TMC POS Expenses Ledger</span>
+        <span>${groupExpensesByHead ? 'Bundled by Expense Head' : 'Sorted Chronologically'}</span>
+    </div>
     <script>window.onload = () => window.print();<` + `/script>
     </body></html>`);
     win.document.close();
@@ -1100,7 +1385,7 @@ $(document).on("click", "#btnExportExcel", function () {
         showToastMessage("error", "No data loaded yet.");
         return;
     }
-    const rows = window.__lastExpenseData;
+    const rows = getOrderedExpensesForExport(window.__lastExpenseData);
     const from = $("#from_date").val() || "All", to = $("#to_date").val() || "All";
     const branch = rows[0]?.branch || "All Branches";
     const total = rows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
@@ -1109,7 +1394,7 @@ $(document).on("click", "#btnExportExcel", function () {
     aoa.push(["EXPENSE REPORT — " + branch]);
     aoa.push(["From: " + from + "  |  To: " + to]);
     aoa.push([]);
-    aoa.push(["S.No", "Expense Head", "Amount", "Paid To", "Description", "Payment Method", "Branch", "Approved By", "Receipt URL", "Created At"]);
+    aoa.push(["S.No", "Expense Head", "Amount", "Paid To", "Description", "Payment Method", "Branch", "Approved By", "Created By", "Receipt URL", "Created At"]);
 
     rows.forEach((r, i) => {
         aoa.push([
@@ -1121,13 +1406,14 @@ $(document).on("click", "#btnExportExcel", function () {
             r.payment_method || "-",
             r.branch || "-",
             r.approved_by || r.created_by || "-",
+            r.created_by || "-",
             r.receipt_photo_url || "-",
             formatDateTimeWithSeconds(r.created_at) || "-"
         ]);
     });
 
     aoa.push([]);
-    aoa.push(["", "Grand Total", total, "", "", "", "", "", "", ""]);
+    aoa.push(["", "Grand Total", total, "", "", "", "", "", "", "", ""]);
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     const wb = XLSX.utils.book_new();

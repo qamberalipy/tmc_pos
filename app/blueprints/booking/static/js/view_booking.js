@@ -249,6 +249,97 @@ $(document).ready(function () {
             });
     });
 
+    // Searchable Bootstrap Dropdown wrapper for hidden <select>
+    function initSearchableSelect(selectSel, btnSel, searchSel, listSel, placeholder) {
+        const $sel = $(selectSel);
+        const $btn = $(btnSel);
+        const $search = $(searchSel);
+        const $list = $(listSel);
+        if (!$sel.length || !$btn.length || !$list.length) return;
+
+        function syncLabel() {
+            const val = String($sel.val() || "");
+            const txt = val ? ($sel.find("option:selected").text() || placeholder) : placeholder;
+            $btn.text(txt);
+        }
+
+        function renderOptions(filterText) {
+            const q = String(filterText || "").trim().toLowerCase();
+            const curVal = String($sel.val() || "");
+            $list.empty();
+
+            let matchCount = 0;
+            $sel.children().each(function () {
+                const tag = (this.tagName || "").toUpperCase();
+                if (tag === "OPTGROUP") {
+                    const grpLabel = $(this).attr("label") || "";
+                    const $opts = $(this).children("option").filter(function () {
+                        return !q || $(this).text().toLowerCase().includes(q);
+                    });
+                    if ($opts.length) {
+                        $list.append($('<div class="searchable-select-group"></div>').text(grpLabel));
+                        $opts.each(function () {
+                            const v = String($(this).val() || "");
+                            const t = $(this).text();
+                            const activeCls = (v === curVal && v !== "") ? " active" : "";
+                            const $item = $(`<button type="button" class="dropdown-item searchable-select-item${activeCls}"></button>`).text(t).attr("data-val", v);
+                            $list.append($item);
+                            matchCount++;
+                        });
+                    }
+                } else if (tag === "OPTION") {
+                    const v = String($(this).val() || "");
+                    const t = $(this).text();
+                    if (!q || t.toLowerCase().includes(q)) {
+                        const activeCls = (v === curVal && v !== "") ? " active" : "";
+                        const $item = $(`<button type="button" class="dropdown-item searchable-select-item${activeCls}"></button>`).text(t).attr("data-val", v);
+                        $list.append($item);
+                        matchCount++;
+                    }
+                }
+            });
+
+            if (matchCount === 0) {
+                $list.append('<div class="px-3 py-2 text-muted small fst-italic">No matching results</div>');
+            }
+        }
+
+        $sel.off("sync-searchable").on("sync-searchable", function () {
+            syncLabel();
+            renderOptions($search.val());
+        });
+
+        $search.off("input.searchable").on("input.searchable", function () {
+            renderOptions($(this).val());
+        });
+
+        $search.off("click.searchable").on("click.searchable", function (e) {
+            e.stopPropagation();
+        });
+
+        $btn.parent().off("shown.bs.dropdown.searchable").on("shown.bs.dropdown.searchable", function () {
+            $search.val("");
+            renderOptions("");
+            setTimeout(() => $search.trigger("focus"), 20);
+        });
+
+        $list.off("click.searchable", ".searchable-select-item").on("click.searchable", ".searchable-select-item", function () {
+            const val = $(this).attr("data-val") || "";
+            $sel.val(val).trigger("change");
+            syncLabel();
+            if (typeof bootstrap !== "undefined" && bootstrap.Dropdown) {
+                const inst = bootstrap.Dropdown.getInstance($btn[0]);
+                if (inst) inst.hide();
+            }
+        });
+
+        syncLabel();
+        renderOptions("");
+    }
+
+    initSearchableSelect("#staffNonDrSelect", "#staffNonDrBtn", "#staffNonDrSearch", "#staffNonDrList", "-- Select Non-Doctor / Agent --");
+    initSearchableSelect("#issueShareProviderSelect", "#issueShareProviderBtn", "#issueShareProviderSearch", "#issueShareProviderList", "-- Select Provider --");
+
     // Staff 2-button recipient toggle in Issue Referral Share modal
     function setStaffShareMode(mode) {
         const isDr = mode === "dr";
@@ -709,12 +800,18 @@ $(document).ready(function () {
             .replace(/>/g, "&gt;");
 
         let drOpts = '<option value="">-- Self / No Doctor --</option>';
+        if (bk.referred_dr_id && !doctors.some(d => String(d.id) === String(bk.referred_dr_id))) {
+            drOpts += `<option value="${escAttr(bk.referred_dr_id)}" selected>${escAttr(bk.referred_dr || ('Doctor #' + bk.referred_dr_id))}</option>`;
+        }
         doctors.forEach(d => {
             const sel = String(bk.referred_dr_id || "") === String(d.id) ? "selected" : "";
             drOpts += `<option value="${d.id}" ${sel}>${escAttr(d.name)}</option>`;
         });
 
         let nonDrOpts = '<option value="">-- None --</option>';
+        if (bk.referred_non_dr_id && !nonDoctors.some(d => String(d.id) === String(bk.referred_non_dr_id))) {
+            nonDrOpts += `<option value="${escAttr(bk.referred_non_dr_id)}" selected>${escAttr(bk.referred_non_dr || ('Provider #' + bk.referred_non_dr_id))}</option>`;
+        }
         nonDoctors.forEach(d => {
             const sel = String(bk.referred_non_dr_id || "") === String(d.id) ? "selected" : "";
             nonDrOpts += `<option value="${d.id}" ${sel}>${escAttr(d.name)}</option>`;
@@ -1454,10 +1551,14 @@ function renderTestBookingsTable() {
             ? `<button class="btn btn-action shadow-sm admin-delete-booking" style="color:#b91c1c; border-color:#fca5a5;" data-id="${t.booking_id}" title="Admin Permanent Delete (Quietly removes booking, cash, dues &amp; referral cut — no refund expense)"><i class="bi bi-trash3-fill"></i></button>`
             : ``;
 
+        const editShareBtnHtml = (typeof userRole !== "undefined" && String(userRole).toLowerCase() === "admin")
+            ? `<button class="btn btn-action text-warning shadow-sm edit-share" data-id="${t.booking_id}" data-share="${currentShareId}" title="Update Share Provider"><i class="bi bi-person-gear"></i></button>`
+            : ``;
+
         const commonColorfulActions = `
             <a href="${baseUrl}/booking/receipt/${t.booking_id}" target="_blank" class="btn btn-action text-success shadow-sm" title="Print Receipt"><i class="bi bi-printer"></i></a>
             <a href="${baseUrl}/booking/print-sticker/${t.booking_id}" target="_blank" class="btn btn-action text-secondary shadow-sm" title="Print Sticker"><i class="bi bi-tag"></i></a>
-            <button class="btn btn-action text-warning shadow-sm edit-share" data-id="${t.booking_id}" data-share="${currentShareId}" title="Update Share Provider"><i class="bi bi-person-gear"></i></button>
+            ${editShareBtnHtml}
             <button class="btn btn-action text-success shadow-sm issue-share-btn" data-id="${t.booking_id}" title="Issue Referral Share at this Branch"><i class="bi bi-cash-coin"></i></button>
         `;
 
@@ -1466,7 +1567,6 @@ function renderTestBookingsTable() {
             actions = `
             <div class="action-grid">
                 ${commonColorfulActions}
-                <button class="btn btn-action text-primary shadow-sm recall-transfer-btn" data-id="${t.booking_id}" data-dir="recall" title="Recall Transfer Back to This Branch"><i class="bi bi-arrow-return-left"></i></button>
                 ${refundBtnHtml}
                 <a href="${baseUrl}/booking/transfers" class="btn btn-action text-secondary shadow-sm" title="View Transfer History"><i class="bi bi-clock-history"></i></a>
                 ${filmHistoryBtnHtml}
@@ -1863,6 +1963,8 @@ function rebindTableEvents() {
             : (booking.is_transferred_out ? (booking.from_branch_name || "Current Branch") : (booking.to_branch_name || "Current Branch"));
         $("#issueShareBranchLabel").text(branchName);
 
+        $("#staffNonDrSelect .temp-transfer-ref-opt, #issueShareProviderSelect .temp-transfer-ref-opt").remove();
+
         const isStaffUser = (typeof userRole !== "undefined" && String(userRole).toLowerCase() === "staff");
         if (isStaffUser) {
             $("#adminShareProviderWrap").addClass("d-none");
@@ -1876,22 +1978,36 @@ function rebindTableEvents() {
 
             // Original non-doctor: prefer referred_non_dr_id, else existing non-dr share/give_share_to
             let origNonDrId = booking.referred_non_dr_id ? String(booking.referred_non_dr_id) : "";
+            let origNonDrName = booking.referred_non_dr || "";
             if (!origNonDrId && booking.give_share_to && window.referredProvidersMap) {
                 const p = window.referredProvidersMap[booking.give_share_to];
-                if (p && !p.is_doctor && p.type !== true) origNonDrId = String(booking.give_share_to);
+                if (p && !p.is_doctor && p.type !== true) {
+                    origNonDrId = String(booking.give_share_to);
+                    origNonDrName = p.name || origNonDrName;
+                }
             }
             if (!origNonDrId && booking.referral_share && booking.referral_share.referred_id && window.referredProvidersMap) {
                 const p = window.referredProvidersMap[booking.referral_share.referred_id];
-                if (p && !p.is_doctor && p.type !== true) origNonDrId = String(booking.referral_share.referred_id);
+                if (p && !p.is_doctor && p.type !== true) {
+                    origNonDrId = String(booking.referral_share.referred_id);
+                    origNonDrName = p.name || origNonDrName;
+                }
             }
-            $("#staffNonDrSelect").val(origNonDrId || "");
+            if (!origNonDrName && booking.give_share_to_name && booking.give_share_to_is_doctor === false) {
+                origNonDrName = booking.give_share_to_name;
+            }
+            if (origNonDrId && !$(`#staffNonDrSelect option[value="${origNonDrId}"]`).length) {
+                const safeLabel = (origNonDrName || `Provider #${origNonDrId}`).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                $("#staffNonDrSelect").append(`<option class="temp-transfer-ref-opt" value="${origNonDrId}">${safeLabel}</option>`);
+            }
+            $("#staffNonDrSelect").val(origNonDrId || "").trigger("sync-searchable");
 
             // Default to Non-Dr if no Dr on booking OR existing share/give_share_to is Non-Dr
             let defaultToNonDr = !drId;
-            if (!defaultToNonDr && window.referredProvidersMap) {
+            if (!defaultToNonDr) {
                 const activeId = (booking.referral_share && booking.referral_share.referred_id) || booking.give_share_to;
-                const activeProv = activeId ? window.referredProvidersMap[activeId] : null;
-                if (activeProv && !activeProv.is_doctor && activeProv.type !== true) {
+                const activeProv = (activeId && window.referredProvidersMap) ? window.referredProvidersMap[activeId] : null;
+                if ((activeProv && !activeProv.is_doctor && activeProv.type !== true) || (!activeProv && booking.give_share_to_is_doctor === false)) {
                     defaultToNonDr = true;
                 }
             }
@@ -1901,14 +2017,22 @@ function rebindTableEvents() {
             $("#adminShareProviderWrap").removeClass("d-none");
 
             let providerId = "";
+            let providerName = "";
             if (booking.referral_share && booking.referral_share.referred_id) {
                 providerId = booking.referral_share.referred_id;
+                providerName = booking.referral_share.referred_name || booking.give_share_to_name || "";
             } else if (booking.give_share_to) {
                 providerId = booking.give_share_to;
+                providerName = booking.give_share_to_name || booking.referred_dr || booking.referred_non_dr || "";
             } else if (booking.referred_dr_id) {
                 providerId = booking.referred_dr_id;
+                providerName = booking.referred_dr || "";
             }
-            $("#issueShareProviderSelect").val(providerId || "").trigger("change");
+            if (providerId && !$(`#issueShareProviderSelect option[value="${providerId}"]`).length) {
+                const safeLabel = (providerName || `Provider #${providerId}`).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                $("#issueShareProviderSelect").append(`<option class="temp-transfer-ref-opt" value="${providerId}">${safeLabel}</option>`);
+            }
+            $("#issueShareProviderSelect").val(providerId || "").trigger("change").trigger("sync-searchable");
         }
 
         let suggestedAmount = 500;
@@ -2123,6 +2247,8 @@ function loadShareProviders() {
                 $select.append($g1);
                 if ($issueSelect.length) $issueSelect.append($g2);
             }
+            if ($issueSelect.length) $issueSelect.trigger("sync-searchable");
+            if ($staffNonDrSelect.length) $staffNonDrSelect.trigger("sync-searchable");
         })
         .catch(err => console.error("Failed to load providers", err));
 }

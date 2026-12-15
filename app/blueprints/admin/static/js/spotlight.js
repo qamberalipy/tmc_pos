@@ -119,6 +119,11 @@
     var netCashPositive = Number(f.net_cash || 0) >= 0;
     var netOnlinePositive = Number(f.net_online || 0) >= 0;
     var netTotalPositive = Number(f.net_total || 0) >= 0;
+    var heldTotal = Number(o.transfers_held_total || 0);
+    var heldCash = Number(o.transfers_held_cash || 0);
+    var heldOnline = Number(o.transfers_held_online || 0);
+    var transferredOutUrl = '/booking/appointments-transfers?tab=TransferredOut';
+    var heldColor = heldTotal > 0 ? 'var(--sp-ochre)' : 'var(--sp-ink)';
 
     var cards = [
       {
@@ -127,7 +132,7 @@
         valColor: 'var(--sp-ink)',
         pill: colDelta,
         f1: 'Cash <strong>' + fmtMoney(f.cash_collected) + '</strong> · Online <strong>' + fmtMoney(f.online_collected) + '</strong>',
-        f2: 'Dues Cleared: <strong>' + fmtMoney(f.due_clearances_collected) + '</strong>'
+        f2: 'Dues Cleared: <strong>' + fmtMoney(f.due_clearances_collected) + '</strong> · <a href="' + transferredOutUrl + '" title="View Transferred Out bookings" style="color:' + heldColor + ';text-decoration:none;font-weight:700;">Cash Held: ' + fmtMoney(heldTotal) + ' &rarr;</a>'
       },
       {
         lbl: 'Total Expenses',
@@ -143,7 +148,7 @@
         valColor: netCashPositive ? 'var(--sp-emerald)' : 'var(--sp-crimson)',
         pill: '<span class="sp-pill ' + (netCashPositive ? 'sp-pill-ok' : 'sp-pill-bad') + '">Prev ' + fmtMoney(f.prev_day_net_cash) + '</span>',
         f1: 'Cash In <strong>' + fmtMoney(f.cash_collected) + '</strong> &minus; Cash Exp <strong>' + fmtMoney(f.cash_expenses) + '</strong>',
-        f2: 'Physical counter cash balance'
+        f2: '<a href="' + transferredOutUrl + '" title="View Transferred Out bookings" style="color:inherit;text-decoration:none;">Transfer Held Today: <strong style="color:' + heldColor + ';">' + fmtMoney(heldTotal) + ' &rarr;</strong></a> (C: <strong>' + fmtMoney(heldCash) + '</strong> · O: <strong>' + fmtMoney(heldOnline) + '</strong>)'
       },
       {
         lbl: 'Net Online / Bank',
@@ -222,7 +227,7 @@
       var trOut = Number(b.transfers_out || 0);
       var trHeld = Number(b.cash_held_out || 0);
       var trCell = '<span class="sp-num">' + trIn + ' / ' + trOut + '</span>' +
-        (trHeld > 0 ? '<div class="text-muted" style="font-size:0.68rem;">Held: ' + fmtMoney(trHeld) + '</div>' : '');
+        '<div><a href="/booking/appointments-transfers?tab=TransferredOut" onclick="event.stopPropagation();" title="View Transferred Out bookings" style="font-size:0.68rem;text-decoration:none;' + (trHeld > 0 ? 'color:var(--sp-ochre);font-weight:700;' : 'color:var(--sp-muted);') + '">Held: ' + fmtMoney(trHeld) + ' &rarr;</a></div>';
 
       return '<tr class="sp-br-row" data-branch-card="' + b.branch_id + '">' +
         '<td class="fw-semibold">' + esc(b.branch_name.replace(/\s*Branch$/i, '')) + '</td>' +

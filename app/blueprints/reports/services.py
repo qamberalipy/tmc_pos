@@ -1419,6 +1419,7 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
 
     # 3. Expenses Breakdown (Individual items with description, Cash vs Non-Cash) & Patient Discounts / Refunds
     exp_query = db.session.query(
+        Expenses.id.label("exp_id"),
         Expense_head.name.label("head_name"),
         Expenses.payment_method.label("payment_method"),
         Expenses.amount.label("amount"),
@@ -1432,6 +1433,30 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         exp_query = exp_query.filter(Expenses.created_by == user_id)
 
     exp_rows = exp_query.order_by(Expenses.amount.desc(), Expenses.id.desc()).all()
+
+    # Batch-load linked ReferralShare rows so each referred patient appears as a separate row with Booking ID
+    shares_by_exp = defaultdict(list)
+    exp_ids = [r.exp_id for r in exp_rows if r.exp_id]
+    if exp_ids:
+        from app.models.referred import ReferralShare, Referred
+        rs_rows = (
+            db.session.query(
+                ReferralShare.expense_id,
+                ReferralShare.booking_id,
+                ReferralShare.share_amount,
+                TestBooking.is_transferred_in,
+                TestBooking.transferred_from_booking_id,
+                TestBooking.patient_name,
+                Referred.name.label("provider_name"),
+            )
+            .outerjoin(TestBooking, TestBooking.id == ReferralShare.booking_id)
+            .outerjoin(Referred, Referred.id == ReferralShare.referred_id)
+            .filter(ReferralShare.expense_id.in_(exp_ids))
+            .order_by(ReferralShare.id.asc())
+            .all()
+        )
+        for sh in rs_rows:
+            shares_by_exp[sh.expense_id].append(sh)
 
     # Patient Discounts from TestBooking (non-cash billing reduction; excluded from cash expenses)
     disc_query = db.session.query(func.sum(TestBooking.discount_value)).filter(
@@ -1471,13 +1496,32 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         else:
             disp_name = h_name if is_cash_exp else f"{h_name} ({pm_norm})"
 
-        expense_items.append({
-            "name": disp_name,
-            "description": desc_txt,
-            "amount": amt,
-            "payment_method": pm_norm,
-            "is_cash": is_cash_exp
-        })
+        linked_shares = shares_by_exp.get(r.exp_id)
+        if linked_shares:
+            for sh in linked_shares:
+                disp_bid = (
+                    sh.transferred_from_booking_id
+                    if (sh.is_transferred_in and sh.transferred_from_booking_id)
+                    else sh.booking_id
+                )
+                patient_part = f" ({sh.patient_name})" if sh.patient_name else ""
+                prov_part = f" — {sh.provider_name}" if sh.provider_name else ""
+                sh_amt = amt if len(linked_shares) == 1 else _to_float(sh.share_amount)
+                expense_items.append({
+                    "name": disp_name,
+                    "description": f"Booking #{disp_bid}{patient_part}{prov_part}",
+                    "amount": sh_amt,
+                    "payment_method": pm_norm,
+                    "is_cash": is_cash_exp
+                })
+        else:
+            expense_items.append({
+                "name": disp_name,
+                "description": desc_txt,
+                "amount": amt,
+                "payment_method": pm_norm,
+                "is_cash": is_cash_exp
+            })
 
     # Total actual expenses paid out (Cash + Non-Cash; never inflated by non-cash billing discounts)
     total_expense = round(cash_expenses_paid + non_cash_expenses_paid, 2)

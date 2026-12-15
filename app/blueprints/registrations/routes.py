@@ -43,6 +43,7 @@ def expense_registration():
 
 # Create Expense Head
 @registrations_bp.route("/expense-head", methods=["POST"])
+@login_required
 def create_expense_head():
     data = request.get_json() or {}
     # name, branch_id, created_by are required (service validates)
@@ -53,8 +54,9 @@ def create_expense_head():
 
 # Get All Expense Heads (with branch_name & created_by username)
 @registrations_bp.route("/expense-head", methods=["GET"])
+@login_required
 def fetch_expense_heads():
-    role = session.get("role", "").lower()
+    role = (session.get("user_role") or session.get("role") or "").lower()
     branch_id = None if role == "admin" else session.get("branch_id")
 
     result, status = registrations_services.get_all_expense_heads(branch_id)
@@ -93,6 +95,7 @@ def get_all_expense_heads_list():
         return jsonify({"error": "An error occurred"}), 500
 
 @registrations_bp.route("/referred", methods=["POST"])
+@login_required
 def create_referred():
     data = request.get_json() or {}
     data["created_by"] = session.get("user_id")  # from session
@@ -102,9 +105,11 @@ def create_referred():
 
 # Get All
 @registrations_bp.route("/referred", methods=["GET"])
+@login_required
 def get_all_referred():
-    role = session.get("role", "").lower()
-    branch_id = None if role == "admin" else session.get("branch_id")
+    role = (session.get("user_role") or session.get("role") or "").lower()
+    branch_only = request.args.get("branch_only") == "1"
+    branch_id = session.get("branch_id") if (branch_only or role != "admin") else None
     result, status = registrations_services.get_all_referred(branch_id)
     return jsonify(result), status
 
@@ -140,6 +145,7 @@ def delete_referred(referred_id):
     return jsonify(result), status
 
 @registrations_bp.route('/referred/list', methods=['GET'])
+@login_required
 def get_all_referred_list():
     try:
         data = registrations_services.get_all_referred_service(session.get("branch_id"))

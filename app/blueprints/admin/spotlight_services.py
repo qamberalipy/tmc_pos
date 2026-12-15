@@ -601,6 +601,7 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
                     tl.id,
                     tl.old_booking_id,
                     tl.new_booking_id,
+                    tl.from_branch_id,
                     COALESCE(tl.patient_name, 'Patient') AS patient_name,
                     COALESCE(fb.branch_name, 'Branch #' || tl.from_branch_id::text) AS from_branch,
                     COALESCE(tb.branch_name, 'Branch #' || tl.to_branch_id::text) AS to_branch,
@@ -873,11 +874,12 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
         dt = _parse_iso_dt(tr.get("transferred_at_iso"))
         held_amt = float(tr.get("cash_held") or 0)
         pay_type = str(tr.get("payment_type") or "Cash").strip()
-        transfers_held_total += held_amt
-        if "cash" in pay_type.lower():
-            transfers_held_cash += held_amt
-        else:
-            transfers_held_online += held_amt
+        if (not filter_branch) or int(tr.get("from_branch_id") or 0) == int(branch_id):
+            transfers_held_total += held_amt
+            if "cash" in pay_type.lower():
+                transfers_held_cash += held_amt
+            else:
+                transfers_held_online += held_amt
         transfers_ledger.append({
             "id": tr.get("id"),
             "old_booking_id": tr.get("old_booking_id"),

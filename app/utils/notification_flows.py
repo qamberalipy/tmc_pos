@@ -107,6 +107,33 @@ NOTIFICATION_FLOWS = [
         ),
         "default_enabled": True,
     },
+    # --- SCHEDULED EMAIL FLOWS ---
+    {
+        "flow_number": 8,
+        "key": "email_tech_pending_1130pm",
+        "channel": "email",
+        "name": "Flow 8: Pending Technician Patients Alert (11:30 PM)",
+        "trigger": "Daily at 11:30 PM (Asia/Karachi) if any scan patient is still Waiting at Technician Drive",
+        "recipients": "All Active Admins",
+        "description": (
+            "Checks all branches at 11:30 PM and emails Admins a branch-wise list of any "
+            "Screening / Full Study / Contrast patients still pending at the technician end."
+        ),
+        "default_enabled": True,
+    },
+    {
+        "flow_number": 9,
+        "key": "email_daily_closing_sheet_1am",
+        "channel": "email",
+        "name": "Flow 9: Automated Daily Closing Sheet (1:00 AM)",
+        "trigger": "Daily at 1:00 AM (Asia/Karachi) for the current Lab Day (08:00–04:00)",
+        "recipients": "All Active Admins",
+        "description": (
+            "Automatically emails the full Day Closing Sheet financial & clinical summary "
+            "(income, expenses, drawer handover, MRI breakdown, transfers, appointments) for each branch to Admins at 1:00 AM."
+        ),
+        "default_enabled": True,
+    },
 ]
 
 FLOW_MAP = {f["key"]: f for f in NOTIFICATION_FLOWS}

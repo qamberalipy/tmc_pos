@@ -201,9 +201,9 @@ def get_all_referred(branch_id=None):
             .outerjoin(User, Referred.created_by == User.id)
         )
         if branch_id:
-            query = query.filter(Expense_head.branch_id == branch_id)
+            query = query.filter(Referred.branch_id == branch_id)
 
-        results = query.all()
+        results = query.order_by(Referred.name.asc()).all()
         return [_format_referred(r, branch_name, created_by_name) for r, branch_name, created_by_name in results], 200
 
     except SQLAlchemyError as e:

@@ -119,4 +119,10 @@ def create_app():
             )
         return response
 
+    try:
+        from app.utils.scheduled_emails import start_email_scheduler
+        start_email_scheduler(app)
+    except Exception as sched_err:
+        print("Email scheduler startup skipped:", sched_err)
+
     return app

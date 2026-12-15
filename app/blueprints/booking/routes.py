@@ -119,9 +119,10 @@ def print_sticker(booking_id):
         return redirect(url_for("main.error_page"))
 
 @booking_bp.route("/test-booking", methods=["GET"])
+@login_required
 def get_all_test_bookings():
-    role = session.get("role", "").lower()
-    branch_id = None if role == "admin" else session.get("branch_id")
+    role = (session.get("user_role") or session.get("role") or "").lower()
+    branch_id = session.get("branch_id")
     from_date = request.args.get("from_date")
     to_date = request.args.get("to_date")
     booking_types = request.args.get("types") or request.args.get("booking_types")
@@ -135,7 +136,6 @@ def get_all_test_bookings():
             from_date = limit_date_str
 
     result, status = booking_services.get_all_test_bookings(branch_id, from_date, to_date, booking_types)
-    print("All Bookings Data:", result)
     return jsonify(result), status
 
 @booking_bp.route("/test-booking/<int:booking_id>", methods=["GET"])
@@ -513,6 +513,8 @@ def update_share_route(share_id):
 @booking_bp.route("/update-share-provider", methods=["POST"])
 @login_required
 def update_share_provider():
+    if (session.get("user_role") or "").lower() != "admin":
+        return jsonify({"error": "Only Admin can change the referral share provider."}), 403
     data = request.get_json()
     user_id = session.get("user_id")
     
@@ -688,7 +690,8 @@ def recall_transfer_route(booking_id):
         booking_id=booking_id,
         reason=reason,
         user_id=user_id,
-        acting_branch_id=branch_id
+        acting_branch_id=branch_id,
+        actor_role=session.get("user_role"),
     )
     return jsonify(result), status
 
@@ -825,13 +828,13 @@ def api_get_technician_drive_list():
     search_term = request.args.get("search", "").strip()
     deep_link_id = request.args.get("booking_id", type=int)
 
-    if user_role == "techician":
+    if user_role in ("techician", "staff"):
         if search_term or deep_link_id:
             # Searching any patient ID / name bypasses the 3-day window completely
             from_date = None
             to_date = None
         else:
-            # Default technician worklist strictly shows last 3 days
+            # Default technician & staff worklist strictly shows last 3 days
             today_local = datetime.now(ZoneInfo("Asia/Karachi")).date()
             from_date = (today_local - timedelta(days=2)).strftime("%Y-%m-%d")
             to_date = today_local.strftime("%Y-%m-%d")

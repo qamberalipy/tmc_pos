@@ -33,6 +33,35 @@
     .status-issued .status-indicator { color: #2f855a; }
 
     /* Financial Highlight */
+    .searchable-select-menu {
+        max-height: 260px;
+        overflow-y: auto;
+        padding-top: 0;
+    }
+    .searchable-select-sticky {
+        position: sticky;
+        top: 0;
+        background: #ffffff;
+        padding: 8px 8px 6px;
+        border-bottom: 1px solid #e2e8f0;
+        z-index: 2;
+    }
+    .searchable-select-group {
+        padding: 5px 12px 2px;
+        font-size: 0.70rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+    .searchable-select-item {
+        font-size: 0.84rem;
+        padding: 6px 12px;
+        cursor: pointer;
+    }
+    [data-bs-theme="dark"] .searchable-select-sticky {
+        background: #1e293b;
+        border-bottom-color: #334155;
+    }
     .col-finance { background-color: #f8fafc; border-left: 1px solid #e2e8f0; }
     
     /* NEW: Due Column Highlight */
@@ -663,28 +692,29 @@
 
     /* === LEGIBILITY & EASE-OF-USE PASS === */
 
-    /* 1. Action buttons: big, easy-to-tap, 2 tidy rows of 6 */
+    /* 1. Action buttons: responsive 4-column (4-4) grid */
     .action-grid {
         display: grid;
-        grid-template-columns: repeat(6, 38px);
+        grid-template-columns: repeat(4, minmax(32px, 38px));
         gap: 6px;
         justify-content: center;
+        align-items: center;
     }
     .action-grid .btn-action {
-        width: 38px;
+        width: 100%;
         height: 36px;
         padding: 0 !important;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        border-radius: 9px;
+        border-radius: 0.5rem;
         border: 1px solid #dbe2ea;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
     }
     .action-grid .btn-action i { font-size: 1.12rem !important; }
     .action-grid .btn-action:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(15, 23, 42, 0.12); }
     #testReg_table th:last-child,
-    #testReg_table td:last-child { width: 270px; min-width: 270px; }
+    #testReg_table td:last-child { width: 185px; min-width: 180px; }
 
     /* 2. Bigger, clearer base text */
     #testReg_table td { padding: 10px 8px !important; font-size: 0.95rem !important; }
@@ -1166,9 +1196,20 @@
 
                 <div class="mb-3" id="adminShareProviderWrap">
                     <label class="form-label small fw-bold text-dark">Referral Provider <span class="text-danger">*</span></label>
-                    <select id="issueShareProviderSelect" class="form-select form-select-sm">
+                    <select id="issueShareProviderSelect" class="d-none">
                         <option value="">-- Select Provider --</option>
                     </select>
+                    <div class="dropdown w-100" id="issueShareProviderDropdown">
+                        <button type="button" class="form-select form-select-sm text-start text-truncate" id="issueShareProviderBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                            -- Select Provider --
+                        </button>
+                        <div class="dropdown-menu w-100 shadow-sm searchable-select-menu" aria-labelledby="issueShareProviderBtn">
+                            <div class="searchable-select-sticky">
+                                <input type="text" class="form-control form-control-sm" id="issueShareProviderSearch" placeholder="Search provider..." autocomplete="off">
+                            </div>
+                            <div id="issueShareProviderList"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="mb-3 d-none" id="staffShareRecipientWrap">
@@ -1189,9 +1230,20 @@
                         <span class="text-muted ms-1">(Locked to booking's referring doctor)</span>
                     </div>
                     <div id="staffNonDrBox" class="d-none">
-                        <select id="staffNonDrSelect" class="form-select form-select-sm">
+                        <select id="staffNonDrSelect" class="d-none">
                             <option value="">-- Select Non-Doctor / Agent --</option>
                         </select>
+                        <div class="dropdown w-100" id="staffNonDrDropdown">
+                            <button type="button" class="form-select form-select-sm text-start text-truncate" id="staffNonDrBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                                -- Select Non-Doctor / Agent --
+                            </button>
+                            <div class="dropdown-menu w-100 shadow-sm searchable-select-menu" aria-labelledby="staffNonDrBtn">
+                                <div class="searchable-select-sticky">
+                                    <input type="text" class="form-control form-control-sm" id="staffNonDrSearch" placeholder="Search Non-Doctor / Agent..." autocomplete="off">
+                                </div>
+                                <div id="staffNonDrList"></div>
+                            </div>
+                        </div>
                         <div class="form-text text-muted" style="font-size:0.72rem;">Original non-doctor is pre-selected; you can change to another non-doctor if needed.</div>
                     </div>
                 </div>
@@ -1653,5 +1705,5 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
-<script src="{{ url_for('booking.static', filename='js/view_booking.js') }}?v=5.8"></script>
+<script src="{{ url_for('booking.static', filename='js/view_booking.js') }}?v=5.10"></script>
 {% endblock %}
