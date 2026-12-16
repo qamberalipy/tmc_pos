@@ -71,3 +71,29 @@ def convert_to_utc(datetime_string: str, timezone: str = "Asia/Karachi"):
 
     # Convert → UTC
     return local_dt.astimezone(pytz.utc)
+
+
+def is_same_lab_day(dt_a, dt_b, branch_id=None):
+    """
+    Returns True if two datetimes fall in the same logical Lab Day
+    (08:00 local -> 04:00+1 local) for the given branch timezone.
+    """
+    if not dt_a or not dt_b:
+        return False
+
+    from app.models.branch import Branch
+
+    branch = Branch.query.get(branch_id) if branch_id else None
+    tz_string = branch.timezone if branch and hasattr(branch, "timezone") and branch.timezone else "Asia/Karachi"
+    try:
+        local_tz = ZoneInfo(tz_string)
+    except Exception:
+        local_tz = ZoneInfo("Asia/Karachi")
+
+    def _lab_date(dt):
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        local_dt = dt.astimezone(local_tz)
+        return (local_dt - timedelta(hours=8)).date()
+
+    return _lab_date(dt_a) == _lab_date(dt_b)

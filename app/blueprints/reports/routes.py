@@ -307,28 +307,32 @@ def assign_bookings():
                             "test_name": tests_map.get(t_id, f"Test #{t_id}"),
                         })
 
-                    base_url = (os.getenv("APP_BASE_URL") or "").strip().rstrip("/")
-                    if not base_url:
-                        base_url = request.host_url.rstrip("/")
-                    pending_cases_url = f"{base_url}/reports/pending_cases"
+                    from app.utils.notification_flows import is_flow_enabled
+                    if not is_flow_enabled("email_staff_assign_radiologist"):
+                        logger.info("[Flow Disabled] Skipping email_staff_assign_radiologist for Dr. %s", doctor_name)
+                    else:
+                        base_url = (os.getenv("APP_BASE_URL") or "").strip().rstrip("/")
+                        if not base_url:
+                            base_url = request.host_url.rstrip("/")
+                        pending_cases_url = f"{base_url}/reports/pending_cases"
 
-                    email_subject = f"New Cases Assigned – Dr. {doctor_name} ({len(case_items)} Tests)"
-                    html_body, text_body = build_assignment_email(
-                        doctor_name=doctor_name,
-                        assigned_by_name=assigned_by_name,
-                        branch_name=branch_name,
-                        assigned_at_str=assigned_at_str,
-                        items=case_items,
-                        pending_cases_url=pending_cases_url,
-                    )
+                        email_subject = f"New Cases Assigned – Dr. {doctor_name} ({len(case_items)} Tests)"
+                        html_body, text_body = build_assignment_email(
+                            doctor_name=doctor_name,
+                            assigned_by_name=assigned_by_name,
+                            branch_name=branch_name,
+                            assigned_at_str=assigned_at_str,
+                            items=case_items,
+                            pending_cases_url=pending_cases_url,
+                        )
 
-                    send_email_async(
-                        to=doctor_email,
-                        subject=email_subject,
-                        html_body=html_body,
-                        text_body=text_body,
-                        cc=cc_emails,
-                    )
+                        send_email_async(
+                            to=doctor_email,
+                            subject=email_subject,
+                            html_body=html_body,
+                            text_body=text_body,
+                            cc=cc_emails,
+                        )
             except Exception as email_err:
                 # Never fail the assignment response if email notification encounters an issue
                 logger.error("Error triggering assignment email notification: %s", email_err, exc_info=True)
@@ -635,7 +639,6 @@ def api_monthly_case_logs():
 def view_day_closing_sheet():
     branch_id = session.get("branch_id")
     date_str = request.args.get("date")
-    user_id = request.args.get("user_id")
 
     if not date_str:
         today = datetime.now()
@@ -644,7 +647,7 @@ def view_day_closing_sheet():
     data = report_services.build_closing_sheet_data(
         branch_id=branch_id,
         date_str=date_str,
-        user_id=user_id,
+        user_id=None,
         sheet_type="day"
     )
     return render_template("Day_End_Sheet.html", d=data, num=report_services.format_closing_number)

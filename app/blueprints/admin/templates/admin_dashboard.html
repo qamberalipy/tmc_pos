@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block stylesheets %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
@@ -363,6 +363,68 @@
   }
   .cmd-inline-link:hover { text-decoration: underline; }
 
+  .cmd-exp-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid var(--cmd-border);
+    background: var(--cmd-bg-soft, #f1f5f9);
+    font-size: 0.65rem;
+    font-weight: 700;
+  }
+  .cmd-exp-toggle button {
+    border: none;
+    background: transparent;
+    color: var(--cmd-ink-muted);
+    padding: 1px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    line-height: 1.3;
+  }
+  .cmd-exp-toggle button.active {
+    background: var(--cmd-accent);
+    color: #fff;
+  }
+
+  .cmd-appr-preview {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .cmd-appr-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.68rem;
+    line-height: 1.25;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.04);
+    color: var(--cmd-ink-secondary);
+    text-decoration: none;
+  }
+  .cmd-appr-item:hover {
+    background: rgba(37, 99, 235, 0.09);
+    color: var(--cmd-ink);
+  }
+  .cmd-appr-tag {
+    font-size: 0.60rem;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .cmd-appr-tag.is-refund { background: #fee2e2; color: #b91c1c; }
+  .cmd-appr-tag.is-inventory { background: #fef3c7; color: #b45309; }
+  .cmd-appr-tag.is-settlement { background: #e0f2fe; color: #0369a1; }
+  .cmd-appr-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .cmd-appr-meta { font-weight: 700; color: var(--cmd-ink); flex-shrink: 0; }
+
   /* ── Live Operational Telemetry Strip (Frosted Glass) ── */
   .cmd-telemetry-strip {
     display: grid;
@@ -374,7 +436,41 @@
     box-shadow: var(--cmd-glass-shadow);
     border-radius: 12px;
     margin-bottom: 1.1rem;
+    overflow: visible;
+    position: relative;
+    z-index: 25;
+  }
+
+  .cmd-appr-cell { position: relative; }
+  .cmd-qa-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    width: 480px;
+    max-width: min(520px, calc(100vw - 32px));
+    z-index: 1055;
+    background: var(--cmd-surface-solid, #ffffff);
+    border: 1px solid var(--cmd-border);
+    border-radius: 12px;
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
+    display: none;
     overflow: hidden;
+  }
+  .cmd-qa-dropdown.show { display: block; }
+  [data-bs-theme="dark"] .cmd-qa-dropdown {
+    background: #1e293b;
+    border-color: rgba(148, 163, 184, 0.25);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  }
+  #btnQuickApprovals .qa-chevron {
+    transition: transform 0.18s ease;
+    display: inline-block;
+  }
+  #btnQuickApprovals[aria-expanded="true"] .qa-chevron {
+    transform: rotate(180deg);
+  }
+  @media (max-width: 767.98px) {
+    .cmd-qa-dropdown { left: 0; right: 0; width: auto; }
   }
 
   @media (max-width: 1199.98px) {
@@ -429,7 +525,7 @@
     color: var(--cmd-ink);
     margin-top: 2px;
   }
-  .cmd-tele-cell:last-child { border-right: none; }
+  .cmd-tele-cell:last-child { border-right: none; border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
 
   @media (max-width: 1199.98px) {
     .cmd-tele-cell { border-bottom: 1px solid var(--cmd-border); }
@@ -988,16 +1084,47 @@
       <div class="cmd-tele-sub">Active branch printer balance</div>
     </div>
 
-    <div class="cmd-tele-cell">
+    <div class="cmd-tele-cell cmd-appr-cell" id="teleApprCell">
       <div class="cmd-tele-top">
         <span class="cmd-tele-title">Pending Approvals</span>
         <span class="cmd-status-pill cmd-pill-muted" id="teleApprPill">—</span>
       </div>
       <div class="cmd-tele-main">
         <span class="cmd-tele-val" id="teleApprVal">—</span>
-        <a href="{{ url_for('admin.view_approvals') }}" class="cmd-inline-link">Review <i class="bi bi-arrow-right"></i></a>
+        <span class="d-inline-flex align-items-center gap-2">
+          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 fw-semibold" id="btnQuickApprovals" aria-expanded="false" aria-controls="adminQuickApprovalsDropdown" style="font-size:0.70rem; border-radius:6px;" title="View &amp; action all pending approvals here">
+            View All <i class="bi bi-chevron-down qa-chevron ms-1" style="font-size:0.65rem;"></i>
+          </button>
+          <a href="{{ url_for('admin.view_approvals') }}" class="cmd-inline-link">Review <i class="bi bi-arrow-right"></i></a>
+        </span>
       </div>
       <div class="cmd-tele-sub" id="teleApprSub">Refunds · Inventory · Settlements</div>
+      <div class="cmd-appr-preview" id="teleApprPreview"></div>
+
+      <div class="cmd-qa-dropdown" id="adminQuickApprovalsDropdown" role="region" aria-label="Pending Approvals">
+        <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <span class="fw-bold" style="font-size:0.86rem;">Pending Approvals</span>
+            <span class="badge bg-danger" id="qaTotalBadge" style="font-size:0.70rem;">0</span>
+          </div>
+          <button type="button" class="btn-close btn-sm" id="btnCloseQaDropdown" aria-label="Close" style="font-size:0.65rem;"></button>
+        </div>
+        <div class="px-3 pt-2 pb-2 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div class="cmd-seg" role="group" aria-label="Approval Type Filter">
+            <button type="button" class="cmd-seg-btn active" data-qa-filter="all">All</button>
+            <button type="button" class="cmd-seg-btn" data-qa-filter="Refund">Refunds</button>
+            <button type="button" class="cmd-seg-btn" data-qa-filter="Inventory">Inventory</button>
+            <button type="button" class="cmd-seg-btn" data-qa-filter="Settlement">Settlements</button>
+          </div>
+          <span class="small text-muted" id="qaFilterMeta">Showing all pending items</span>
+        </div>
+        <div class="px-3 py-2" style="max-height:360px; overflow-y:auto;">
+          <div id="qaListContainer" class="d-flex flex-column gap-2"></div>
+        </div>
+        <div class="px-3 py-2 border-top d-flex justify-content-between align-items-center" style="background:var(--cmd-bg-soft, #f8fafc);">
+          <a href="{{ url_for('admin.view_approvals') }}" class="cmd-inline-link">Open Full Approvals Console <i class="bi bi-arrow-right"></i></a>
+        </div>
+      </div>
     </div>
 
     <div class="cmd-tele-cell">
@@ -1007,7 +1134,10 @@
       </div>
       <div class="cmd-tele-main">
         <span class="cmd-tele-val" id="teleTechVal">—</span>
-        <span class="cmd-tele-sub" id="teleTechWait">Waiting: —</span>
+        <span class="d-inline-flex align-items-center gap-2">
+          <span class="cmd-tele-sub" id="teleTechWait">Waiting: —</span>
+          <a href="{{ url_for('booking.view_technician_drive') }}" class="cmd-inline-link">View <i class="bi bi-arrow-right"></i></a>
+        </span>
       </div>
       <div class="cmd-progress-rail"><div class="cmd-progress-fill" id="teleTechBar" style="width:0%;"></div></div>
     </div>
@@ -1031,10 +1161,14 @@
       <div class="cmd-panel">
         <div class="cmd-panel-header">
           <div class="cmd-panel-title-wrap">
-            <span class="cmd-panel-kicker">Revenue Velocity · 14-Day Window</span>
+            <span class="cmd-panel-kicker" id="trendKicker">Revenue Velocity · Month</span>
             <h2 class="cmd-panel-title">Collection &amp; Volume Trend</h2>
           </div>
           <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="cmd-exp-toggle" id="trendPeriodToggle" role="group" aria-label="Trend Period">
+              <button type="button" data-trend-period="today">Today</button>
+              <button type="button" class="active" data-trend-period="month">Month</button>
+            </span>
             <div class="cmd-seg" role="group" aria-label="Trend metric">
               <button type="button" class="cmd-seg-btn active" data-trend-metric="amount">Collection (Rs.)</button>
               <button type="button" class="cmd-seg-btn" data-trend-metric="bookings">Bookings</button>
@@ -1048,15 +1182,15 @@
 
         <div class="cmd-trend-stats">
           <div class="cmd-trend-stat">
-            <div class="cmd-trend-stat-lbl">14-Day Total</div>
+            <div class="cmd-trend-stat-lbl" id="trendTotalLbl">Month Total</div>
             <div class="cmd-trend-stat-val" id="trendTotalVal">—</div>
           </div>
           <div class="cmd-trend-stat">
-            <div class="cmd-trend-stat-lbl">Daily Average</div>
+            <div class="cmd-trend-stat-lbl" id="trendAvgLbl">Daily Average</div>
             <div class="cmd-trend-stat-val" id="trendAvgVal">—</div>
           </div>
           <div class="cmd-trend-stat">
-            <div class="cmd-trend-stat-lbl">Peak Day</div>
+            <div class="cmd-trend-stat-lbl" id="trendPeakLbl">Peak Day</div>
             <div class="cmd-trend-stat-val" id="trendPeakVal">—</div>
           </div>
         </div>
@@ -1073,9 +1207,13 @@
       <div class="cmd-panel">
         <div class="cmd-panel-header">
           <div class="cmd-panel-title-wrap">
-            <span class="cmd-panel-kicker">Modality Distribution · MTD</span>
+            <span class="cmd-panel-kicker" id="catKicker">Modality Distribution · MTD</span>
             <h2 class="cmd-panel-title">Tests by Category</h2>
           </div>
+          <span class="cmd-exp-toggle" id="catPeriodToggle" role="group" aria-label="Category Period">
+            <button type="button" data-cat-period="today">Today</button>
+            <button type="button" class="active" data-cat-period="month">Month</button>
+          </span>
         </div>
         <div class="cmd-panel-body">
           <div class="cmd-cat-layout" id="catWrap">
@@ -1099,10 +1237,16 @@
       <div class="cmd-panel">
         <div class="cmd-panel-header">
           <div class="cmd-panel-title-wrap">
-            <span class="cmd-panel-kicker">Referral Network · MTD</span>
+            <span class="cmd-panel-kicker" id="docKicker">Referral Network · MTD</span>
             <h2 class="cmd-panel-title">Top Referring Doctors</h2>
           </div>
-          <a href="{{ url_for('reports.view_monthly_commission_sheet') }}" class="cmd-inline-link">Commission Sheet <i class="bi bi-arrow-right"></i></a>
+          <div class="d-flex align-items-center gap-2">
+            <span class="cmd-exp-toggle" id="docPeriodToggle" role="group" aria-label="Doctors Period">
+              <button type="button" data-doc-period="today">Today</button>
+              <button type="button" class="active" data-doc-period="month">Month</button>
+            </span>
+            <a href="{{ url_for('reports.view_monthly_commission_sheet') }}" class="cmd-inline-link">Commission Sheet <i class="bi bi-arrow-right"></i></a>
+          </div>
         </div>
         <div class="cmd-panel-body" id="doctorWrap">
           <div class="cmd-skel" style="height:18px; margin-bottom:14px;"></div>
@@ -1116,10 +1260,16 @@
       <div class="cmd-panel">
         <div class="cmd-panel-header">
           <div class="cmd-panel-title-wrap">
-            <span class="cmd-panel-kicker">Latest Ledger Activity</span>
+            <span class="cmd-panel-kicker" id="recKicker">Latest Ledger Activity · Month</span>
             <h2 class="cmd-panel-title">Recent Bookings</h2>
           </div>
-          <a href="{{ url_for('booking.view_view_booking') }}" class="cmd-inline-link">View All Bookings <i class="bi bi-arrow-right"></i></a>
+          <div class="d-flex align-items-center gap-2">
+            <span class="cmd-exp-toggle" id="recPeriodToggle" role="group" aria-label="Recent Bookings Period">
+              <button type="button" data-rec-period="today">Today</button>
+              <button type="button" class="active" data-rec-period="month">Month</button>
+            </span>
+            <a href="{{ url_for('booking.view_view_booking') }}" class="cmd-inline-link">View All Bookings <i class="bi bi-arrow-right"></i></a>
+          </div>
         </div>
         <div class="table-responsive">
           <table class="cmd-table">
@@ -1220,6 +1370,7 @@
     </div>
   </div>
 </div>
+
 {% endblock %}
 
 {% block javascript %}
@@ -1287,6 +1438,8 @@
     }
   }
 
+  var expenseCardMode = 'month';
+
   function renderStatCards(d) {
     var colDeltaHtml = '<span class="cmd-delta cmd-delta-neutral">No prior day</span>';
     if (d.collection_delta_pct !== null && d.collection_delta_pct !== undefined) {
@@ -1312,11 +1465,18 @@
       ? '<span class="cmd-delta cmd-delta-down">' + dueCnt + ' open case' + (dueCnt === 1 ? '' : 's') + '</span>'
       : '<span class="cmd-delta cmd-delta-up">All settled</span>';
 
-    var expRatio = Number(d.expense_ratio_pct || 0);
-    var expDeltaHtml = '<span class="cmd-delta ' + (expRatio > 50 ? 'cmd-delta-warn' : 'cmd-delta-neutral') + '">' + expRatio.toFixed(1) + '% of MTD rev</span>';
+    var isTodayExp = (expenseCardMode === 'today');
+    var expVal = isTodayExp ? Number(d.todays_expenses || 0) : Number(d.month_expenses || 0);
+    var expRatio = isTodayExp ? Number(d.today_expense_ratio_pct || 0) : Number(d.expense_ratio_pct || 0);
+    var expDeltaHtml = '<span class="cmd-delta ' + (expRatio > 50 ? 'cmd-delta-warn' : 'cmd-delta-neutral') + '">' + expRatio.toFixed(1) + '% of ' + (isTodayExp ? 'today' : 'MTD') + ' rev</span>';
 
-    var netCash = Number(d.month_net_cash || 0);
+    var netCash = isTodayExp ? Number(d.today_net_cash || 0) : Number(d.month_net_cash || 0);
     var netColor = netCash >= 0 ? 'var(--cmd-emerald)' : 'var(--cmd-crimson)';
+
+    var expToggleHtml = '<span class="cmd-exp-toggle" role="group" aria-label="Expense Period">' +
+      '<button type="button" class="' + (isTodayExp ? 'active' : '') + '" data-exp-mode="today">Today</button>' +
+      '<button type="button" class="' + (!isTodayExp ? 'active' : '') + '" data-exp-mode="month">Month</button>' +
+    '</span>';
 
     var cards = [
       {
@@ -1326,8 +1486,8 @@
         delta: colDeltaHtml,
         accent: 'var(--cmd-accent)',
         icon: 'bi-cash-stack',
-        footLeft: 'MTD: <strong>' + fmtMoney(d.month_collection, 0) + '</strong>',
-        footRight: 'Avg: <strong>' + fmtMoney(d.avg_ticket_today, 0) + '</strong>'
+        footLeft: 'MTD: <strong>' + fmtMoney(d.month_collection, 0) + '</strong> · Avg: <strong>' + fmtMoney(d.avg_ticket_today, 0) + '</strong>',
+        footRight: '<a href="{{ url_for('admin.view_financials') }}" class="cmd-inline-link">View <i class="bi bi-arrow-right"></i></a>'
       },
       {
         idx: '02',
@@ -1336,8 +1496,8 @@
         delta: bkDeltaHtml,
         accent: 'var(--cmd-emerald)',
         icon: 'bi-clipboard2-pulse',
-        footLeft: 'MTD Cases: <strong>' + Number(d.month_bookings_count || 0).toLocaleString() + '</strong>',
-        footRight: 'Appts Today: <strong>' + Number(d.today_appointments || 0) + '</strong>'
+        footLeft: 'MTD: <strong>' + Number(d.month_bookings_count || 0).toLocaleString() + '</strong> · Appts: <strong>' + Number(d.today_appointments || 0) + '</strong>',
+        footRight: '<a href="{{ url_for('booking.view_view_booking') }}" class="cmd-inline-link">View <i class="bi bi-arrow-right"></i></a>'
       },
       {
         idx: '03',
@@ -1351,13 +1511,14 @@
       },
       {
         idx: '04',
-        label: "This Month's Expenses",
-        value: fmtMoney(d.month_expenses, 0),
+        label: isTodayExp ? "Today's Expenses" : "This Month's Expenses",
+        headExtra: expToggleHtml,
+        value: fmtMoney(expVal, 0),
         delta: expDeltaHtml,
         accent: 'var(--cmd-ochre)',
         icon: 'bi-receipt-cutoff',
-        footLeft: 'MTD Net Cash',
-        footRight: '<strong style="color:' + netColor + ';">' + fmtMoney(netCash, 0) + '</strong>'
+        footLeft: (isTodayExp ? 'Today Net: ' : 'MTD Net: ') + '<strong style="color:' + netColor + ';">' + fmtMoney(netCash, 0) + '</strong>',
+        footRight: '<a href="{{ url_for('transactions.view_expenses') }}" class="cmd-inline-link">View <i class="bi bi-arrow-right"></i></a>'
       }
     ];
 
@@ -1367,7 +1528,10 @@
         '<div>' +
           '<div class="cmd-kpi-head">' +
             '<span class="cmd-kpi-label"><span class="cmd-kpi-index">' + c.idx + '</span>' + c.label + '</span>' +
-            '<span class="cmd-kpi-icon"><i class="bi ' + c.icon + '"></i></span>' +
+            '<span class="d-inline-flex align-items-center gap-1">' +
+              (c.headExtra || '') +
+              '<span class="cmd-kpi-icon"><i class="bi ' + c.icon + '"></i></span>' +
+            '</span>' +
           '</div>' +
           '<div class="cmd-kpi-value-row">' +
             '<div class="cmd-kpi-value">' + c.value + '</div>' +
@@ -1380,6 +1544,16 @@
         '</div>' +
       '</div>';
     }).join('');
+
+    row.querySelectorAll('.cmd-exp-toggle button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mode = btn.getAttribute('data-exp-mode');
+        if (mode && mode !== expenseCardMode) {
+          expenseCardMode = mode;
+          if (lastPayload) renderStatCards(lastPayload);
+        }
+      });
+    });
   }
 
   function renderTelemetryStrip(d) {
@@ -1413,6 +1587,39 @@
       (appr.inventory_out || 0) + ' Inventory · ' +
       (appr.settlements || 0) + ' Settlements';
 
+    var apprPreviewEl = document.getElementById('teleApprPreview');
+    if (apprPreviewEl) {
+      var prevItems = Array.isArray(appr.items) ? appr.items : [];
+      if (!prevItems.length) {
+        apprPreviewEl.innerHTML = '';
+      } else {
+        var tagCls = function (t) {
+          var low = String(t || '').toLowerCase();
+          if (low === 'refund') return 'is-refund';
+          if (low === 'inventory') return 'is-inventory';
+          return 'is-settlement';
+        };
+        var itemsHtml = prevItems.map(function (it) {
+          return '<a href="/admin/approvals" class="cmd-appr-item" title="' + esc((it.type || '') + ': ' + (it.label || '')) + '">' +
+            '<span class="cmd-appr-tag ' + tagCls(it.type) + '">' + esc(it.type || '') + '</span>' +
+            '<span class="cmd-appr-lbl">' + esc(it.label || '') + '</span>' +
+            '<span class="cmd-appr-meta">' + esc(it.meta || '') + '</span>' +
+          '</a>';
+        }).join('');
+        if (apprTotal > prevItems.length) {
+          itemsHtml += '<button type="button" class="btn btn-link p-0 text-muted text-decoration-none text-start" id="btnQuickApprMore" style="font-size:0.65rem;padding-left:2px;">+' + (apprTotal - prevItems.length) + ' more pending &bull; View all</button>';
+        }
+        apprPreviewEl.innerHTML = itemsHtml;
+        var moreBtn = document.getElementById('btnQuickApprMore');
+        if (moreBtn) {
+          moreBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            setQaDropdownOpen(true);
+          });
+        }
+      }
+    }
+
     // 3. Technician Queue
     var tq = d.tech_queue || { attended: 0, waiting: 0, total: 0 };
     var pct = tq.total > 0 ? Math.round((tq.attended / tq.total) * 100) : 0;
@@ -1432,26 +1639,42 @@
     document.getElementById('teleShiftSub').textContent = (d.branch_name || 'Branch') + ' counter staff';
   }
 
+  var trendPeriod = 'month';
+  var catPeriod = 'month';
+  var docPeriod = 'month';
+  var recPeriod = 'month';
+
   function renderTrendChart(d) {
-    var trend = (d && d.trend) || [];
-    var summary = (d && d.trend_summary) || {};
+    var isToday = (trendPeriod === 'today');
+    var trend = isToday ? ((d && d.trend_today) || []) : ((d && (d.trend_month || d.trend)) || []);
     var wrap = document.getElementById('trendWrap');
+
+    var kEl = document.getElementById('trendKicker');
+    if (kEl) kEl.textContent = isToday ? 'Revenue Velocity · Today (Hourly)' : 'Revenue Velocity · Month (MTD)';
+    document.getElementById('trendTotalLbl').textContent = isToday ? 'Today Total' : 'Month Total';
+    document.getElementById('trendAvgLbl').textContent = isToday ? 'Hourly Average' : 'Daily Average';
+    document.getElementById('trendPeakLbl').textContent = isToday ? 'Peak Hour' : 'Peak Day';
+
+    var fmtLbl = function (raw) { return isToday ? String(raw || '') : fmtShortDate(raw); };
 
     // Update 3-stat strip
     if (activeTrendMetric === 'amount') {
-      document.getElementById('trendTotalVal').textContent = fmtMoney(summary.total_14d || 0, 0);
-      document.getElementById('trendAvgVal').textContent = fmtMoney(summary.avg_14d || 0, 0);
-      document.getElementById('trendPeakVal').textContent = summary.peak_day
-        ? (fmtMoney(summary.peak_day.amount, 0) + ' (' + fmtShortDate(summary.peak_day.date) + ')')
+      var totA = trend.reduce(function (acc, r) { return acc + Number(r.amount || 0); }, 0);
+      var avgA = trend.length ? (totA / trend.length) : 0;
+      var peakA = trend.reduce(function (best, r) { return (!best || Number(r.amount || 0) > Number(best.amount || 0)) ? r : best; }, null);
+      document.getElementById('trendTotalVal').textContent = fmtMoney(totA, 0);
+      document.getElementById('trendAvgVal').textContent = fmtMoney(avgA, 0);
+      document.getElementById('trendPeakVal').textContent = peakA && Number(peakA.amount || 0) > 0
+        ? (fmtMoney(peakA.amount, 0) + ' (' + fmtLbl(peakA.date) + ')')
         : '—';
     } else {
       var totalB = trend.reduce(function (acc, r) { return acc + Number(r.bookings || 0); }, 0);
       var avgB = trend.length ? (totalB / trend.length) : 0;
       var peakB = trend.reduce(function (best, r) { return (!best || (r.bookings || 0) > (best.bookings || 0)) ? r : best; }, null);
       document.getElementById('trendTotalVal').textContent = totalB.toLocaleString() + ' cases';
-      document.getElementById('trendAvgVal').textContent = avgB.toFixed(1) + ' / day';
-      document.getElementById('trendPeakVal').textContent = peakB
-        ? (peakB.bookings + ' (' + fmtShortDate(peakB.date) + ')')
+      document.getElementById('trendAvgVal').textContent = avgB.toFixed(1) + (isToday ? ' / hr' : ' / day');
+      document.getElementById('trendPeakVal').textContent = peakB && Number(peakB.bookings || 0) > 0
+        ? (peakB.bookings + ' (' + fmtLbl(peakB.date) + ')')
         : '—';
     }
 
@@ -1461,7 +1684,7 @@
     }
 
     if (!trend.length) {
-      wrap.innerHTML = '<div class="cmd-empty"><i class="bi bi-bar-chart-line"></i>No collection telemetry in the last 14 days</div>';
+      wrap.innerHTML = '<div class="cmd-empty"><i class="bi bi-bar-chart-line"></i>No collection telemetry for ' + (isToday ? 'today' : 'this month') + '</div>';
       return;
     }
 
@@ -1511,7 +1734,7 @@
     trendChartInstance = new Chart(document.getElementById('revenueProfitChart'), {
       type: activeTrendType,
       data: {
-        labels: trend.map(function (r) { return fmtShortDate(r.date); }),
+        labels: trend.map(function (r) { return isToday ? String(r.date || '') : fmtShortDate(r.date); }),
         datasets: [{
           label: activeTrendMetric === 'amount' ? 'Collection' : 'Bookings',
           data: values,
@@ -1584,7 +1807,12 @@
     });
   }
 
-  function renderCategoryChart(categories) {
+  function renderCategoryChart(d) {
+    var isToday = (catPeriod === 'today');
+    var categories = isToday ? ((d && d.categories_today) || []) : ((d && d.categories) || []);
+    var ck = document.getElementById('catKicker');
+    if (ck) ck.textContent = isToday ? 'Modality Distribution · Today' : 'Modality Distribution · MTD';
+
     var wrap = document.getElementById('catWrap');
     if (catChartInstance) {
       catChartInstance.destroy();
@@ -1592,7 +1820,7 @@
     }
 
     if (!categories || !categories.length) {
-      wrap.innerHTML = '<div class="cmd-empty"><i class="bi bi-pie-chart"></i>No test category data this month</div>';
+      wrap.innerHTML = '<div class="cmd-empty"><i class="bi bi-pie-chart"></i>No test category data ' + (isToday ? 'today' : 'this month') + '</div>';
       return;
     }
 
@@ -1604,7 +1832,7 @@
         '<canvas id="salesCategoryChart"></canvas>' +
         '<div class="cmd-donut-center">' +
           '<span class="cmd-donut-total">' + total.toLocaleString() + '</span>' +
-          '<span class="cmd-donut-sub">Tests MTD</span>' +
+          '<span class="cmd-donut-sub">' + (isToday ? 'Tests Today' : 'Tests MTD') + '</span>' +
         '</div>' +
       '</div>' +
       '<div class="cmd-cat-list">' +
@@ -1660,10 +1888,15 @@
     });
   }
 
-  function renderDoctorsRank(doctors) {
+  function renderDoctorsRank(d) {
+    var isToday = (docPeriod === 'today');
+    var doctors = isToday ? ((d && d.top_doctors_today) || []) : ((d && d.top_doctors) || []);
+    var dk = document.getElementById('docKicker');
+    if (dk) dk.textContent = isToday ? 'Referral Network · Today' : 'Referral Network · MTD';
+
     var wrap = document.getElementById('doctorWrap');
     if (!doctors || !doctors.length) {
-      wrap.innerHTML = '<div class="cmd-empty"><i class="bi bi-person-badge"></i>No referral data recorded this month</div>';
+      wrap.innerHTML = '<div class="cmd-empty"><i class="bi bi-person-badge"></i>No referral data recorded ' + (isToday ? 'today' : 'this month') + '</div>';
       return;
     }
 
@@ -1688,10 +1921,15 @@
     }).join('') + '</div>';
   }
 
-  function renderRecentBookings(bookings) {
+  function renderRecentBookings(d) {
+    var isToday = (recPeriod === 'today');
+    var bookings = isToday ? ((d && d.recent_bookings_today) || []) : ((d && d.recent_bookings) || []);
+    var rk = document.getElementById('recKicker');
+    if (rk) rk.textContent = isToday ? 'Latest Ledger Activity · Today' : 'Latest Ledger Activity · Month';
+
     var tbody = document.getElementById('recentTbody');
     if (!bookings || !bookings.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="cmd-empty"><i class="bi bi-inbox"></i>No recent bookings for this branch</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="cmd-empty"><i class="bi bi-inbox"></i>No recent bookings ' + (isToday ? 'today' : 'for this branch') + '</td></tr>';
       return;
     }
 
@@ -1735,9 +1973,9 @@
     renderStatCards(d);
     renderTelemetryStrip(d);
     renderTrendChart(d);
-    renderCategoryChart(d.categories);
-    renderDoctorsRank(d.top_doctors);
-    renderRecentBookings(d.recent_bookings);
+    renderCategoryChart(d);
+    renderDoctorsRank(d);
+    renderRecentBookings(d);
   }
 
   function fetchDashboard(spinBtn) {
@@ -1784,6 +2022,51 @@
     });
   });
 
+  // Today | Month period toggles for the 4 lower cards
+  document.querySelectorAll('[data-trend-period]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var p = this.getAttribute('data-trend-period');
+      if (p === trendPeriod) return;
+      trendPeriod = p;
+      document.querySelectorAll('[data-trend-period]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      if (lastPayload) renderTrendChart(lastPayload);
+    });
+  });
+
+  document.querySelectorAll('[data-cat-period]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var p = this.getAttribute('data-cat-period');
+      if (p === catPeriod) return;
+      catPeriod = p;
+      document.querySelectorAll('[data-cat-period]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      if (lastPayload) renderCategoryChart(lastPayload);
+    });
+  });
+
+  document.querySelectorAll('[data-doc-period]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var p = this.getAttribute('data-doc-period');
+      if (p === docPeriod) return;
+      docPeriod = p;
+      document.querySelectorAll('[data-doc-period]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      if (lastPayload) renderDoctorsRank(lastPayload);
+    });
+  });
+
+  document.querySelectorAll('[data-rec-period]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var p = this.getAttribute('data-rec-period');
+      if (p === recPeriod) return;
+      recPeriod = p;
+      document.querySelectorAll('[data-rec-period]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      if (lastPayload) renderRecentBookings(lastPayload);
+    });
+  });
+
   // Live refresh button
   var btnRef = document.getElementById('btnCmdRefresh');
   if (btnRef) {
@@ -1795,7 +2078,7 @@
     for (var i = 0; i < muts.length; i++) {
       if (muts[i].attributeName === 'data-bs-theme' && lastPayload) {
         renderTrendChart(lastPayload);
-        renderCategoryChart(lastPayload.categories);
+        renderCategoryChart(lastPayload);
         break;
       }
     }
@@ -2006,6 +2289,194 @@
       });
     });
   }
+
+  // Quick Approvals Dropdown (View All + One-Click Approve / Reject / Settle)
+  var qaFilter = 'all';
+
+  function renderQuickApprovalsDropdown() {
+    var container = document.getElementById('qaListContainer');
+    var totalBadge = document.getElementById('qaTotalBadge');
+    var metaEl = document.getElementById('qaFilterMeta');
+    if (!container) return;
+
+    var appr = (lastPayload && lastPayload.pending_approvals) || {};
+    var allItems = Array.isArray(appr.all_items) ? appr.all_items : (Array.isArray(appr.items) ? appr.items : []);
+    if (totalBadge) totalBadge.textContent = Number(appr.total || allItems.length || 0);
+
+    var filtered = qaFilter === 'all'
+      ? allItems
+      : allItems.filter(function (it) { return String(it.type || '') === qaFilter; });
+
+    if (metaEl) {
+      metaEl.textContent = filtered.length + ' pending item' + (filtered.length === 1 ? '' : 's') + (qaFilter === 'all' ? '' : ' (' + qaFilter + ')');
+    }
+
+    if (!filtered.length) {
+      container.innerHTML = '<div class="cmd-empty py-4"><i class="bi bi-check2-circle text-success"></i>No pending approvals' + (qaFilter === 'all' ? '' : ' in ' + esc(qaFilter)) + '.</div>';
+      return;
+    }
+
+    var tagCls = function (t) {
+      var low = String(t || '').toLowerCase();
+      if (low === 'refund') return 'is-refund';
+      if (low === 'inventory') return 'is-inventory';
+      return 'is-settlement';
+    };
+
+    container.innerHTML = filtered.map(function (it) {
+      var btnsHtml = '';
+      if (it.type === 'Settlement') {
+        btnsHtml = '<button type="button" class="btn btn-sm btn-success fw-semibold qa-act-btn" data-type="Settlement" data-id="' + it.id + '" data-action="settle"><i class="bi bi-check2-circle me-1"></i>Settle</button>';
+      } else {
+        btnsHtml = '<button type="button" class="btn btn-sm btn-success fw-semibold qa-act-btn" data-type="' + esc(it.type) + '" data-id="' + it.id + '" data-action="approve"><i class="bi bi-check-lg me-1"></i>Approve</button>' +
+          '<button type="button" class="btn btn-sm btn-outline-danger fw-semibold qa-act-btn" data-type="' + esc(it.type) + '" data-id="' + it.id + '" data-action="reject"><i class="bi bi-x-lg me-1"></i>Reject</button>';
+      }
+      return '<div class="p-2 rounded-3 border d-flex flex-wrap justify-content-between align-items-center gap-2" style="background:var(--cmd-bg-soft, #f8fafc);">' +
+        '<div style="min-width:200px; flex:1;">' +
+          '<div class="d-flex flex-wrap align-items-center gap-2 mb-1">' +
+            '<span class="cmd-appr-tag ' + tagCls(it.type) + '">' + esc(it.type || '') + '</span>' +
+            '<span class="fw-bold" style="font-size:0.84rem;">' + esc(it.label || '') + '</span>' +
+            '<span class="fw-bold text-primary cmd-mono" style="font-size:0.82rem;">' + esc(it.meta || '') + '</span>' +
+            (it.time ? '<span class="text-muted" style="font-size:0.70rem;"><i class="bi bi-clock me-1"></i>' + esc(it.time) + '</span>' : '') +
+          '</div>' +
+          (it.detail ? '<div class="text-muted" style="font-size:0.76rem;">' + esc(it.detail) + '</div>' : '') +
+        '</div>' +
+        '<div class="d-flex align-items-center gap-1 flex-shrink-0">' + btnsHtml + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function isQaDropdownOpen() {
+    var dd = document.getElementById('adminQuickApprovalsDropdown');
+    return Boolean(dd && dd.classList.contains('show'));
+  }
+
+  function setQaDropdownOpen(open) {
+    var dd = document.getElementById('adminQuickApprovalsDropdown');
+    var btn = document.getElementById('btnQuickApprovals');
+    if (!dd) return;
+    if (open) {
+      renderQuickApprovalsDropdown();
+      dd.classList.add('show');
+      if (btn) btn.setAttribute('aria-expanded', 'true');
+    } else {
+      dd.classList.remove('show');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function toggleQuickApprovalsDropdown(ev) {
+    if (ev) ev.stopPropagation();
+    setQaDropdownOpen(!isQaDropdownOpen());
+  }
+
+  var btnQuickAppr = document.getElementById('btnQuickApprovals');
+  if (btnQuickAppr) {
+    btnQuickAppr.addEventListener('click', toggleQuickApprovalsDropdown);
+  }
+
+  var btnCloseQaDd = document.getElementById('btnCloseQaDropdown');
+  if (btnCloseQaDd) {
+    btnCloseQaDd.addEventListener('click', function () {
+      setQaDropdownOpen(false);
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    if (!isQaDropdownOpen()) return;
+    var t = ev.target;
+    if (t && t.closest && (
+      t.closest('#adminQuickApprovalsDropdown') ||
+      t.closest('#btnQuickApprovals') ||
+      t.closest('#btnQuickApprMore') ||
+      t.closest('.swal2-container')
+    )) {
+      return;
+    }
+    setQaDropdownOpen(false);
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && isQaDropdownOpen() && !document.querySelector('.swal2-container')) {
+      setQaDropdownOpen(false);
+    }
+  });
+
+  document.querySelectorAll('[data-qa-filter]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var f = this.getAttribute('data-qa-filter') || 'all';
+      if (f === qaFilter) return;
+      qaFilter = f;
+      document.querySelectorAll('[data-qa-filter]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      renderQuickApprovalsDropdown();
+    });
+  });
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.qa-act-btn') : null;
+    if (!btn) return;
+    var itemType = btn.getAttribute('data-type');
+    var itemId = btn.getAttribute('data-id');
+    var action = btn.getAttribute('data-action');
+    if (!itemType || !itemId || !action) return;
+
+    var url = '';
+    var titleTxt = '';
+    var confirmBtnTxt = 'Confirm';
+    var confirmColor = '#047857';
+
+    if (itemType === 'Settlement' && action === 'settle') {
+      url = '/admin/api/approvals/settlements/' + itemId + '/settle';
+      titleTxt = 'Mark Settlement #' + itemId + ' as Settled?';
+      confirmBtnTxt = 'Yes, Settle';
+    } else if (itemType === 'Refund') {
+      url = '/admin/api/approvals/refund-requests/' + itemId + '/' + action;
+      titleTxt = (action === 'approve' ? 'Approve' : 'Reject') + ' Refund Request #' + itemId + '?';
+      confirmBtnTxt = action === 'approve' ? 'Yes, Approve' : 'Yes, Reject';
+      confirmColor = action === 'approve' ? '#047857' : '#dc2626';
+    } else if (itemType === 'Inventory') {
+      url = '/inventory/api/out-requests/' + itemId + '/' + action;
+      titleTxt = (action === 'approve' ? 'Approve' : 'Reject') + ' Inventory Request #' + itemId + '?';
+      confirmBtnTxt = action === 'approve' ? 'Yes, Approve' : 'Yes, Reject';
+      confirmColor = action === 'approve' ? '#047857' : '#dc2626';
+    }
+    if (!url) return;
+
+    Swal.fire({
+      title: titleTxt,
+      input: 'text',
+      inputPlaceholder: 'Optional note...',
+      icon: action === 'reject' ? 'warning' : 'question',
+      showCancelButton: true,
+      confirmButtonColor: confirmColor,
+      confirmButtonText: confirmBtnTxt,
+      showLoaderOnConfirm: true,
+      preConfirm: function (noteVal) {
+        var payload = itemType === 'Settlement'
+          ? { settlement_method: 'Head Office Adjustment', settlement_note: noteVal || '' }
+          : { admin_note: noteVal || '', note: noteVal || '' };
+        return axios.post(url, payload)
+          .then(function (r) { return r.data; })
+          .catch(function (err) {
+            Swal.showValidationMessage(err.response?.data?.error || err.message || 'Action failed');
+          });
+      },
+      allowOutsideClick: function () { return !Swal.isLoading(); }
+    }).then(function (res) {
+      if (res.isConfirmed && res.value) {
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'success',
+          title: res.value.message || 'Updated successfully',
+          showConfirmButton: false,
+          timer: 2200
+        });
+        fetchDashboard(false).then(renderQuickApprovalsDropdown);
+      }
+    });
+  });
 })();
 </script>
 {% endblock %}

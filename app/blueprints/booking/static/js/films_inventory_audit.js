@@ -13,7 +13,36 @@ $(document).ready(function () {
         $("#to_date").val(formatDate(today));
     }
 
+    let lastReportData = [];
+    let showEvents = false;
+    let sortOrder = "desc";
+
     loadDashboardData();
+
+    $("#btnViewDateOnly").on("click", function () {
+        showEvents = false;
+        $("#btnViewDateOnly").removeClass("btn-outline-primary").addClass("btn-primary");
+        $("#btnViewDateEvents").removeClass("btn-primary").addClass("btn-outline-primary");
+        renderInventoryReport();
+    });
+
+    $("#btnViewDateEvents").on("click", function () {
+        showEvents = true;
+        $("#btnViewDateEvents").removeClass("btn-outline-primary").addClass("btn-primary");
+        $("#btnViewDateOnly").removeClass("btn-primary").addClass("btn-outline-primary");
+        renderInventoryReport();
+    });
+
+    $("#btnToggleSortOrder").on("click", function () {
+        sortOrder = sortOrder === "desc" ? "asc" : "desc";
+        $(this).attr("data-order", sortOrder);
+        if (sortOrder === "desc") {
+            $(this).html('<i class="bi bi-sort-down me-1"></i>Newest First');
+        } else {
+            $(this).html('<i class="bi bi-sort-up me-1"></i>Oldest First');
+        }
+        renderInventoryReport();
+    });
 
 
     // --------------------------- 
@@ -235,7 +264,8 @@ $(document).ready(function () {
             $("#balance").text(summaryRes.data.balance);
 
             // Table
-            loadInventoryReport(tableRes.data.data);
+            lastReportData = tableRes.data.data || [];
+            renderInventoryReport();
 
         } catch (err) {
             console.log(err);
@@ -247,21 +277,47 @@ $(document).ready(function () {
 
 
     // =============================================================
-    // INVENTORY REPORT TABLE (COLSPAN SUPPORT)
+    // INVENTORY REPORT TABLE (DATE-WISE / EVENTS + SORT SUPPORT)
     // =============================================================
-    function loadInventoryReport(data) {
+    function renderInventoryReport() {
         const tbody = $("#inventory_body");
         tbody.empty();
 
-        data.forEach(row => {
-            if (row.type === "packet") {
-                const safeMsg = $("<div>").text(`${row.date} — ${row.message}`).html();
-                tbody.append(`
-                    <tr style="background:#fef08a; color:#111827; font-weight:bold;">
-                        <td colspan="5" style="background:#fef08a; color:#111827;">${safeMsg}</td>
-                    </tr>
-                `);
-            } else {
+        if (!lastReportData || !lastReportData.length) {
+            tbody.append('<tr><td colspan="5" class="text-center text-muted py-3">No film inventory records found for this range.</td></tr>');
+            return;
+        }
+
+        // Group rows by iso_date so yellow event rows stay attached to their date
+        const groupsMap = new Map();
+        lastReportData.forEach(row => {
+            const key = row.iso_date || row.date;
+            if (!groupsMap.has(key)) {
+                groupsMap.set(key, { iso: key, packets: [], normals: [] });
+            }
+            const g = groupsMap.get(key);
+            if (row.type === "packet") g.packets.push(row);
+            else g.normals.push(row);
+        });
+
+        const sortedGroups = Array.from(groupsMap.values()).sort((a, b) => {
+            return sortOrder === "asc"
+                ? a.iso.localeCompare(b.iso)
+                : b.iso.localeCompare(a.iso);
+        });
+
+        sortedGroups.forEach(group => {
+            if (showEvents) {
+                group.packets.forEach(row => {
+                    const safeMsg = $("<div>").text(`${row.date} — ${row.message}`).html();
+                    tbody.append(`
+                        <tr style="background:#fef08a; color:#111827; font-weight:bold;">
+                            <td colspan="5" style="background:#fef08a; color:#111827;">${safeMsg}</td>
+                        </tr>
+                    `);
+                });
+            }
+            group.normals.forEach(row => {
                 tbody.append(`
                     <tr>
                         <td>${row.date}</td>
@@ -271,7 +327,7 @@ $(document).ready(function () {
                         <td>${row.total_use}</td>
                     </tr>
                 `);
-            }
+            });
         });
     }
 

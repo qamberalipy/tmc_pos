@@ -133,6 +133,58 @@ body {
 .masthead-right .k { color: rgba(255,255,255,.75); font-size: 8px; text-transform: uppercase; letter-spacing: 1px; }
 .masthead-right .v { color: #fff; font-weight: 800; }
 
+/* Screen-only editable cues (hidden cleanly on print) */
+@media screen {
+    .editable-sup {
+        display: inline-block;
+        border: 1px dashed rgba(255, 255, 255, 0.55);
+        background: rgba(255, 255, 255, 0.14);
+        border-radius: 4px;
+        padding: 0 5px;
+        cursor: text;
+        transition: all 0.15s ease;
+    }
+    .editable-sup:hover, .editable-sup:focus {
+        border-color: #fde68a;
+        background: rgba(255, 255, 255, 0.24);
+        outline: none;
+    }
+    .edit-cue {
+        display: inline-block;
+        font-size: 7.5px;
+        font-weight: 800;
+        padding: 1px 4px;
+        border-radius: 3px;
+        background: #fef3c7;
+        color: #92400e;
+        margin-left: 3px;
+        vertical-align: middle;
+        letter-spacing: 0.2px;
+    }
+    .day-counted-input {
+        border: 1.5px dashed #2563eb !important;
+        background: #eff6ff !important;
+        cursor: text;
+    }
+}
+@media print {
+    .edit-cue { display: none !important; }
+    .editable-sup { border: none !important; background: transparent !important; padding: 0 !important; }
+}
+.sub-items-list {
+    font-size: 8px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-top: 2px;
+    line-height: 1.3;
+}
+.exp-desc-sub {
+    font-size: 8px;
+    color: var(--muted);
+    font-weight: 500;
+    line-height: 1.2;
+}
+
 /* DOC META */
 .doc-meta {
     background: var(--navy-soft);
@@ -543,7 +595,8 @@ table.grid tr.unassigned td {
 .sig-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    gap: 18px;
+    margin-top: 44px;
     flex-shrink: 0;
 }
 .sig-line {
@@ -660,7 +713,7 @@ table.grid tr.unassigned td {
             </div>
         </div>
         <div class="masthead-right">
-            <span class="k">Supervisor</span> <span class="v" id="mastheadSupervisor1" contenteditable="true">{{ d.meta.supervisor_name }}</span>
+            <span class="k">Supervisor</span> <span class="v editable-sup" id="mastheadSupervisor1" contenteditable="true" title="Click to edit Supervisor name">{{ d.meta.supervisor_name }}</span><span class="edit-cue">&#9998; Edit</span>
             <span class="k">Doc Ref</span>    <span class="v">{{ d.meta.doc_ref }}</span>
         </div>
     </div>
@@ -685,6 +738,7 @@ table.grid tr.unassigned td {
                 <span class="k">Day Total Income</span>
                 <span class="v">{{ num(d.summary.total_income) }}</span>
                 <span class="hint">Cash {{ num(d.summary.cash_income) }} · Card {{ num(d.summary.card_income) }} · Online {{ num(d.summary.online_income) }}</span>
+                <span class="hint" style="color:var(--amber);">Tr. Out Cash Held: {{ num(d.transfers.transferred_out_cash) }} ({{ num(d.transfers.transferred_out_cases) }} cases)</span>
             </div>
             <div class="gt-cell">
                 <span class="k">Day Total Expenses</span>
@@ -707,6 +761,9 @@ table.grid tr.unassigned td {
                 </div>
                 <table class="kv">
                     <tr><td class="k">Given</td><td class="v">{{ num(d.appointments.given) }}</td></tr>
+                    {% if d.appointments.booking_ids %}
+                    <tr><td colspan="2" class="sub-items-list">Booking IDs: {{ d.appointments.booking_ids | join(', ') }}</td></tr>
+                    {% endif %}
                     <tr><td class="k">Advance Collected</td><td class="v">{{ num(d.appointments.advance_collected) }}</td></tr>
                 </table>
             </div>
@@ -720,11 +777,21 @@ table.grid tr.unassigned td {
                 </div>
                 <table class="kv">
                     <tr>
-                        <td class="k" style="color:var(--amber);">Sent Out ({{ num(d.transfers.transferred_out_cases) }} cases) · Cash Held Here <span style="font-size:7.5px;color:var(--muted);">(in drawer, owed at month-end)</span></td>
+                        <td class="k" style="color:var(--amber);">
+                            Sent Out ({{ num(d.transfers.transferred_out_cases) }} cases) · Cash Held Here <span style="font-size:7.5px;color:var(--muted);">(in drawer, owed at month-end)</span>
+                            {% if d.transfers.sent_out_items %}
+                            <div class="sub-items-list">{% for it in d.transfers.sent_out_items %}#{{ it.booking_id }} {{ it.patient_name }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+                            {% endif %}
+                        </td>
                         <td class="v" style="color:var(--amber);">{{ num(d.transfers.transferred_out_cash) }}</td>
                     </tr>
                     <tr>
-                        <td class="k" style="color:var(--green);">Received In ({{ num(d.transfers.transferred_in_cases) }} cases) · Dues Collected Here <span style="font-size:7.5px;color:var(--muted);">(in drawer)</span></td>
+                        <td class="k" style="color:var(--green);">
+                            Received In ({{ num(d.transfers.transferred_in_cases) }} cases) · Dues Collected Here <span style="font-size:7.5px;color:var(--muted);">(in drawer)</span>
+                            {% if d.transfers.received_in_items %}
+                            <div class="sub-items-list">{% for it in d.transfers.received_in_items %}#{{ it.booking_id }} {{ it.patient_name }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+                            {% endif %}
+                        </td>
                         <td class="v" style="color:var(--green);">{{ num(d.transfers.transferred_in_cash) }}</td>
                     </tr>
                     {% if d.transfers.transferred_in_origin_held > 0 %}
@@ -754,23 +821,23 @@ table.grid tr.unassigned td {
                 <span class="num">03</span>
                 <h2>MRI Breakdown</h2>
                 <span class="rule"></span>
-                <span class="tag">Cases &amp; Amount</span>
+                <span class="tag">Cases &amp; Collected</span>
             </div>
             <div class="modality-row">
                 <div class="mod-box">
                     <span class="k">Screening</span>
                     <div class="r"><span class="l">Cases</span><span class="v">{{ num(d.mri.screening.cases) }}</span></div>
-                    <div class="r"><span class="l">Amount</span><span class="v">{{ num(d.mri.screening.amount) }}</span></div>
+                    <div class="r"><span class="l">Collected</span><span class="v">{{ num(d.mri.screening.amount) }}</span></div>
                 </div>
                 <div class="mod-box">
                     <span class="k">Full Study</span>
                     <div class="r"><span class="l">Cases</span><span class="v">{{ num(d.mri.full_study.cases) }}</span></div>
-                    <div class="r"><span class="l">Amount</span><span class="v">{{ num(d.mri.full_study.amount) }}</span></div>
+                    <div class="r"><span class="l">Collected</span><span class="v">{{ num(d.mri.full_study.amount) }}</span></div>
                 </div>
                 <div class="mod-box">
                     <span class="k">Contrast</span>
                     <div class="r"><span class="l">Cases</span><span class="v">{{ num(d.mri.contrast.cases) }}</span></div>
-                    <div class="r"><span class="l">Amount</span><span class="v">{{ num(d.mri.contrast.amount) }}</span></div>
+                    <div class="r"><span class="l">Collected</span><span class="v">{{ num(d.mri.contrast.amount) }}</span></div>
                 </div>
             </div>
         </div>
@@ -791,7 +858,7 @@ table.grid tr.unassigned td {
                             <th>Cat</th>
                             <th>Test Name</th>
                             <th class="num">Cnt</th>
-                            <th class="num">Amount</th>
+                            <th class="num">After Disc.</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -827,7 +894,10 @@ table.grid tr.unassigned td {
                         {% for item in d.expenses.rows %}
                         <tr>
                             <td class="idx">{{ loop.index }}</td>
-                            <td>{{ item.name }}</td>
+                            <td>
+                                <div>{{ item.name }}</div>
+                                {% if item.description %}<div class="exp-desc-sub">{{ item.description }}</div>{% endif %}
+                            </td>
                             <td class="amt">{{ num(item.amount) }}</td>
                         </tr>
                         {% else %}
@@ -915,9 +985,9 @@ table.grid tr.unassigned td {
                             <td class="num">{{ num(d.reconciliation.expected_drawer) }}</td>
                         </tr>
                         <tr>
-                            <td>Physical Cash Counted</td>
+                            <td>Physical Cash Counted <span class="edit-cue">&#9998; Editable</span></td>
                             <td class="num">
-                                <input type="text" id="dayCountedCash" class="day-counted-input" value="{{ num(d.reconciliation.expected_drawer) }}" oninput="calcDayVariance()">
+                                <input type="text" id="dayCountedCash" class="day-counted-input" value="{{ num(d.reconciliation.expected_drawer) }}" title="Click to enter physical cash counted" oninput="calcDayVariance()">
                             </td>
                         </tr>
                         <tr class="variance ok" id="dayVarianceRow">
@@ -954,7 +1024,7 @@ table.grid tr.unassigned td {
             </div>
         </div>
         <div class="masthead-right">
-            <span class="k">Supervisor</span> <span class="v" id="mastheadSupervisor2" contenteditable="true">{{ d.meta.supervisor_name }}</span>
+            <span class="k">Supervisor</span> <span class="v editable-sup" id="mastheadSupervisor2" contenteditable="true" title="Click to edit Supervisor name">{{ d.meta.supervisor_name }}</span><span class="edit-cue">&#9998; Edit</span>
             <span class="k">Doc Ref</span>    <span class="v">{{ d.meta.doc_ref }}</span>
         </div>
     </div>

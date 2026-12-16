@@ -38,8 +38,8 @@ def create_expense():
 @transaction_bp.route("/expenses", methods=["GET"])
 @login_required
 def fetch_expenses():
-    role = session.get("role", "").lower()
-    branch_id = None if role == "admin" else session.get("branch_id")
+    role = (session.get("user_role") or session.get("role") or "").lower()
+    branch_id = None if (role == "admin" and request.args.get("all_branches") == "1") else session.get("branch_id")
     branch_id_str = None if branch_id is None else str(branch_id)
 
     # --- NEW: Get Params ---

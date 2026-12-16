@@ -207,6 +207,9 @@ def get_dashboard_summary(branch_id):
     from sqlalchemy import text
     from zoneinfo import ZoneInfo
 
+    from app.shift_guard import close_stale_shifts
+    close_stale_shifts()
+
     now_utc = datetime.now(timezone.utc)
     local_tz = ZoneInfo("Asia/Karachi")
     now_local = now_utc.astimezone(local_tz)
@@ -281,7 +284,9 @@ def get_dashboard_summary(branch_id):
             WHERE tb.branch_id = :branch_id
         ),
         exp_agg AS (
-            SELECT COALESCE(SUM(amount), 0) AS month_expenses
+            SELECT
+                COALESCE(SUM(amount), 0) AS month_expenses,
+                COALESCE(SUM(amount) FILTER (WHERE created_at >= :start_today AND created_at <= :end_today), 0) AS todays_expenses
             FROM expenses
             WHERE branch_id = :branch_id AND is_deleted IS FALSE AND created_at >= :month_start_date
         ),
@@ -328,6 +333,57 @@ def get_dashboard_summary(branch_id):
             FROM trend_pay tp
             LEFT JOIN trend_bk tb ON tb.d = tp.d
         ),
+        trend_month_pay AS (
+            SELECT DATE(payment_date AT TIME ZONE 'Asia/Karachi') AS d, COALESCE(SUM(amount), 0) AS amount
+            FROM payment_transactions
+            WHERE branch_id = :branch_id AND direction = 'IN' AND payment_date >= :start_month
+            GROUP BY DATE(payment_date AT TIME ZONE 'Asia/Karachi')
+        ),
+        trend_month_bk AS (
+            SELECT DATE(create_at AT TIME ZONE 'Asia/Karachi') AS d, COUNT(*) AS cnt
+            FROM test_booking
+            WHERE branch_id = :branch_id
+              AND (is_transferred_out IS FALSE OR is_transferred_out IS NULL)
+              AND create_at >= :start_month
+            GROUP BY DATE(create_at AT TIME ZONE 'Asia/Karachi')
+        ),
+        trend_month_json AS (
+            SELECT COALESCE(json_agg(
+                json_build_object(
+                    'date', TO_CHAR(COALESCE(tp.d, tb.d), 'YYYY-MM-DD'),
+                    'amount', COALESCE(tp.amount, 0)::float,
+                    'bookings', COALESCE(tb.cnt, 0)
+                ) ORDER BY COALESCE(tp.d, tb.d)
+            ), '[]'::json) AS arr
+            FROM trend_month_pay tp
+            FULL OUTER JOIN trend_month_bk tb ON tb.d = tp.d
+        ),
+        trend_today_pay AS (
+            SELECT DATE_TRUNC('hour', payment_date AT TIME ZONE 'Asia/Karachi') AS h, COALESCE(SUM(amount), 0) AS amount
+            FROM payment_transactions
+            WHERE branch_id = :branch_id AND direction = 'IN'
+              AND payment_date >= :start_today AND payment_date <= :end_today
+            GROUP BY DATE_TRUNC('hour', payment_date AT TIME ZONE 'Asia/Karachi')
+        ),
+        trend_today_bk AS (
+            SELECT DATE_TRUNC('hour', create_at AT TIME ZONE 'Asia/Karachi') AS h, COUNT(*) AS cnt
+            FROM test_booking
+            WHERE branch_id = :branch_id
+              AND (is_transferred_out IS FALSE OR is_transferred_out IS NULL)
+              AND create_at >= :start_today AND create_at <= :end_today
+            GROUP BY DATE_TRUNC('hour', create_at AT TIME ZONE 'Asia/Karachi')
+        ),
+        trend_today_json AS (
+            SELECT COALESCE(json_agg(
+                json_build_object(
+                    'date', TO_CHAR(COALESCE(tp.h, tb.h), 'HH12 AM'),
+                    'amount', COALESCE(tp.amount, 0)::float,
+                    'bookings', COALESCE(tb.cnt, 0)
+                ) ORDER BY COALESCE(tp.h, tb.h)
+            ), '[]'::json) AS arr
+            FROM trend_today_pay tp
+            FULL OUTER JOIN trend_today_bk tb ON tb.h = tp.h
+        ),
         cat_rows AS (
             SELECT COALESCE(tr.category, 'Other') AS label, COUNT(tbd.id) AS cnt
             FROM test_booking_details tbd
@@ -343,6 +399,21 @@ def get_dashboard_summary(branch_id):
             SELECT COALESCE(json_agg(json_build_object('label', label, 'count', cnt)), '[]'::json) AS arr
             FROM cat_rows
         ),
+        cat_today_rows AS (
+            SELECT COALESCE(tr.category, 'Other') AS label, COUNT(tbd.id) AS cnt
+            FROM test_booking_details tbd
+            JOIN test_registration tr ON tr.id = tbd.test_id
+            JOIN test_booking tb ON tb.id = tbd.booking_id
+            WHERE tb.branch_id = :branch_id
+              AND (tb.is_transferred_out IS FALSE OR tb.is_transferred_out IS NULL)
+              AND tb.create_at >= :start_today AND tb.create_at <= :end_today
+            GROUP BY COALESCE(tr.category, 'Other')
+            ORDER BY cnt DESC
+        ),
+        cat_today_json AS (
+            SELECT COALESCE(json_agg(json_build_object('label', label, 'count', cnt)), '[]'::json) AS arr
+            FROM cat_today_rows
+        ),
         doc_rows AS (
             SELECT r.name AS name, COUNT(rs.id) AS cnt
             FROM referral_share rs
@@ -356,6 +427,21 @@ def get_dashboard_summary(branch_id):
         doc_json AS (
             SELECT COALESCE(json_agg(json_build_object('name', name, 'count', cnt)), '[]'::json) AS arr
             FROM doc_rows
+        ),
+        doc_today_rows AS (
+            SELECT r.name AS name, COUNT(rs.id) AS cnt
+            FROM referral_share rs
+            JOIN referred r ON r.id = rs.referred_id
+            JOIN test_booking tb ON tb.id = rs.booking_id
+            WHERE tb.branch_id = :branch_id
+              AND tb.create_at >= :start_today AND tb.create_at <= :end_today
+            GROUP BY r.name
+            ORDER BY cnt DESC
+            LIMIT 5
+        ),
+        doc_today_json AS (
+            SELECT COALESCE(json_agg(json_build_object('name', name, 'count', cnt)), '[]'::json) AS arr
+            FROM doc_today_rows
         ),
         rec_rows AS (
             SELECT
@@ -393,6 +479,44 @@ def get_dashboard_summary(branch_id):
                 ) ORDER BY create_at DESC
             ), '[]'::json) AS arr
             FROM rec_rows
+        ),
+        rec_today_rows AS (
+            SELECT
+                tb.id,
+                CASE WHEN tb.is_transferred_in IS TRUE AND tb.transferred_from_booking_id IS NOT NULL
+                     THEN tb.transferred_from_booking_id ELSE tb.id END AS display_id,
+                tb.mr_no,
+                tb.patient_name,
+                COALESCE(tb.net_receivable, 0)::float AS net_receivable,
+                COALESCE(tb.paid_amount, 0)::float AS paid_amount,
+                COALESCE(tb.due_amount, 0)::float AS due_amount,
+                tb.create_at,
+                COALESCE(tb.is_transferred_in, FALSE) AS is_transferred_in,
+                COALESCE(tb.is_transferred_out, FALSE) AS is_transferred_out,
+                (SELECT COUNT(*) FROM test_booking_details tbd WHERE tbd.booking_id = tb.id) AS tests_count
+            FROM test_booking tb
+            WHERE tb.branch_id = :branch_id
+              AND tb.create_at >= :start_today AND tb.create_at <= :end_today
+            ORDER BY tb.create_at DESC
+            LIMIT 8
+        ),
+        rec_today_json AS (
+            SELECT COALESCE(json_agg(
+                json_build_object(
+                    'booking_id', display_id,
+                    'mr_no', COALESCE(mr_no, ''),
+                    'patient', patient_name,
+                    'amount', net_receivable,
+                    'paid_amount', paid_amount,
+                    'due_amount', due_amount,
+                    'tests_count', tests_count,
+                    'create_at_iso', create_at,
+                    'is_transferred_in', is_transferred_in,
+                    'is_transferred_out', is_transferred_out,
+                    'status', CASE WHEN due_amount = 0 THEN 'Paid' ELSE 'Due' END
+                ) ORDER BY create_at DESC
+            ), '[]'::json) AS arr
+            FROM rec_today_rows
         )
         SELECT
             COALESCE((SELECT branch_name FROM br), 'All Branches') AS branch_name,
@@ -408,17 +532,25 @@ def get_dashboard_summary(branch_id):
             due.total_due::float AS total_due,
             due.due_cases_count,
             exp.month_expenses::float AS month_expenses,
+            exp.todays_expenses::float AS todays_expenses,
             flm.films_balance,
             shf.active_shifts_count,
             app.pending_refunds,
             app.pending_inventory,
             app.pending_settlements,
             trd.arr AS trend_arr,
+            trdm.arr AS trend_month_arr,
+            trdt.arr AS trend_today_arr,
             cat.arr AS cat_arr,
+            catt.arr AS cat_today_arr,
             doc.arr AS doc_arr,
-            rec.arr AS rec_arr
+            doct.arr AS doc_today_arr,
+            rec.arr AS rec_arr,
+            rect.arr AS rec_today_arr
         FROM bk_agg bk, pay_agg pay, due_agg due, exp_agg exp, film_agg flm,
-             shift_agg shf, appr_agg app, trend_json trd, cat_json cat, doc_json doc, rec_json rec
+             shift_agg shf, appr_agg app, trend_json trd, trend_month_json trdm,
+             trend_today_json trdt, cat_json cat, cat_today_json catt, doc_json doc,
+             doc_today_json doct, rec_json rec, rec_today_json rect
     """)
 
     row = db.session.execute(sql, {
@@ -444,6 +576,7 @@ def get_dashboard_summary(branch_id):
     yest_col_f = float(row["yesterdays_collection"] or 0)
     month_col_f = float(row["month_collection"] or 0)
     month_exp_f = float(row["month_expenses"] or 0)
+    todays_exp_f = float(row["todays_expenses"] or 0)
     total_due = float(row["total_due"] or 0)
     due_cases_count = int(row["due_cases_count"] or 0)
     films_balance = int(row["films_balance"] or 0)
@@ -457,30 +590,34 @@ def get_dashboard_summary(branch_id):
     avg_14d = round(total_14d / len(trend_list), 2) if trend_list else 0.0
     peak_day = max(trend_list, key=lambda x: float(x.get("amount") or 0)) if trend_list else None
 
-    recent_raw = list(row["rec_arr"] or [])
-    recent_formatted = []
-    for item in recent_raw:
-        dt_val = None
-        iso_s = item.get("create_at_iso")
-        if iso_s:
-            try:
-                dt_val = datetime.fromisoformat(str(iso_s).replace("Z", "+00:00"))
-            except Exception:
-                dt_val = None
-        recent_formatted.append({
-            "booking_id": item.get("booking_id"),
-            "mr_no": item.get("mr_no", ""),
-            "patient": item.get("patient", ""),
-            "amount": float(item.get("amount") or 0),
-            "paid_amount": float(item.get("paid_amount") or 0),
-            "due_amount": float(item.get("due_amount") or 0),
-            "tests_count": int(item.get("tests_count") or 0),
-            "date": to_local(dt_val, "%d-%b-%Y") if dt_val else "",
-            "time": to_local(dt_val, "%I:%M %p") if dt_val else "",
-            "is_transferred_in": bool(item.get("is_transferred_in")),
-            "is_transferred_out": bool(item.get("is_transferred_out")),
-            "status": item.get("status", "Paid"),
-        })
+    def _format_recent_list(raw_items):
+        out_list = []
+        for item in raw_items:
+            dt_val = None
+            iso_s = item.get("create_at_iso")
+            if iso_s:
+                try:
+                    dt_val = datetime.fromisoformat(str(iso_s).replace("Z", "+00:00"))
+                except Exception:
+                    dt_val = None
+            out_list.append({
+                "booking_id": item.get("booking_id"),
+                "mr_no": item.get("mr_no", ""),
+                "patient": item.get("patient", ""),
+                "amount": float(item.get("amount") or 0),
+                "paid_amount": float(item.get("paid_amount") or 0),
+                "due_amount": float(item.get("due_amount") or 0),
+                "tests_count": int(item.get("tests_count") or 0),
+                "date": to_local(dt_val, "%d-%b-%Y") if dt_val else "",
+                "time": to_local(dt_val, "%I:%M %p") if dt_val else "",
+                "is_transferred_in": bool(item.get("is_transferred_in")),
+                "is_transferred_out": bool(item.get("is_transferred_out")),
+                "status": item.get("status", "Paid"),
+            })
+        return out_list
+
+    recent_formatted = _format_recent_list(list(row["rec_arr"] or []))
+    recent_today_formatted = _format_recent_list(list(row["rec_today_arr"] or []))
 
     collection_delta_pct = None
     if yest_col_f > 0:
@@ -489,7 +626,76 @@ def get_dashboard_summary(branch_id):
         collection_delta_pct = 100.0
 
     expense_ratio_pct = round((month_exp_f / month_col_f) * 100.0, 1) if month_col_f > 0 else 0.0
+    today_expense_ratio_pct = round((todays_exp_f / todays_col_f) * 100.0, 1) if todays_col_f > 0 else 0.0
     avg_ticket_today = round(todays_col_f / todays_bookings, 2) if todays_bookings > 0 else 0.0
+
+    # All pending approval requests across Refunds, Inventory, and Settlements (top 3 for card preview, all_items for Quick Action modal)
+    preview_items = []
+    all_pending_items = []
+    try:
+        from app.models.test_booking import RefundApprovalRequest, InterBranchSettlement
+        from app.models.inventory import InventoryOutRequest
+        from app.models.branch import Branch
+
+        br_map = {b.id: b.branch_name for b in Branch.query.all()}
+
+        for r in (
+            RefundApprovalRequest.query.filter_by(status="Pending")
+            .order_by(RefundApprovalRequest.requested_at.desc())
+            .limit(50)
+            .all()
+        ):
+            br_short = (br_map.get(r.branch_id) or f"Br {r.branch_id}").replace(" Branch", "").replace(" BRANCH", "")
+            all_pending_items.append({
+                "id": r.id,
+                "type": "Refund",
+                "label": f"#{r.booking_id} {r.patient_name or 'Patient'}",
+                "detail": f"{br_short} • {(r.reason or 'Refund request')[:90]}",
+                "meta": f"Rs. {float(r.refund_amount or 0):,.0f}",
+                "ts": r.requested_at.isoformat() if r.requested_at else "",
+                "time": to_local(r.requested_at, "%d %b, %I:%M %p") if r.requested_at else "",
+            })
+
+        for inv in (
+            InventoryOutRequest.query.filter_by(status="Pending")
+            .order_by(InventoryOutRequest.requested_at.desc())
+            .limit(50)
+            .all()
+        ):
+            item_lbl = inv.custom_item_name or inv.item_type or "Item"
+            br_short = (br_map.get(inv.branch_id) or f"Br {inv.branch_id}").replace(" Branch", "").replace(" BRANCH", "")
+            all_pending_items.append({
+                "id": inv.id,
+                "type": "Inventory",
+                "label": f"#{inv.unit_code} {item_lbl}",
+                "detail": f"{br_short} • {(getattr(inv, 'note', None) or 'Inventory out request')[:90]}",
+                "meta": f"{inv.units_per_pack}u",
+                "ts": inv.requested_at.isoformat() if inv.requested_at else "",
+                "time": to_local(inv.requested_at, "%d %b, %I:%M %p") if inv.requested_at else "",
+            })
+
+        for st in (
+            InterBranchSettlement.query.filter_by(status="Pending")
+            .order_by(InterBranchSettlement.created_at.desc())
+            .limit(50)
+            .all()
+        ):
+            fb = (br_map.get(st.from_branch_id) or f"Br {st.from_branch_id}").replace(" Branch", "").replace(" BRANCH", "")
+            tb = (br_map.get(st.to_branch_id) or f"Br {st.to_branch_id}").replace(" Branch", "").replace(" BRANCH", "")
+            all_pending_items.append({
+                "id": st.id,
+                "type": "Settlement",
+                "label": f"{fb} -> {tb}",
+                "detail": (st.description or f"Booking #{st.booking_id or '-'} • {st.patient_name or ''}").strip(" •")[:95],
+                "meta": f"Rs. {float(st.amount or 0):,.0f}",
+                "ts": st.created_at.isoformat() if st.created_at else "",
+                "time": to_local(st.created_at, "%d %b, %I:%M %p") if st.created_at else "",
+            })
+
+        all_pending_items.sort(key=lambda x: x.get("ts") or "", reverse=True)
+        preview_items = all_pending_items[:3]
+    except Exception as _prev_err:
+        print("Pending approvals preview skipped:", _prev_err)
 
     return {
         "branch_name": row["branch_name"],
@@ -509,7 +715,10 @@ def get_dashboard_summary(branch_id):
         "total_due": total_due,
         "due_cases_count": due_cases_count,
         "month_expenses": month_exp_f,
+        "todays_expenses": todays_exp_f,
         "expense_ratio_pct": expense_ratio_pct,
+        "today_expense_ratio_pct": today_expense_ratio_pct,
+        "today_net_cash": round(todays_col_f - todays_exp_f, 2),
         "films_balance": films_balance,
         "active_shifts_count": active_shifts_count,
         "tech_queue": {
@@ -522,16 +731,23 @@ def get_dashboard_summary(branch_id):
             "inventory_out": pending_inventory,
             "settlements": pending_settlements,
             "total": pending_refunds + pending_inventory + pending_settlements,
+            "items": preview_items,
+            "all_items": all_pending_items,
         },
         "trend": trend_list,
+        "trend_month": list(row["trend_month_arr"] or []),
+        "trend_today": list(row["trend_today_arr"] or []),
         "trend_summary": {
             "total_14d": round(total_14d, 2),
             "avg_14d": avg_14d,
             "peak_day": peak_day,
         },
         "categories": list(row["cat_arr"] or []),
+        "categories_today": list(row["cat_today_arr"] or []),
         "top_doctors": list(row["doc_arr"] or []),
+        "top_doctors_today": list(row["doc_today_arr"] or []),
         "recent_bookings": recent_formatted,
+        "recent_bookings_today": recent_today_formatted,
     }
 
 
@@ -571,6 +787,9 @@ def get_staff_shifts_log_service(date_str=None, branch_id=None, scope="branch"):
     """Admin-only staff shift attendance log for any date (today or past days)."""
     from sqlalchemy import text
     from zoneinfo import ZoneInfo
+    from app.shift_guard import close_stale_shifts
+
+    close_stale_shifts()
 
     now_utc = datetime.now(timezone.utc)
     local_tz = ZoneInfo("Asia/Karachi")
@@ -888,9 +1107,9 @@ def get_staff_dashboard_summary(branch_id):
 
     # --- Recent results (bookings sent to doctor, latest 5) ---
     from app.models.doctor_reporting_details import DoctorReportingdetails
-    reported_ids_subq = db.session.query(
+    reported_ids_select = db.select(
         db.cast(DoctorReportingdetails.booking_id, db.Integer)
-    ).filter(DoctorReportingdetails.is_active == True).subquery()
+    ).where(DoctorReportingdetails.is_active == True)
 
     result_rows = db.session.query(
         TestBooking.id,
@@ -901,7 +1120,7 @@ def get_staff_dashboard_summary(branch_id):
         TestBooking.update_at,
     ).filter(
         TestBooking.branch_id == branch_id,
-        TestBooking.id.in_(reported_ids_subq)
+        TestBooking.id.in_(reported_ids_select)
     ).order_by(TestBooking.update_at.desc()).limit(5).all()
 
     recent_results = [
@@ -1660,14 +1879,23 @@ def approve_refund_request(request_id, admin_user_id, admin_note=""):
         if not admin_user:
             return {"error": "Authorizing Admin account not found."}, 401
 
+        raw_reason = (req.reason or "").strip()
+        if "[refund method: online]" in raw_reason.lower():
+            parsed_refund_method = "Online"
+            clean_reason = raw_reason.replace("[Refund Method: Online]", "").replace("[refund method: online]", "").strip()
+        else:
+            parsed_refund_method = "Cash"
+            clean_reason = raw_reason
+
         res, code = booking_services.process_refund_service(
             booking_id=req.booking_id,
             user_id=req.requested_by,
             branch_id=req.branch_id,
-            refund_reason=req.reason,
+            refund_reason=clean_reason or raw_reason,
             remote_approved_admin=admin_user,
             approval_source="Remote Approval",
-            skip_request_id=req.id
+            skip_request_id=req.id,
+            refund_method=parsed_refund_method
         )
         if code != 200:
             return res, code
@@ -1862,6 +2090,12 @@ def approve_doctor_message(msg_id, admin_user_id, custom_message=None):
             return {"error": "Message approval record not found."}, 404
         if row.status == "Sent":
             return {"error": f"Message MSG-{row.id} has already been sent."}, 400
+
+        from app.utils.notification_flows import is_flow_enabled
+        if not is_flow_enabled("whatsapp_approval_dispatch"):
+            return {
+                "error": "WhatsApp Approval Dispatch flow is currently turned OFF in Emails & WhatsApp settings. Enable it first to send."
+            }, 400
 
         sibs = _dm_siblings(row)
         if row.id not in [x.id for x in sibs]:

@@ -35,6 +35,12 @@
     background: #1a1f2b;
     border-color: #334155;
   }
+  .exp-head-bundle-start td {
+    border-top: 2px solid #94a3b8 !important;
+  }
+  [data-bs-theme="dark"] .exp-head-bundle-start td {
+    border-top-color: #475569 !important;
+  }
 </style>
 {% endblock stylesheets %}
 
@@ -59,12 +65,22 @@
     </div>
 
     <!-- Quick Date Range Filters -->
-    <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
-        <span class="text-muted small fw-bold me-1"><i class="bi bi-calendar3 me-1"></i>Quick Filter:</span>
-        <button type="button" class="btn btn-sm btn-outline-primary date-quick-btn active" data-range="today">Today</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="yesterday">Yesterday</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="7days">Last 7 Days</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="month">This Month</button>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <span class="text-muted small fw-bold me-1"><i class="bi bi-calendar3 me-1"></i>Quick Filter:</span>
+            <button type="button" class="btn btn-sm btn-outline-primary date-quick-btn active" data-range="today">Today</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="yesterday">Yesterday</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="7days">Last 7 Days</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary date-quick-btn" data-range="month">This Month</button>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Expense List Grouping">
+            <button type="button" class="btn btn-primary fw-semibold" id="btnExpGroupHead">
+                <i class="bi bi-collection me-1"></i>Grouped by Head
+            </button>
+            <button type="button" class="btn btn-outline-secondary fw-semibold" id="btnExpChrono">
+                <i class="bi bi-clock-history me-1"></i>Chronological
+            </button>
+        </div>
     </div>
 
     <div class="row g-2 mb-3 align-items-end">
@@ -107,7 +123,7 @@
               <th>Branch</th>
               <th>Approved By</th>
               <th>Receipt</th>
-              <th>Created At</th>
+              <th>Created By / At</th>
               <th>Action</th>
             </tr>
           </thead>

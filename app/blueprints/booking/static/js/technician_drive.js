@@ -4,20 +4,29 @@ const app = createApp({
     delimiters: ['[[', ']]'],
     data() {
         const isTech = (typeof IS_TECHNICIAN !== 'undefined' && IS_TECHNICIAN);
-        const today = new Date();
-        const startDate = new Date();
-        startDate.setDate(today.getDate() - (isTech ? 2 : 30));
+        const isLimited = (typeof IS_THREE_DAY_LIMITED !== 'undefined' && IS_THREE_DAY_LIMITED) || isTech;
+        const nowLocal = new Date();
+        if (nowLocal.getHours() < 8) nowLocal.setDate(nowLocal.getDate() - 1);
+        const fmtLocalYmd = (d) => {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        };
+        const startDate = new Date(nowLocal);
+        startDate.setDate(nowLocal.getDate() - (isLimited ? 2 : 30));
         
         return {
             isTechnician: isTech,
+            isThreeDayLimited: isLimited,
             bookings: [],
             activeTab: 'Waiting', // 'Waiting' | 'Done'
             loadingWorklist: false,
             updatingStatus: false,
             refreshTimer: null,
             filters: {
-                from: startDate.toISOString().split('T')[0],
-                to: today.toISOString().split('T')[0],
+                from: fmtLocalYmd(startDate),
+                to: fmtLocalYmd(nowLocal),
                 search: ''
             },
             selectedBooking: null,
@@ -29,6 +38,8 @@ const app = createApp({
             drawerOpen: false,
             dragActive: false,
             dragCounter: 0,
+            dragHoverBookingId: null,
+            dragHoverTimer: null,
             pendingMediaUploads: [],
             uppyInstance: null,
             sending: false,
@@ -111,12 +122,16 @@ const app = createApp({
             this.filters.search = '';
             this.fetchWorklist(false);
         },
+        applyDateFilter() {
+            this.filters.search = '';
+            this.fetchWorklist(false);
+        },
         fetchWorklist(silent = false) {
             if (!silent) this.loadingWorklist = true;
             const searchClean = (this.filters.search || '').trim();
             const params = new URLSearchParams();
-            // For non-technicians without search, send chosen dates; for technicians, backend enforces last 3 days (or all dates on search)
-            if (!this.isTechnician && !searchClean) {
+            // For Admin without search, send chosen dates; for technicians & staff, backend enforces last 3 days (or all dates on search)
+            if (!this.isThreeDayLimited && !searchClean) {
                 params.append('from_date', this.filters.from);
                 params.append('to_date', this.filters.to);
             }
@@ -206,15 +221,18 @@ const app = createApp({
                 const d = res.data || {};
                 const finalStatus = ((d.tech_work_status === 'Done' || d.tech_work_status === 'Attended') ? 'Attended' : 'Waiting');
                 const doneAt = d.tech_done_at || null;
+                const doneByName = d.tech_done_by_name || null;
 
                 // Update card in list AND keep open docket pinned
                 const match = this.bookings.find(b => String(b.booking_id || b.id) === String(targetId));
                 if (match) {
                     match.tech_work_status = finalStatus;
                     match.tech_done_at = doneAt;
+                    match.tech_done_by_name = doneByName;
                 }
                 this.selectedBooking.tech_work_status = finalStatus;
                 this.selectedBooking.tech_done_at = doneAt;
+                this.selectedBooking.tech_done_by_name = doneByName;
 
                 this.showToast(
                     'success',
@@ -246,7 +264,7 @@ const app = createApp({
                 })
                 .catch(err => {
                     console.error('Failed to load chat:', err);
-                    this.showToast('error', 'Failed to load comments.');
+                    this.showToast('error', err.response?.data?.error || 'Failed to load comments.');
                 })
                 .finally(() => {
                     this.loadingChat = false;
@@ -392,8 +410,69 @@ const app = createApp({
         },
         
         // --- Uppy Integration & Drag/Drop ---
+        _isFileDrag(e) {
+            return Boolean(
+                e && e.dataTransfer && e.dataTransfer.types &&
+                Array.from(e.dataTransfer.types).includes('Files')
+            );
+        },
+        handleCardDragEnter(e, booking) {
+            if (!this._isFileDrag(e)) return;
+            const bid = String(booking.booking_id || booking.id);
+            if (this.dragHoverBookingId !== bid) {
+                if (this.dragHoverTimer) {
+                    clearTimeout(this.dragHoverTimer);
+                    this.dragHoverTimer = null;
+                }
+                this.dragHoverBookingId = bid;
+                const currentSel = this.selectedBooking ? String(this.selectedBooking.booking_id || this.selectedBooking.id) : null;
+                if (currentSel !== bid) {
+                    this.dragHoverTimer = setTimeout(() => {
+                        this.dragHoverTimer = null;
+                        if (this.dragHoverBookingId === bid) {
+                            this.selectBooking(booking);
+                        }
+                    }, 220);
+                }
+            }
+        },
+        handleCardDragOver(e, booking) {
+            if (!this._isFileDrag(e)) return;
+            if (e.dataTransfer) {
+                e.dataTransfer.dropEffect = 'copy';
+            }
+            const bid = String(booking.booking_id || booking.id);
+            if (this.dragHoverBookingId !== bid) {
+                this.handleCardDragEnter(e, booking);
+            }
+        },
+        handleCardDragLeave(e, booking) {
+            if (e.currentTarget && e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) {
+                return;
+            }
+            const bid = String(booking.booking_id || booking.id);
+            if (this.dragHoverBookingId === bid) {
+                this.dragHoverBookingId = null;
+            }
+            if (this.dragHoverTimer) {
+                clearTimeout(this.dragHoverTimer);
+                this.dragHoverTimer = null;
+            }
+        },
+        handleCardFileDrop(e, booking) {
+            const rawFiles = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : [];
+            if (this.dragHoverTimer) {
+                clearTimeout(this.dragHoverTimer);
+                this.dragHoverTimer = null;
+            }
+            this.dragHoverBookingId = null;
+            this.selectBooking(booking);
+            if (rawFiles.length > 0) {
+                this._enqueueDroppedFiles(rawFiles);
+            }
+        },
         handleDragEnter(e) {
-            if (!e.dataTransfer || !e.dataTransfer.types || !Array.from(e.dataTransfer.types).includes('Files')) return;
+            if (!this._isFileDrag(e)) return;
             this.dragCounter = (this.dragCounter || 0) + 1;
             this.dragActive = true;
         },
@@ -410,13 +489,8 @@ const app = createApp({
                 this.dragActive = false;
             }
         },
-        handleFileDrop(e) {
-            this.dragCounter = 0;
-            this.dragActive = false;
-
-            // Extract dropped File objects synchronously before browser clears event dataTransfer
-            const rawFiles = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : [];
-            if (rawFiles.length === 0) return;
+        _enqueueDroppedFiles(rawFiles) {
+            if (!rawFiles || rawFiles.length === 0) return;
 
             // Auto-open + panel drawer so staff can see live uploading progress and successful attachment
             this.drawerOpen = true;
@@ -450,6 +524,14 @@ const app = createApp({
                     }
                 });
             });
+        },
+        handleFileDrop(e) {
+            this.dragCounter = 0;
+            this.dragActive = false;
+
+            // Extract dropped File objects synchronously before browser clears event dataTransfer
+            const rawFiles = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : [];
+            this._enqueueDroppedFiles(rawFiles);
         },
         toggleAttachmentDrawer() {
             this.drawerOpen = !this.drawerOpen;
@@ -620,34 +702,78 @@ const app = createApp({
             await this.stopQrCamera();
             this.qrErrorMsg = '';
             if (typeof Html5Qrcode === 'undefined') {
-                this.qrErrorMsg = 'Camera QR library failed to load. Please enter the 6-digit ID below.';
+                this.qrErrorMsg = 'Camera QR library failed to load. You can use Camera Photo or enter the 4-digit ID below.';
                 this.qrShowManual = true;
                 return;
             }
             const readerNode = document.getElementById('techQrReader');
             if (!readerNode) return;
 
+            const qrBoxFn = (vw, vh) => {
+                const s = Math.max(160, Math.min(250, Math.floor(Math.min(vw, vh) * 0.72)));
+                return { width: s, height: s };
+            };
+            const onDecoded = async (decodedText) => {
+                if (!decodedText) return;
+                await this.stopQrCamera();
+                this.lookupQrCode(decodedText.trim());
+            };
+
             try {
                 this.qrScannerInst = new Html5Qrcode('techQrReader');
                 this.qrCameraRunning = true;
-                const qrBoxFn = (vw, vh) => {
-                    const s = Math.max(160, Math.min(250, Math.floor(Math.min(vw, vh) * 0.72)));
-                    return { width: s, height: s };
-                };
-                await this.qrScannerInst.start(
-                    { facingMode: 'environment' },
-                    { fps: 10, qrbox: qrBoxFn },
-                    async (decodedText) => {
-                        if (!decodedText) return;
-                        await this.stopQrCamera();
-                        this.lookupQrCode(decodedText.trim());
-                    },
-                    () => {}
-                );
+                try {
+                    await this.qrScannerInst.start(
+                        { facingMode: 'environment' },
+                        { fps: 10, qrbox: qrBoxFn },
+                        onDecoded,
+                        () => {}
+                    );
+                } catch (primaryErr) {
+                    const cams = await Html5Qrcode.getCameras();
+                    if (!cams || !cams.length) throw primaryErr;
+                    const rear = cams.find(c => /back|rear|environment/i.test(c.label || '')) || cams[cams.length - 1];
+                    await this.qrScannerInst.start(
+                        rear.id,
+                        { fps: 10, qrbox: qrBoxFn },
+                        onDecoded,
+                        () => {}
+                    );
+                }
             } catch (err) {
                 console.error('Direct QR camera error:', err);
                 this.qrCameraRunning = false;
-                this.qrErrorMsg = 'Unable to open phone camera (ensure camera permission is allowed and HTTPS/localhost is used). You can enter the 6-digit ID below.';
+                this.qrErrorMsg = 'Unable to open live camera (browsers require HTTPS or localhost for live video). Use "Scan Using Phone Camera Photo" or enter the 4-digit ID below.';
+                this.qrShowManual = true;
+            }
+        },
+        triggerQrPhotoScan() {
+            if (this.$refs.qrPhotoInput) {
+                this.$refs.qrPhotoInput.value = '';
+                this.$refs.qrPhotoInput.click();
+            }
+        },
+        async scanQrFromPhoto(e) {
+            const file = e && e.target && e.target.files ? e.target.files[0] : null;
+            if (!file) return;
+            if (typeof Html5Qrcode === 'undefined') {
+                this.qrErrorMsg = 'QR decoder library not loaded. Please enter the 4-digit ID below.';
+                return;
+            }
+            this.qrErrorMsg = '';
+            try {
+                await this.stopQrCamera();
+                const fileQr = new Html5Qrcode('techQrFileReader');
+                const decoded = await fileQr.scanFile(file, false);
+                try { fileQr.clear(); } catch (_) {}
+                if (decoded) {
+                    this.lookupQrCode(String(decoded).trim());
+                } else {
+                    this.qrErrorMsg = 'No QR code detected in that photo. Try again closer or enter the 4-digit ID below.';
+                }
+            } catch (err) {
+                console.error('QR photo scan error:', err);
+                this.qrErrorMsg = 'Could not read a QR code from that photo. Hold steady & retry or enter the 4-digit ID below.';
                 this.qrShowManual = true;
             }
         },

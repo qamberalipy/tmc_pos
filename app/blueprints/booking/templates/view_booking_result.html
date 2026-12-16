@@ -107,9 +107,14 @@
                     <button type="button" class="btn btn-primary" id="quickFilterAll" onclick="applyReturnedQuickFilter('all')">All (Range)</button>
                 </div>
             </div>
-            <button type="button" class="btn btn-success btn-sm shadow-sm d-none" id="btnDownloadAllReports" onclick="downloadAllFilteredReports()">
-                <i class="bi bi-cloud-arrow-down-fill me-1"></i> Download All
-            </button>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-primary btn-sm shadow-sm" id="btnPrintAllReports" onclick="printAllFilteredReports()" disabled title="Select Today, Yesterday, or a single day (From = To) to Print All">
+                    <i class="bi bi-printer-fill me-1"></i> Print All
+                </button>
+                <button type="button" class="btn btn-success btn-sm shadow-sm d-none" id="btnDownloadAllReports" onclick="downloadAllFilteredReports()">
+                    <i class="bi bi-cloud-arrow-down-fill me-1"></i> Download All
+                </button>
+            </div>
         </div>
 
         <hr>
@@ -150,7 +155,7 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<script src="{{ url_for('booking.static', filename='js/view_booking_result.js') }}?v=4"></script>
+<script src="{{ url_for('booking.static', filename='js/view_booking_result.js') }}?v=5"></script>
 
 <script>
     $(document).ready(function() {

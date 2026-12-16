@@ -43,6 +43,11 @@ def _dispatch_referral_doctor_booking_whatsapp(booking: TestBooking, test_detail
         if not booking.referred_dr:
             return
 
+        from app.utils.notification_flows import is_flow_enabled
+        if not is_flow_enabled("whatsapp_referral_new_booking"):
+            print(f"[Flow Disabled] Skipping whatsapp_referral_new_booking for Booking #{booking.id}")
+            return
+
         doctor = db.session.get(Referred, booking.referred_dr)
         if not doctor:
             msg = f"[WhatsApp Realtime] Skipped: Referred doctor #{booking.referred_dr} not found"
@@ -128,6 +133,11 @@ def _dispatch_referral_change_whatsapp(booking: TestBooking, doctor: Referred):
     Never raises an exception; failures must never affect share update flow.
     """
     try:
+        from app.utils.notification_flows import is_flow_enabled
+        if not is_flow_enabled("whatsapp_referral_updated"):
+            print(f"[Flow Disabled] Skipping whatsapp_referral_updated for Booking #{booking.id}")
+            return
+
         raw_phone = doctor.contact_no
         if not raw_phone:
             msg = f"[WhatsApp Realtime] Skipped: Assigned doctor '{doctor.name}' has no contact number"
@@ -208,6 +218,11 @@ def _notify_admins_referral_share_issued(booking, share, provider, branch_id, us
     Never raises an exception; failures must never affect share issuance.
     """
     try:
+        from app.utils.notification_flows import is_flow_enabled
+        if not is_flow_enabled("email_referral_share_issued"):
+            print("[Flow Disabled] Skipping email_referral_share_issued")
+            return
+
         from app.models.user import User
         from app.models.branch import Branch
         from app.utils.email import send_email_async, build_referral_share_issued_email
@@ -841,7 +856,7 @@ def get_single_booking_details(booking_id):
         return {"error": str(e)}, 500
 
 
-def issue_booking_referral_share(booking_id, share_amount, user_id, branch_id, provider_id=None, custom_description=None):
+def issue_booking_referral_share(booking_id, share_amount, user_id, branch_id, provider_id=None, custom_description=None, actor_role=None):
     """
     Issues (pays) referral share for a booking at the current branch.
     Logs an expense at the branch, records payment transaction OUT, and sets share to paid.
@@ -879,6 +894,12 @@ def issue_booking_referral_share(booking_id, share_amount, user_id, branch_id, p
         provider = db.session.get(Referred, target_provider_id)
         if not provider:
             return {"error": "Referral provider not found"}, 404
+
+        if str(actor_role or "").strip().lower() == "staff" and bool(provider.is_doctor):
+            if booking.referred_dr is None or int(booking.referred_dr) != int(provider.id):
+                return {
+                    "error": "Staff cannot change the Referring Doctor. Select the booking's original Referring Doctor or a Non-Doctor / Agent."
+                }, 403
 
         # 2. Get or create ReferralShare for this booking
         share = ReferralShare.query.filter_by(booking_id=booking_id).first()
@@ -1589,8 +1610,21 @@ def get_film_inventory_report(branch_id=None, from_date=None, to_date=None):
 
     txns = txn_query.order_by(FilmInventoryTransaction.transaction_date.asc(), FilmInventoryTransaction.id.asc()).all()
 
+    import re
+    from app.models.branch import Branch
+
+    branch_map = {b.id: b.branch_name for b in Branch.query.all()}
+
+    def _replace_branch_ids(txt):
+        return re.sub(
+            r"\bBranch\s+(\d+)\b",
+            lambda m: branch_map.get(int(m.group(1)), m.group(0)),
+            txt or "",
+        )
+
     day_map = {}
     in_by_day = {}
+    in_booking_ids = set()
     for txn, handler_name in txns:
         dt = _film_txn_lab_date(txn.transaction_date, local_tz)
         if dt is None:
@@ -1603,6 +1637,18 @@ def get_film_inventory_report(branch_id=None, from_date=None, to_date=None):
             day_map[dt][t_type] += qty
         if t_type == "IN":
             in_by_day.setdefault(dt, []).append((txn, handler_name))
+            if txn.booking_id:
+                in_booking_ids.add(txn.booking_id)
+
+    booking_map = {}
+    if in_booking_ids:
+        bk_rows = (
+            db.session.query(TestBooking.id, TestBooking.patient_name, TestBooking.mr_no)
+            .filter(TestBooking.id.in_(list(in_booking_ids)))
+            .all()
+        )
+        for bid, pname, mr in bk_rows:
+            booking_map[bid] = (pname, mr)
 
     report = []
     previous_closing = opening_balance
@@ -1613,6 +1659,8 @@ def get_film_inventory_report(branch_id=None, from_date=None, to_date=None):
         new_packets = day_map[dt]["IN"]
         adjustments = day_map[dt]["ADJUST"]
         closing = (opening + new_packets + adjustments) - used
+        disp_date = dt.strftime("%d-%b-%Y")
+        iso_date = dt.strftime("%Y-%m-%d")
 
         if new_packets > 0:
             day_ins = in_by_day.get(dt, [])
@@ -1620,7 +1668,10 @@ def get_film_inventory_report(branch_id=None, from_date=None, to_date=None):
                 for ins, handler_name in day_ins:
                     qty_val = int(ins.quantity or 0)
                     handler = (handler_name or "").strip()
-                    reason_txt = (ins.reason or "").strip()
+                    raw_reason = (ins.reason or "").strip()
+                    reason_clean = _replace_branch_ids(raw_reason)
+                    reason_lower = reason_clean.lower()
+
                     time_str = ""
                     if ins.transaction_date:
                         t_dt = ins.transaction_date
@@ -1629,31 +1680,55 @@ def get_film_inventory_report(branch_id=None, from_date=None, to_date=None):
                         time_str = t_dt.astimezone(local_tz).strftime("%I:%M %p")
 
                     time_part = f" at {time_str}" if time_str else ""
-                    if reason_txt.startswith("MRI Film Packet #"):
+                    bk_part = ""
+                    if ins.booking_id:
+                        b_info = booking_map.get(ins.booking_id)
+                        if b_info and b_info[0]:
+                            bk_part = f" — Booking #{ins.booking_id} ({b_info[0]})"
+                        else:
+                            bk_part = f" — Booking #{ins.booking_id}"
+
+                    if "transfer" in reason_lower:
+                        stripped_reason = re.sub(r"^refund\s*:\s*", "", reason_clean, flags=re.IGNORECASE).strip()
+                        by_part = f" — by {handler}" if handler else ""
+                        reason_part = f" ({stripped_reason})" if stripped_reason else ""
+                        msg = f"Films Returned (Transfer) +{qty_val} Films{bk_part}{by_part}{time_part}{reason_part}"
+                    elif "appointment" in reason_lower:
+                        by_part = f" — by {handler}" if handler else ""
+                        reason_part = f" ({reason_clean})" if reason_clean else ""
+                        msg = f"Films Returned (Appointment) +{qty_val} Films{bk_part}{by_part}{time_part}{reason_part}"
+                    elif "refund" in reason_lower:
+                        by_part = f" — by {handler}" if handler else ""
+                        reason_part = f" ({reason_clean})" if reason_clean else ""
+                        msg = f"Films Returned (Refund) +{qty_val} Films{bk_part}{by_part}{time_part}{reason_part}"
+                    elif reason_clean.startswith("MRI Film Packet #"):
                         by_part = f"Inserted by {handler}" if handler else "Inserted via QR Scan"
-                        msg = f"New Packet Insert +{qty_val} Films — {by_part}{time_part} ({reason_txt})"
+                        msg = f"New Packet Insert +{qty_val} Films — {by_part}{time_part} ({reason_clean})"
                     else:
                         by_part = f" — Added by {handler}" if handler else ""
-                        reason_part = f" ({reason_txt})" if reason_txt else ""
-                        msg = f"New Packet Insert +{qty_val} Films{by_part}{time_part}{reason_part}"
+                        reason_part = f" ({reason_clean})" if reason_clean else ""
+                        msg = f"New Packet Insert +{qty_val} Films{bk_part}{by_part}{time_part}{reason_part}"
 
                     report.append({
                         "type": "packet",
-                        "date": dt.strftime("%Y-%m-%d"),
+                        "date": disp_date,
+                        "iso_date": iso_date,
                         "message": msg,
                         "inserted_by": handler or None,
-                        "reason": reason_txt or None,
+                        "reason": reason_clean or None,
                     })
             else:
                 report.append({
                     "type": "packet",
-                    "date": dt.strftime("%Y-%m-%d"),
-                    "message": f"New Packet Insert {new_packets} Films"
+                    "date": disp_date,
+                    "iso_date": iso_date,
+                    "message": f"New Packet Insert +{new_packets} Films"
                 })
 
         report.append({
             "type": "normal",
-            "date": dt.strftime("%Y-%m-%d"),
+            "date": disp_date,
+            "iso_date": iso_date,
             "opening": opening,
             "closing": closing,
             "used": used,
@@ -1665,7 +1740,8 @@ def get_film_inventory_report(branch_id=None, from_date=None, to_date=None):
     if not report:
         report.append({
             "type": "normal",
-            "date": to_date_obj.strftime("%Y-%m-%d"),
+            "date": to_date_obj.strftime("%d-%b-%Y"),
+            "iso_date": to_date_obj.strftime("%Y-%m-%d"),
             "opening": opening_balance,
             "closing": opening_balance,
             "used": 0,
@@ -1984,6 +2060,8 @@ def get_booking_details(booking_id: int):
                 "balance": float(booking.due_amount or 0),
             },
             "tests": test_list,
+            "booking_date": to_local(booking.create_at, "%d-%b-%Y") if booking.create_at else "",
+            "booking_time": to_local(booking.create_at, "%I:%M:%S %p") if booking.create_at else "",
             "printed_at": to_local(datetime.now(timezone.utc), "%d-%b-%Y %I:%M:%S %p"),
             "current_user": session.get("user_name"),
             "is_appointment": booking.is_appointment,
@@ -2123,6 +2201,15 @@ def _format_test_booking(row, extra_data=None):
     raw_tech_status = dest_info.get("tech_work_status") if is_tr_out else getattr(row, "tech_work_status", None)
     tech_attended = bool((raw_tech_status or "") in ("Done", "Attended"))
 
+    def _as_utc(dt_val):
+        if not dt_val:
+            return None
+        return dt_val.replace(tzinfo=timezone.utc) if dt_val.tzinfo is None else dt_val.astimezone(timezone.utc)
+
+    win_start = _as_utc(extra.get("window_start_utc"))
+    row_created_utc = _as_utc(getattr(row, "create_at", None))
+    row_queued_utc = _as_utc(getattr(row, "queued_at", None))
+
     return {
         "booking_id": row.id,
         "patient_name": row.patient_name,
@@ -2194,6 +2281,23 @@ def _format_test_booking(row, extra_data=None):
         "referral_share": extra.get("shares", {}).get(b_id),
         "linked_referral_share": extra.get("shares", {}).get(getattr(row, "transferred_to_booking_id", None)) if is_tr_out else (extra.get("shares", {}).get(getattr(row, "transferred_from_booking_id", None)) if is_tr_in else None),
         "pending_refund_request_id": (extra.get("pending_refund_map", {}).get(b_id) or extra.get("pending_refund_map", {}).get(getattr(row, "transferred_to_booking_id", None)) or extra.get("pending_refund_map", {}).get(getattr(row, "transferred_from_booking_id", None))),
+        "is_recalled_transfer": bool(extra.get("recalled_map", {}).get(b_id)),
+        "recalled_from_branch_name": (extra.get("recalled_map", {}).get(b_id) or {}).get("from_branch_name"),
+        "recalled_by": (extra.get("recalled_map", {}).get(b_id) or {}).get("recalled_by"),
+        "recalled_at": (extra.get("recalled_map", {}).get(b_id) or {}).get("recalled_at"),
+        "recall_reason": (extra.get("recalled_map", {}).get(b_id) or {}).get("recall_reason"),
+        "effective_sort_ts": (
+            row.queued_at.isoformat()
+            if getattr(row, "queued_at", None)
+            else (row.create_at.isoformat() if row.create_at else None)
+        ),
+        "is_prior_day_queued": bool(
+            win_start
+            and row_created_utc
+            and row_queued_utc
+            and row_created_utc < win_start
+            and row_queued_utc >= win_start
+        ),
         "created_by": row.created_by_name,
         "created_at": row.create_at.isoformat() if row.create_at else None,
         "updated_at": row.update_at.isoformat() if row.update_at else None
@@ -2240,6 +2344,7 @@ def get_all_test_bookings(branch_id=None, from_date=None, to_date=None, booking_
                 TestBooking.paid_amount,
                 TestBooking.due_amount,
                 TestBooking.create_at,
+                TestBooking.queued_at,
                 TestBooking.total_no_of_films_used,
                 TestBooking.technician_comments,
                 TestBooking.tech_work_status,
@@ -2310,16 +2415,23 @@ def get_all_test_bookings(branch_id=None, from_date=None, to_date=None, booking_
             else:
                 query = query.filter(db.false())
 
-        # --- APPLY UTC BOUNDS ---
+        # --- APPLY UTC BOUNDS (include prior-day bookings/recalled transfers queued today) ---
         if start_utc and end_utc:
             query = query.filter(
-                and_(
-                    TestBooking.create_at >= start_utc,
-                    TestBooking.create_at <= end_utc
+                or_(
+                    and_(
+                        TestBooking.create_at >= start_utc,
+                        TestBooking.create_at <= end_utc
+                    ),
+                    and_(
+                        TestBooking.queued_at.isnot(None),
+                        TestBooking.queued_at >= start_utc,
+                        TestBooking.queued_at <= end_utc
+                    )
                 )
             )
 
-        query = query.order_by(TestBooking.create_at.desc())
+        query = query.order_by(func.coalesce(TestBooking.queued_at, TestBooking.create_at).desc())
         rows = query.all()
 
         # Batch load branch names
@@ -2584,6 +2696,38 @@ def get_all_test_bookings(branch_id=None, from_date=None, to_date=None, booking_
         except Exception as _pm_err:
             print("Payment methods batch lookup skipped:", _pm_err)
 
+        # Batch-load recalled transfer info for bookings that were transferred out and recalled back
+        recalled_map = {}
+        try:
+            if b_ids:
+                import re
+                rec_logs = (
+                    BookingTransferLog.query
+                    .filter(
+                        BookingTransferLog.old_booking_id.in_(b_ids),
+                        BookingTransferLog.reason.ilike("%[RECALLED TO ORIGIN%")
+                    )
+                    .order_by(BookingTransferLog.id.desc())
+                    .all()
+                )
+                for rl in rec_logs:
+                    if rl.old_booking_id not in recalled_map:
+                        raw_r = rl.reason or ""
+                        m_rec = re.search(
+                            r"\[RECALLED TO ORIGIN on ([^\]]+?) by ([^\]:]+?)(?::\s*([^\]]*))?\]",
+                            raw_r,
+                            re.IGNORECASE,
+                        )
+                        recalled_map[rl.old_booking_id] = {
+                            "from_branch_name": branch_map.get(rl.to_branch_id) or f"Branch {rl.to_branch_id}",
+                            "recalled_at": m_rec.group(1).strip() if m_rec else None,
+                            "recalled_by": m_rec.group(2).strip() if m_rec else None,
+                            "recall_reason": (m_rec.group(3) or "").strip() if m_rec else None,
+                            "reason": raw_r,
+                        }
+        except Exception as _rec_err:
+            print("Recalled transfer lookup skipped:", _rec_err)
+
         extra_data = {
             "branch_names": branch_map,
             "shares": shares_map,
@@ -2597,6 +2741,8 @@ def get_all_test_bookings(branch_id=None, from_date=None, to_date=None, booking_
             "pending_refund_map": pending_refund_map,
             "payment_methods_map": payment_methods_map,
             "payment_amounts_map": payment_amounts_map,
+            "recalled_map": recalled_map,
+            "window_start_utc": start_utc,
         }
 
         combined_rows = [_format_test_booking(r, extra_data) for r in rows]
@@ -2768,7 +2914,7 @@ def get_all_test_bookings(branch_id=None, from_date=None, to_date=None, booking_
                     }
                 })
 
-            combined_rows.sort(key=lambda x: x.get("raw_create_at") or "", reverse=True)
+            combined_rows.sort(key=lambda x: x.get("effective_sort_ts") or x.get("raw_create_at") or "", reverse=True)
 
         return combined_rows, 200
 
@@ -3471,7 +3617,24 @@ def search_patient_service(term, branch_id):
         print(f"Error searching patient: {e}")
         return {"error": str(e)}, 500
     
-def process_refund_service(booking_id, user_id, branch_id, refund_reason="", admin_password=None, admin_id=None, remote_approved_admin=None, approval_source="On-Site PIN", skip_request_id=None):
+def _get_or_create_refund_expense_head_id():
+    """Finds the active 'Refund' expense head by name, creating it if missing."""
+    from app.models.expense_head import Expense_head
+
+    head = (
+        Expense_head.query
+        .filter(Expense_head.name.ilike("%refund%"))
+        .order_by(Expense_head.id.asc())
+        .first()
+    )
+    if not head:
+        head = Expense_head(name="Refund", is_active=True)
+        db.session.add(head)
+        db.session.flush()
+    return head.id
+
+
+def process_refund_service(booking_id, user_id, branch_id, refund_reason="", admin_password=None, admin_id=None, remote_approved_admin=None, approval_source="On-Site PIN", skip_request_id=None, refund_method="Cash"):
     try:
         from app.models.user import User
         from app.models.role import Role
@@ -3636,11 +3799,48 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
             refund_amount = float(booking.paid_amount or 0)
             annotated_reason = refund_reason
 
+        from app.helper import is_same_lab_day
+
+        now_utc = datetime.now(timezone.utc)
+        refund_method = (
+            "Online"
+            if any(k in str(refund_method or "").lower() for k in ("online", "bank", "card"))
+            else "Cash"
+        )
+
+        # Determine whether this is a Same-Lab-Day, Same-Branch, matching-method void
+        in_txns = (
+            PaymentTransaction.query
+            .filter(
+                PaymentTransaction.booking_id == saved_booking_id,
+                PaymentTransaction.direction == "IN"
+            )
+            .all()
+        )
+        same_branch = (int(acting_branch_id) == int(booking.branch_id))
+        same_day = is_same_lab_day(saved_booking_created_at, now_utc, acting_branch_id) and all(
+            is_same_lab_day(pt.payment_date, now_utc, acting_branch_id)
+            for pt in in_txns
+            if pt.payment_date
+        )
+        if not in_txns:
+            method_matches = True
+        else:
+            all_cash = all("cash" in str(pt.payment_type or "Cash").lower() for pt in in_txns)
+            all_online = all("cash" not in str(pt.payment_type or "Cash").lower() for pt in in_txns)
+            method_matches = (all_cash and refund_method == "Cash") or (all_online and refund_method == "Online")
+
+        is_same_day_void = (not (is_tr_out or is_tr_in)) and same_branch and same_day and method_matches
+
+        if is_same_day_void:
+            annotated_reason = f"{annotated_reason} [Same-Day {refund_method} Void — Not Counted in Revenue/Expenses]"
+        elif refund_method == "Online":
+            annotated_reason = f"{annotated_reason} [Refunded via Online/Bank]"
+
         if approval_source == "Remote Approval":
             annotated_reason = f"{annotated_reason} [Approved Remotely by Admin]"
 
         # 5. Create BookingRefundLog entry at acting branch (logged for Admin in Case Statuses + View Bookings on both branches)
-        now_utc = datetime.now(timezone.utc)
         refund_log = BookingRefundLog(
             booking_id=saved_booking_id,
             mr_no=saved_mr_no,
@@ -3671,16 +3871,22 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
         db.session.add(refund_log)
         db.session.flush()
 
-        # 6. Create Full Refund Expense + PaymentTransaction OUT at the branch physically returning cash
-        EXPENSE_HEAD_ID_REFUND = 6
-        if refund_amount > 0:
+        # 6. Same-day matching-method same-branch void vs. Refund Expense OUT
+        if is_same_day_void:
+            # Void original incoming PaymentTransaction(s) so neither revenue nor expenses are inflated
+            PaymentTransaction.query.filter(
+                PaymentTransaction.booking_id == saved_booking_id,
+                PaymentTransaction.direction == "IN"
+            ).delete(synchronize_session=False)
+        elif refund_amount > 0:
+            refund_head_id = _get_or_create_refund_expense_head_id()
             expense_desc = f"Refund for Booking #{saved_booking_id} (MR: {saved_mr_no}) - {saved_patient_name}. Reason: {annotated_reason}"
             new_expense = Expenses(
                 branch_id=acting_branch_id,
-                expense_head_id=EXPENSE_HEAD_ID_REFUND,
+                expense_head_id=refund_head_id,
                 amount=int(round(refund_amount)),
                 description=expense_desc,
-                payment_method="Cash",
+                payment_method=refund_method,
                 paid_to=saved_patient_name,
                 created_by=authorizing_admin.id
             )
@@ -3692,7 +3898,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                 expense_id=new_expense.id,
                 amount=Decimal(str(refund_amount)),
                 direction="OUT",
-                payment_type="Cash",
+                payment_type=refund_method,
                 transaction_type="Expense",
                 created_by=authorizing_admin.id,
                 payment_date=now_utc
@@ -3817,41 +4023,47 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
 
         # 8. Send Automated Admin Email Notification
         try:
-            admin_emails = [
-                a.email.strip() for a in active_admins
-                if a.email and a.email.strip() and "@" in a.email
-            ]
-            if authorizing_admin.email and authorizing_admin.email.strip() not in admin_emails:
-                admin_emails.append(authorizing_admin.email.strip())
+            from app.utils.notification_flows import is_flow_enabled
+            if not is_flow_enabled("email_refund_completed_alert"):
+                print(f"[Flow Disabled] Skipping email_refund_completed_alert for Booking #{saved_booking_id}")
+            else:
+                admin_emails = [
+                    a.email.strip() for a in active_admins
+                    if a.email and a.email.strip() and "@" in a.email
+                ]
+                if authorizing_admin.email and authorizing_admin.email.strip() not in admin_emails:
+                    admin_emails.append(authorizing_admin.email.strip())
 
-            if admin_emails:
-                refund_time_str = datetime.now().strftime("%Y-%m-%d %I:%M:%S %p")
-                html_body, text_body = build_refund_alert_email(
-                    booking_id=saved_booking_id,
-                    mr_no=saved_mr_no,
-                    patient_name=saved_patient_name,
-                    refund_amount=refund_amount,
-                    reason=annotated_reason,
-                    branch_name=branch_name,
-                    approver_name=authorizing_admin.name,
-                    initiator_name=initiator_name,
-                    refund_time_str=refund_time_str,
-                    tests_summary=tests_summary
-                )
-                subject = f"⚠️ Refund Alert: Booking #{saved_booking_id} - {saved_patient_name} (Rs. {float(refund_amount):,.2f})"
-                send_email_async(
-                    to=admin_emails,
-                    subject=subject,
-                    html_body=html_body,
-                    text_body=text_body
-                )
+                if admin_emails:
+                    refund_time_str = datetime.now().strftime("%Y-%m-%d %I:%M:%S %p")
+                    html_body, text_body = build_refund_alert_email(
+                        booking_id=saved_booking_id,
+                        mr_no=saved_mr_no,
+                        patient_name=saved_patient_name,
+                        refund_amount=refund_amount,
+                        reason=annotated_reason,
+                        branch_name=branch_name,
+                        approver_name=authorizing_admin.name,
+                        initiator_name=initiator_name,
+                        refund_time_str=refund_time_str,
+                        tests_summary=tests_summary
+                    )
+                    subject = f"⚠️ Refund Alert: Booking #{saved_booking_id} - {saved_patient_name} (Rs. {float(refund_amount):,.2f})"
+                    send_email_async(
+                        to=admin_emails,
+                        subject=subject,
+                        html_body=html_body,
+                        text_body=text_body
+                    )
         except Exception as email_err:
             print("Failed to dispatch refund email alert:", email_err)
 
         return {
             "message": f"Booking #{saved_booking_id} successfully refunded (Rs. {refund_amount:,.2f}) and logged in Case Status ledger.",
             "refund_amount": refund_amount,
-            "refund_log_id": refund_log.id
+            "refund_log_id": refund_log.id,
+            "same_day_void": is_same_day_void,
+            "refund_method": refund_method
         }, 200
 
     except SQLAlchemyError as e:
@@ -4154,6 +4366,332 @@ def transfer_and_rebook_service(old_booking_id, target_branch_id, due_amount=0, 
         return {"error": str(e)}, 500
 
 
+def recall_transferred_booking_service(booking_id, reason="", user_id=None, acting_branch_id=None, actor_role=None):
+    """
+    Sends back a transferred booking from the receiving branch (Branch B, Transferred In)
+    to its original branch (Branch A).
+    An origin branch cannot unilaterally recall a transferred-out patient.
+    Blocked if Branch B has already issued films, attended the scan, assigned a doctor,
+    or collected due payments.
+    """
+    try:
+        from app.models.branch import Branch
+        from app.models.user import User
+        from app.models.doctor_reporting_details import DoctorReportingdetails
+        from app.models.test_booking import (
+            TechnicianBookingMedia,
+            InterBranchSettlement,
+            RefundApprovalRequest,
+        )
+        from app.models.technician_chat_log import TechnicianChatLog
+        from app.models.referred import ReferralShare
+
+        reason = (reason or "").strip()
+        if not reason:
+            return {"error": "Reason is required to send back a transferred booking."}, 400
+
+        bk = TestBooking.query.get(booking_id)
+        if not bk:
+            return {"error": "Booking not found."}, 404
+
+        if getattr(bk, "is_transferred_out", False) and getattr(bk, "transferred_to_booking_id", None):
+            dest_bk = TestBooking.query.get(bk.transferred_to_booking_id)
+            dest_br = Branch.query.get(dest_bk.branch_id) if dest_bk else None
+            dest_br_name = dest_br.branch_name if dest_br else "the receiving branch"
+            return {
+                "error": f"A branch cannot recall a transferred-out patient on its own. Only the receiving branch ({dest_br_name}) can send this patient back."
+            }, 403
+        elif getattr(bk, "is_transferred_in", False) and getattr(bk, "transferred_from_booking_id", None):
+            dest_booking = bk
+            origin_booking = TestBooking.query.get(bk.transferred_from_booking_id)
+        else:
+            return {"error": "This booking is not part of an active inter-branch transfer."}, 400
+
+        if not origin_booking or not dest_booking:
+            return {"error": "Linked transferred booking pair could not be resolved."}, 404
+
+        origin_branch = Branch.query.get(origin_booking.branch_id)
+        dest_branch = Branch.query.get(dest_booking.branch_id)
+        origin_branch_name = origin_branch.branch_name if origin_branch else f"Branch {origin_booking.branch_id}"
+        dest_branch_name = dest_branch.branch_name if dest_branch else f"Branch {dest_booking.branch_id}"
+
+        if acting_branch_id and int(acting_branch_id) != int(dest_booking.branch_id):
+            return {
+                "error": f"A branch cannot recall a transferred-out patient on its own. Only the receiving branch ({dest_branch_name}) can send this patient back."
+            }, 403
+
+        # 1. Safety Guard: Doctor assignment
+        active_doc = DoctorReportingdetails.query.filter(
+            DoctorReportingdetails.booking_id.in_([str(origin_booking.id), str(dest_booking.id)]),
+            DoctorReportingdetails.is_active == True
+        ).first()
+        if active_doc or getattr(dest_booking, "sent_to_doctor", False):
+            return {"error": f"Cannot recall: {dest_branch_name} has already assigned this case to a radiologist."}, 400
+
+        # 2. Safety Guard: Films issued or scan attended at destination branch
+        issued_at_dest = TestBookingDetails.query.filter_by(booking_id=dest_booking.id, film_issued=True).first()
+        if issued_at_dest or str(getattr(dest_booking, "tech_work_status", "") or "") in ("Done", "Attended"):
+            return {"error": f"Cannot recall: {dest_branch_name} has already attended the scan or issued films."}, 400
+
+        # 3. Safety Guard: Due payments collected at destination branch
+        dest_payments = PaymentTransaction.query.filter(
+            PaymentTransaction.booking_id == dest_booking.id,
+            PaymentTransaction.direction == "IN"
+        ).first()
+        held_cash = float(origin_booking.transferred_cash_held or 0)
+        dest_paid = float(dest_booking.paid_amount or 0)
+        if dest_payments or dest_paid > (held_cash + 0.01):
+            return {
+                "error": f"Cannot recall: {dest_branch_name} has already collected due payments on this booking."
+            }, 400
+
+        now_utc = datetime.now(timezone.utc)
+        actor = db.session.get(User, user_id) if user_id else None
+        actor_name = actor.name if actor else "Staff"
+
+        # 4. Move TestBookingDetails back from dest_booking to origin_booking
+        dest_details = TestBookingDetails.query.filter_by(booking_id=dest_booking.id).all()
+        if not dest_details:
+            return {"error": "Destination booking has no test details to restore."}, 400
+
+        # Clear any stale details on origin (safety) and re-point dest_details to origin
+        TestBookingDetails.query.filter_by(booking_id=origin_booking.id).delete(synchronize_session=False)
+        db.session.flush()
+        for d in dest_details:
+            d.booking_id = origin_booking.id
+            d.film_issued = False
+            db.session.add(d)
+        db.session.flush()
+
+        # 5. Restore due_amount and reactivate origin_booking (queued for today)
+        restored_due = Decimal(str(dest_booking.due_amount or 0))
+        origin_booking.due_amount = restored_due
+        origin_booking.is_transferred_out = False
+        origin_booking.transferred_to_branch_id = None
+        origin_booking.transferred_to_booking_id = None
+        origin_booking.is_queued = True
+        origin_booking.queued_at = now_utc
+        origin_booking.queued_by = user_id
+
+        try:
+            comments_dict = json.loads(origin_booking.technician_comments) if origin_booking.technician_comments else {"comments": []}
+            if not isinstance(comments_dict, dict) or "comments" not in comments_dict:
+                comments_dict = {"comments": []}
+        except Exception:
+            comments_dict = {"comments": []}
+        comments_dict["comments"].insert(0, {
+            "user_id": user_id,
+            "user_name": "System",
+            "role": "Auto",
+            "datetime": to_local(now_utc, "%Y-%m-%d %H:%M:%S"),
+            "comment": f"Recalled back from {dest_branch_name} to {origin_branch_name} by {actor_name}. Reason: {reason}"
+        })
+        origin_booking.technician_comments = json.dumps(comments_dict)
+        db.session.add(origin_booking)
+
+        # 6. Film inventory sync
+        dest_film_usages = TestFilmUsage.query.filter_by(booking_id=dest_booking.id).all()
+        dest_films_to_return = sum(int(fu.films_used or 0) for fu in dest_film_usages)
+        if dest_films_to_return > 0:
+            db.session.add(FilmInventoryTransaction(
+                branch_id=dest_booking.branch_id,
+                booking_id=None,
+                transaction_type="IN",
+                quantity=dest_films_to_return,
+                reason=f"Transfer recalled back to {origin_branch_name} (MR {origin_booking.mr_no})",
+                handled_by=user_id
+            ))
+        TestFilmUsage.query.filter_by(booking_id=dest_booking.id).delete(synchronize_session=False)
+        FilmInventoryTransaction.query.filter_by(booking_id=dest_booking.id).delete(synchronize_session=False)
+
+        if not getattr(origin_booking, "is_appointment", False):
+            total_origin_films = sum(int(d.no_of_films or 0) for d in dest_details)
+            if total_origin_films > 0:
+                add_film_usage(
+                    booking_id=origin_booking.id,
+                    films_used=total_origin_films,
+                    usage_type="Normal",
+                    used_by=user_id,
+                    branch_id=origin_booking.branch_id,
+                    reason=f"Transfer recalled from {dest_branch_name}"
+                )
+
+        # 7. Inter-Branch Settlement sync (cancel Pending; create reverse Pending if Settled)
+        settlement_rows = InterBranchSettlement.query.filter(
+            InterBranchSettlement.booking_id.in_([origin_booking.id, dest_booking.id]),
+            InterBranchSettlement.entry_type == "TransferHeldCash"
+        ).all()
+        settled_total = 0.0
+        for sr in settlement_rows:
+            if sr.status == "Pending":
+                sr.status = "Cancelled"
+                sr.settlement_note = f"Auto-cancelled: Transfer #{origin_booking.id} recalled back to {origin_branch_name}. Reason: {reason}"
+                sr.settled_at = now_utc
+                sr.settled_by = user_id
+                db.session.add(sr)
+            elif sr.status == "Settled":
+                settled_total += float(sr.amount or 0)
+
+        reverse_settlement_amount = round(settled_total, 2)
+        if reverse_settlement_amount > 0:
+            db.session.add(InterBranchSettlement(
+                entry_type="TransferHeldCash",
+                booking_id=origin_booking.id,
+                mr_no=origin_booking.mr_no,
+                patient_name=origin_booking.patient_name,
+                from_branch_id=dest_booking.branch_id,
+                to_branch_id=origin_booking.branch_id,
+                amount=Decimal(str(reverse_settlement_amount)),
+                status="Pending",
+                description=(
+                    f"Reverse settlement: Booking #{origin_booking.id} (MR {origin_booking.mr_no}) recalled back to "
+                    f"{origin_branch_name} after held cash was settled to {dest_branch_name}. Reason: {reason}"
+                ),
+                created_by=user_id,
+                created_at=now_utc
+            ))
+
+        # 8. Annotate BookingTransferLog for audit trail
+        t_logs = BookingTransferLog.query.filter(
+            BookingTransferLog.old_booking_id == origin_booking.id,
+            BookingTransferLog.new_booking_id == dest_booking.id
+        ).all()
+        recall_tag = f"[RECALLED TO ORIGIN on {to_local(now_utc, '%d-%b-%Y %I:%M %p')} by {actor_name}: {reason}]"
+        for tl in t_logs:
+            tl.reason = f"{tl.reason} {recall_tag}".strip() if tl.reason else recall_tag
+            db.session.add(tl)
+
+        # 9. Re-link unpaid ReferralShare if origin doesn't already have one, and clean up dest_booking
+        origin_has_share = ReferralShare.query.filter_by(booking_id=origin_booking.id).first()
+        dest_shares = ReferralShare.query.filter_by(booking_id=dest_booking.id).all()
+        for ds in dest_shares:
+            if not origin_has_share and not ds.is_paid:
+                ds.booking_id = origin_booking.id
+                ds.branch_id = origin_booking.branch_id
+                db.session.add(ds)
+                origin_has_share = ds
+            elif not ds.is_paid:
+                db.session.delete(ds)
+
+        TechnicianBookingMedia.query.filter_by(booking_id=dest_booking.id).delete(synchronize_session=False)
+        TechnicianChatLog.query.filter_by(booking_id=dest_booking.id).delete(synchronize_session=False)
+        RefundApprovalRequest.query.filter(
+            RefundApprovalRequest.booking_id == dest_booking.id,
+            RefundApprovalRequest.status == "Pending"
+        ).update({"status": "Cancelled", "admin_note": f"Auto-cancelled: Transfer recalled to {origin_branch_name}."}, synchronize_session=False)
+
+        db.session.delete(dest_booking)
+        db.session.commit()
+
+        return {
+            "message": f"Booking #{origin_booking.id} sent back from {dest_branch_name} to {origin_branch_name} successfully.",
+            "origin_booking_id": origin_booking.id,
+            "origin_branch_name": origin_branch_name,
+            "dest_branch_name": dest_branch_name,
+            "restored_due": float(restored_due),
+            "reverse_settlement_amount": reverse_settlement_amount,
+        }, 200
+
+    except SQLAlchemyError as e:
+        db.session.rollback()
+        return {"error": "Database error: " + str(e.__dict__.get("orig", e))}, 500
+    except Exception as e:
+        db.session.rollback()
+        return {"error": str(e)}, 500
+
+
+def admin_edit_booking_patient_info_service(booking_id, data, admin_user_id):
+    """
+    Admin-only: edits patient personal information (name, contact, age, age_unit,
+    gender, referred_dr, referred_non_dr) without altering financials or tests.
+    Syncs linked transferred booking if present.
+    """
+    try:
+        booking = TestBooking.query.get(booking_id)
+        if not booking:
+            return {"error": "Booking not found."}, 404
+
+        patient_name = (data.get("patient_name") or "").strip()
+        contact_no = (data.get("contact_no") or "").strip()
+        gender = (data.get("gender") or "").strip()
+        age_unit = (data.get("age_unit") or "Years").strip()
+        raw_age = data.get("age")
+
+        if not patient_name:
+            return {"error": "Patient name is required."}, 400
+        if len(patient_name) > 225:
+            return {"error": "Patient name is too long (max 225 characters)."}, 400
+        if not contact_no:
+            return {"error": "Contact number is required."}, 400
+        if len(contact_no) > 15:
+            return {"error": "Contact number must be 15 characters or fewer."}, 400
+        if gender not in ("Male", "Female", "Other"):
+            return {"error": "Gender must be Male, Female, or Other."}, 400
+        if age_unit not in ("Years", "Months", "Days"):
+            age_unit = "Years"
+
+        age_val = None
+        if raw_age is not None and str(raw_age).strip() != "":
+            try:
+                age_val = int(raw_age)
+                if age_val < 0 or age_val > 150:
+                    return {"error": "Age must be between 0 and 150."}, 400
+            except (TypeError, ValueError):
+                return {"error": "Age must be a valid whole number."}, 400
+
+        def _parse_opt_id(v):
+            if v is None or str(v).strip() == "":
+                return None
+            return int(v)
+
+        try:
+            referred_dr = _parse_opt_id(data.get("referred_dr"))
+            referred_non_dr = _parse_opt_id(data.get("referred_non_dr"))
+        except (TypeError, ValueError):
+            return {"error": "Invalid referral selection."}, 400
+
+        now_utc = datetime.now(timezone.utc)
+        targets = [booking]
+        linked_id = (
+            getattr(booking, "transferred_to_booking_id", None)
+            if getattr(booking, "is_transferred_out", False)
+            else (
+                getattr(booking, "transferred_from_booking_id", None)
+                if getattr(booking, "is_transferred_in", False)
+                else None
+            )
+        )
+        if linked_id:
+            linked_bk = TestBooking.query.get(linked_id)
+            if linked_bk:
+                targets.append(linked_bk)
+
+        for tb in targets:
+            tb.patient_name = patient_name
+            tb.contact_no = contact_no
+            tb.gender = gender
+            tb.age = age_val
+            tb.age_unit = age_unit
+            tb.referred_dr = referred_dr
+            tb.referred_non_dr = referred_non_dr
+            tb.update_by = admin_user_id
+            tb.update_at = now_utc
+            db.session.add(tb)
+
+        db.session.commit()
+        return {
+            "message": f"Patient info updated for Booking #{booking.display_id}.",
+            "booking_id": booking.id,
+        }, 200
+
+    except SQLAlchemyError as e:
+        db.session.rollback()
+        return {"error": "Database error: " + str(e.__dict__.get("orig", e))}, 500
+    except Exception as e:
+        db.session.rollback()
+        return {"error": str(e)}, 500
+
+
 def add_transferred_booking_to_queue_service(booking_id, user_id, user_role=None, branch_id=None):
     """
     Moves a pending transferred-in booking from Appointments & Transfers into the
@@ -4429,11 +4967,19 @@ def get_transfer_history_service(branch_id, user_role, from_date=None, to_date=N
 
 def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, search_term=None, deep_link_id=None):
     try:
+        from sqlalchemy.orm import aliased
+
         start_utc, end_utc = None, None
         # When searching by patient ID / name / MR#, ignore date bounds so older dockets are always reachable
-        if from_date and to_date and not search_term:
-            start_utc, end_utc = get_lab_date_bounds(from_date, to_date, branch_id)
+        if not search_term:
+            if from_date and not to_date:
+                to_date = from_date
+            elif to_date and not from_date:
+                from_date = to_date
+            if from_date and to_date:
+                start_utc, end_utc = get_lab_date_bounds(from_date, to_date, branch_id)
 
+        TechDoneU = aliased(User)
         query = (
             db.session.query(
                 TestBooking.id, TestBooking.mr_no, TestBooking.patient_name,
@@ -4441,9 +4987,11 @@ def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, searc
                 TestBooking.total_no_of_films_used, TestBooking.create_at, TestBooking.technician_comments,
                 TestBooking.is_transferred_in, TestBooking.transferred_from_booking_id,
                 TestBooking.tech_work_status, TestBooking.tech_done_at,
-                User.name.label("booked_by_name")
+                User.name.label("booked_by_name"),
+                TechDoneU.name.label("tech_done_by_name"),
             )
             .outerjoin(User, User.id == TestBooking.create_by)
+            .outerjoin(TechDoneU, TechDoneU.id == TestBooking.tech_done_by)
         )
 
         # When opened via deep link (single patient's Comments / Drive button), show ONLY that specific patient
@@ -4467,6 +5015,18 @@ def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, searc
             queued_filter = or_(TestBooking.is_queued == True, TestBooking.is_queued.is_(None))
             not_transferred_out = or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out.is_(None))
             query = query.filter(appointment_filter, queued_filter, not_transferred_out)
+
+            # Only show bookings with at least one test in Screening, Full Study, or Contrast (exclude Other-only cases)
+            allowed_cat_exists = (
+                db.session.query(TestBookingDetails.id)
+                .join(Test_registration, Test_registration.id == TestBookingDetails.test_id)
+                .filter(
+                    TestBookingDetails.booking_id == TestBooking.id,
+                    func.lower(func.trim(Test_registration.category)).in_(("screening", "full study", "contrast")),
+                )
+                .exists()
+            )
+            query = query.filter(allowed_cat_exists)
 
             if start_utc and end_utc:
                 effective_ts = func.coalesce(TestBooking.queued_at, TestBooking.create_at)
@@ -4541,6 +5101,7 @@ def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, searc
                 "date": to_local(b.create_at, "%Y-%m-%d %I:%M:%S %p") if b.create_at else None,
                 "tech_work_status": ("Attended" if (b.tech_work_status or "") in ("Done", "Attended") else "Waiting"),
                 "tech_done_at": to_local(b.tech_done_at, "%d-%b %I:%M %p") if b.tech_done_at else None,
+                "tech_done_by_name": (b.tech_done_by_name if (b.tech_work_status or "") in ("Done", "Attended") else None),
                 "has_comments": has_comments,
                 "tests": tests_map.get(b.id, []),
                 "test_count": len(tests_map.get(b.id, []))
@@ -4650,11 +5211,22 @@ def get_paginated_chat_history(booking_id, page=1, per_page=20):
         chat_data = []
         # Reverse the list so the frontend renders top-to-bottom (oldest to newest in view)
         for log in reversed(pagination.items):
-            
             # --- THE FIX: Bulletproof name extraction ---
             sender_name = "System"
             if log.user:
                 sender_name = getattr(log.user, 'name', getattr(log.user, 'first_name', getattr(log.user, 'username', 'Technician')))
+
+            media_items = []
+            try:
+                media_items = [{
+                    "id": m.id,
+                    "url": m.file_url,
+                    "name": m.file_name,
+                    "type": m.file_mime_type,
+                    "size": m.file_size_bytes
+                } for m in (log.media_attachments or []) if getattr(m, 'is_active', True)]
+            except Exception as _med_err:
+                print(f"Warning loading chat media for log {log.id}: {_med_err}")
 
             chat_data.append({
                 "id": log.id,
@@ -4662,13 +5234,7 @@ def get_paginated_chat_history(booking_id, page=1, per_page=20):
                 "user_name": sender_name,
                 "message": log.message,
                 "created_at": log.created_at.isoformat() if log.created_at else None,
-                "media": [{
-                    "id": m.id,
-                    "url": m.file_url,
-                    "name": m.file_name,
-                    "type": m.file_mime_type,
-                    "size": m.file_size_bytes
-                } for m in log.media_attachments if hasattr(m, 'is_active') and getattr(m, 'is_active', True)]
+                "media": media_items
             })
 
         return {
@@ -4680,8 +5246,34 @@ def get_paginated_chat_history(booking_id, page=1, per_page=20):
         }, 200
 
     except Exception as e:
+        db.session.rollback()
         print(f"Error [get_paginated_chat_history]: {str(e)}")
-        return {"error": "Failed to retrieve chat history"}, 500
+        # Graceful fallback to legacy TestBooking.technician_comments JSON
+        try:
+            bk = TestBooking.query.get(booking_id)
+            fallback_msgs = []
+            if bk and bk.technician_comments:
+                parsed = json.loads(bk.technician_comments)
+                raw_comments = parsed.get("comments", []) if isinstance(parsed, dict) else []
+                for idx, c in enumerate(reversed(raw_comments)):
+                    if isinstance(c, dict):
+                        fallback_msgs.append({
+                            "id": f"legacy-{idx}",
+                            "user_id": c.get("user_id"),
+                            "user_name": c.get("user_name") or "Technician",
+                            "message": c.get("comment") or "",
+                            "created_at": c.get("datetime"),
+                            "media": []
+                        })
+            return {
+                "messages": fallback_msgs,
+                "has_next": False,
+                "has_prev": False,
+                "current_page": 1,
+                "total_pages": 1
+            }, 200
+        except Exception:
+            return {"error": "Failed to retrieve chat history"}, 500
 
 def add_chat_message(booking_id, user_id, message_text, media_payloads=None, mark_done=True):
     """
@@ -4795,11 +5387,13 @@ def update_technician_work_status_service(booking_id, new_status, user_id, user_
 
         db.session.add(booking)
         db.session.commit()
+        actor = db.session.get(User, user_id) if (clean_status == "Attended" and user_id) else None
         return {
             "message": f"Booking #{booking.display_id} moved to {clean_status}.",
             "booking_id": booking.id,
             "tech_work_status": clean_status,
             "tech_done_at": to_local(booking.tech_done_at, "%d-%b %I:%M %p") if booking.tech_done_at else None,
+            "tech_done_by_name": (actor.name if actor else None),
         }, 200
     except Exception as e:
         db.session.rollback()
@@ -6967,7 +7561,7 @@ def get_master_case_statuses(branch_id=None, branch_ids=None, from_date=None, to
         return {"error": str(e)}, 500
 
 
-def create_refund_approval_request_service(booking_id, user_id, branch_id, reason, pin_mismatch=False):
+def create_refund_approval_request_service(booking_id, user_id, branch_id, reason, pin_mismatch=False, refund_method="Cash"):
     """
     Creates a Pending remote refund approval request so an off-site Admin can
     review and one-click approve/process the refund from the Approvals tab.
@@ -6981,6 +7575,14 @@ def create_refund_approval_request_service(booking_id, user_id, branch_id, reaso
         reason = (reason or "").strip()
         if not reason:
             return {"error": "Reason is required to request a refund."}, 400
+
+        norm_method = (
+            "Online"
+            if any(k in str(refund_method or "").lower() for k in ("online", "bank", "card"))
+            else "Cash"
+        )
+        if norm_method == "Online" and "[refund method: online]" not in reason.lower():
+            reason = f"{reason} [Refund Method: Online]"
 
         booking = TestBooking.query.get(booking_id)
         if not booking:
@@ -7101,46 +7703,50 @@ def create_refund_approval_request_service(booking_id, user_id, branch_id, reaso
 
         # Email all active Admins about the new refund approval request
         try:
-            from app.utils.email import send_email_async, build_refund_request_email
-            from app.models.role import Role
-            admins = db.session.query(User).filter(
-                or_(
-                    User.role_id == 1,
-                    User.role_id == db.session.query(Role.id).filter(Role.role == 'admin').scalar_subquery()
-                ),
-                User.is_active == True
-            ).all()
-            admin_emails = sorted({a.email.strip() for a in admins if a.email and "@" in a.email})
-            if admin_emails:
-                requester = db.session.query(User).get(user_id) if user_id else None
-                br_obj = Branch.query.get(acting_branch_id) if acting_branch_id else None
-                approvals_url = None
-                try:
-                    from flask import request as _flask_req, url_for as _url_for
-                    approvals_url = _flask_req.host_url.rstrip("/") + _url_for("admin.view_approvals")
-                except Exception:
+            from app.utils.notification_flows import is_flow_enabled
+            if not is_flow_enabled("email_refund_approval_request"):
+                print(f"[Flow Disabled] Skipping email_refund_approval_request for REQ-{req.id}")
+            else:
+                from app.utils.email import send_email_async, build_refund_request_email
+                from app.models.role import Role
+                admins = db.session.query(User).filter(
+                    or_(
+                        User.role_id == 1,
+                        User.role_id == db.session.query(Role.id).filter(Role.role == 'admin').scalar_subquery()
+                    ),
+                    User.is_active == True
+                ).all()
+                admin_emails = sorted({a.email.strip() for a in admins if a.email and "@" in a.email})
+                if admin_emails:
+                    requester = db.session.query(User).get(user_id) if user_id else None
+                    br_obj = Branch.query.get(acting_branch_id) if acting_branch_id else None
                     approvals_url = None
-                html_body, text_body = build_refund_request_email(
-                    request_ref=f"REQ-{req.id}",
-                    booking_id=booking.id,
-                    mr_no=booking.mr_no,
-                    patient_name=booking.patient_name,
-                    refund_amount=refund_amount,
-                    reason=reason,
-                    branch_name=(br_obj.branch_name if br_obj else f"Branch #{acting_branch_id}"),
-                    requested_by=(requester.name if requester else "Staff"),
-                    requested_time_str=datetime.now().strftime("%Y-%m-%d %I:%M:%S %p"),
-                    tests_summary=tests_summary,
-                    cash_breakdown=cash_breakdown,
-                    approvals_url=approvals_url,
-                    pin_mismatch=pin_mismatch,
-                )
-                send_email_async(
-                    to=admin_emails,
-                    subject=f"Refund Approval Needed: REQ-{req.id} - {booking.patient_name} (Rs. {float(refund_amount):,.0f})",
-                    html_body=html_body,
-                    text_body=text_body,
-                )
+                    try:
+                        from flask import request as _flask_req, url_for as _url_for
+                        approvals_url = _flask_req.host_url.rstrip("/") + _url_for("admin.view_approvals")
+                    except Exception:
+                        approvals_url = None
+                    html_body, text_body = build_refund_request_email(
+                        request_ref=f"REQ-{req.id}",
+                        booking_id=booking.id,
+                        mr_no=booking.mr_no,
+                        patient_name=booking.patient_name,
+                        refund_amount=refund_amount,
+                        reason=reason,
+                        branch_name=(br_obj.branch_name if br_obj else f"Branch #{acting_branch_id}"),
+                        requested_by=(requester.name if requester else "Staff"),
+                        requested_time_str=datetime.now().strftime("%Y-%m-%d %I:%M:%S %p"),
+                        tests_summary=tests_summary,
+                        cash_breakdown=cash_breakdown,
+                        approvals_url=approvals_url,
+                        pin_mismatch=pin_mismatch,
+                    )
+                    send_email_async(
+                        to=admin_emails,
+                        subject=f"Refund Approval Needed: REQ-{req.id} - {booking.patient_name} (Rs. {float(refund_amount):,.0f})",
+                        html_body=html_body,
+                        text_body=text_body,
+                    )
         except Exception as mail_err:
             print("Failed to dispatch refund request email:", mail_err)
 

@@ -389,7 +389,7 @@ async function loadDropdowns() {
             if (delays[i] > 0) await new Promise(r => setTimeout(r, delays[i]));
             try {
                 const [referredRes, testRes] = await Promise.all([
-                    axios.get(baseUrl + "/registrations/referred"),
+                    axios.get(baseUrl + "/registrations/referred?branch_only=1"),
                     axios.get(baseUrl + "/registrations/test/list")
                 ]);
                 populateReferredDropdowns(referredRes.data || []);
@@ -410,8 +410,8 @@ async function loadDropdowns() {
 }
 
 function populateReferredDropdowns(data) {
-    let doctors = data.filter(r => r.is_doctor == true);
-    let nonDoctors = data.filter(r => r.is_doctor == false);
+    let doctors = data.filter(r => r.is_doctor == true && r.is_active !== false);
+    let nonDoctors = data.filter(r => r.is_doctor == false && r.is_active !== false);
 
     let $doctorSelect = $("#referred_dr");
     let $nonDoctorSelect = $("#referred_non_dr");

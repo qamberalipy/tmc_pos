@@ -1417,12 +1417,14 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         elif direction == 'OUT':
             db_out_expenses += val
 
-    # 3. Expenses Breakdown (Cash vs Non-Cash) & Patient Discounts / Refunds
+    # 3. Expenses Breakdown (Individual items with description, Cash vs Non-Cash) & Patient Discounts / Refunds
     exp_query = db.session.query(
+        Expenses.id.label("exp_id"),
         Expense_head.name.label("head_name"),
         Expenses.payment_method.label("payment_method"),
-        func.count(Expenses.id).label("row_cnt"),
-        func.sum(Expenses.amount).label("total_amount")
+        Expenses.amount.label("amount"),
+        Expenses.description.label("description"),
+        Expenses.paid_to.label("paid_to"),
     ).join(Expense_head, Expenses.expense_head_id == Expense_head.id)\
      .filter(Expenses.branch_id == branch_id, Expenses.is_deleted == False)
 
@@ -1430,7 +1432,31 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
     if user_id:
         exp_query = exp_query.filter(Expenses.created_by == user_id)
 
-    exp_rows = exp_query.group_by(Expense_head.name, Expenses.payment_method).order_by(func.sum(Expenses.amount).desc()).all()
+    exp_rows = exp_query.order_by(Expenses.amount.desc(), Expenses.id.desc()).all()
+
+    # Batch-load linked ReferralShare rows so each referred patient appears as a separate row with Booking ID
+    shares_by_exp = defaultdict(list)
+    exp_ids = [r.exp_id for r in exp_rows if r.exp_id]
+    if exp_ids:
+        from app.models.referred import ReferralShare, Referred
+        rs_rows = (
+            db.session.query(
+                ReferralShare.expense_id,
+                ReferralShare.booking_id,
+                ReferralShare.share_amount,
+                TestBooking.is_transferred_in,
+                TestBooking.transferred_from_booking_id,
+                TestBooking.patient_name,
+                Referred.name.label("provider_name"),
+            )
+            .outerjoin(TestBooking, TestBooking.id == ReferralShare.booking_id)
+            .outerjoin(Referred, Referred.id == ReferralShare.referred_id)
+            .filter(ReferralShare.expense_id.in_(exp_ids))
+            .order_by(ReferralShare.id.asc())
+            .all()
+        )
+        for sh in rs_rows:
+            shares_by_exp[sh.expense_id].append(sh)
 
     # Patient Discounts from TestBooking (non-cash billing reduction; excluded from cash expenses)
     disc_query = db.session.query(func.sum(TestBooking.discount_value)).filter(
@@ -1451,10 +1477,10 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
 
     for r in exp_rows:
         h_name = r.head_name or "Expense"
-        amt = _to_float(r.total_amount)
-        rcnt = int(r.row_cnt or 0)
+        amt = _to_float(r.amount)
         pm_norm = (r.payment_method or "Cash").strip()
         is_cash_exp = (pm_norm.lower() == "cash")
+        desc_txt = (r.description or r.paid_to or "").strip()
 
         if is_cash_exp:
             cash_expenses_paid += amt
@@ -1463,19 +1489,39 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
 
         if "refund" in h_name.lower():
             refunds_amt += amt
-            refunds_count += rcnt
+            refunds_count += 1
             if is_cash_exp:
                 cash_refunds_amt += amt
             disp_name = "Patient Refunds" if is_cash_exp else f"Patient Refunds ({pm_norm})"
         else:
             disp_name = h_name if is_cash_exp else f"{h_name} ({pm_norm})"
 
-        expense_items.append({
-            "name": disp_name,
-            "amount": amt,
-            "payment_method": pm_norm,
-            "is_cash": is_cash_exp
-        })
+        linked_shares = shares_by_exp.get(r.exp_id)
+        if linked_shares:
+            for sh in linked_shares:
+                disp_bid = (
+                    sh.transferred_from_booking_id
+                    if (sh.is_transferred_in and sh.transferred_from_booking_id)
+                    else sh.booking_id
+                )
+                patient_part = f" ({sh.patient_name})" if sh.patient_name else ""
+                prov_part = f" — {sh.provider_name}" if sh.provider_name else ""
+                sh_amt = amt if len(linked_shares) == 1 else _to_float(sh.share_amount)
+                expense_items.append({
+                    "name": disp_name,
+                    "description": f"Booking #{disp_bid}{patient_part}{prov_part}",
+                    "amount": sh_amt,
+                    "payment_method": pm_norm,
+                    "is_cash": is_cash_exp
+                })
+        else:
+            expense_items.append({
+                "name": disp_name,
+                "description": desc_txt,
+                "amount": amt,
+                "payment_method": pm_norm,
+                "is_cash": is_cash_exp
+            })
 
     # Total actual expenses paid out (Cash + Non-Cash; never inflated by non-cash billing discounts)
     total_expense = round(cash_expenses_paid + non_cash_expenses_paid, 2)
@@ -1553,8 +1599,9 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
 
     # 4. Appointments (Box 01)
     appt_query = db.session.query(
-        func.count(TestBooking.id),
-        func.sum(TestBooking.paid_amount)
+        TestBooking.id,
+        TestBooking.patient_name,
+        TestBooking.paid_amount
     ).filter(
         TestBooking.branch_id == branch_id,
         TestBooking.is_appointment == True,
@@ -1563,30 +1610,56 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
     appt_query = _apply_time(appt_query, TestBooking.create_at)
     if user_id:
         appt_query = appt_query.filter(TestBooking.create_by == user_id)
-    appt_cnt, appt_adv = appt_query.first() or (0, 0)
+    appt_rows = appt_query.order_by(TestBooking.id.asc()).all()
     appointments_data = {
-        "given": appt_cnt or 0,
-        "advance_collected": _to_float(appt_adv)
+        "given": len(appt_rows),
+        "advance_collected": sum(_to_float(r.paid_amount) for r in appt_rows),
+        "booking_ids": [f"#{r.id}" for r in appt_rows],
+        "items": [{"id": r.id, "patient_name": r.patient_name or "Patient"} for r in appt_rows],
     }
 
     # 5. Branch Transfers (Box 02)
     xfer_out_query = db.session.query(
-        func.count(BookingTransferLog.id),
-        func.sum(BookingTransferLog.transferred_cash_held)
+        BookingTransferLog.old_booking_id,
+        BookingTransferLog.patient_name,
+        BookingTransferLog.transferred_cash_held
     ).filter(BookingTransferLog.from_branch_id == branch_id)
     xfer_out_query = _apply_time(xfer_out_query, BookingTransferLog.transferred_at)
     if user_id:
         xfer_out_query = xfer_out_query.filter(BookingTransferLog.transferred_by_user_id == user_id)
-    xfer_out_cases, xfer_out_cash = xfer_out_query.first() or (0, 0)
+    xfer_out_rows = xfer_out_query.order_by(BookingTransferLog.id.asc()).all()
+    xfer_out_cases = len(xfer_out_rows)
+    xfer_out_cash = sum(_to_float(r.transferred_cash_held) for r in xfer_out_rows)
+    sent_out_items = [
+        {
+            "booking_id": r.old_booking_id,
+            "patient_name": r.patient_name or "Patient",
+            "cash_held": _to_float(r.transferred_cash_held),
+        }
+        for r in xfer_out_rows
+    ]
 
-    xfer_in_cnt_q = db.session.query(func.count(TestBooking.id)).filter(
+    xfer_in_q = db.session.query(
+        TestBooking.id,
+        TestBooking.transferred_from_booking_id,
+        TestBooking.is_transferred_in,
+        TestBooking.patient_name
+    ).filter(
         TestBooking.branch_id == branch_id,
         TestBooking.is_transferred_in == True
     )
-    xfer_in_cnt_q = _apply_time(xfer_in_cnt_q, TestBooking.create_at)
+    xfer_in_q = _apply_time(xfer_in_q, TestBooking.create_at)
     if user_id:
-        xfer_in_cnt_q = xfer_in_cnt_q.filter(TestBooking.create_by == user_id)
-    xfer_in_cases = xfer_in_cnt_q.scalar() or 0
+        xfer_in_q = xfer_in_q.filter(TestBooking.create_by == user_id)
+    xfer_in_rows = xfer_in_q.order_by(TestBooking.id.asc()).all()
+    xfer_in_cases = len(xfer_in_rows)
+    received_in_items = [
+        {
+            "booking_id": r.transferred_from_booking_id or r.id,
+            "patient_name": r.patient_name or "Patient",
+        }
+        for r in xfer_in_rows
+    ]
 
     # Transferred-in cash collected physically at THIS branch (DueClearance / IN payments on transferred-in bookings)
     xfer_in_cash_q = db.session.query(func.coalesce(func.sum(PaymentTransaction.amount), 0)).join(
@@ -1613,15 +1686,20 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         "transferred_out_cash": _to_float(xfer_out_cash),
         "transferred_in_cases": xfer_in_cases or 0,
         "transferred_in_cash": _to_float(xfer_in_cash),
-        "transferred_in_origin_held": xfer_in_origin_held
+        "transferred_in_origin_held": xfer_in_origin_held,
+        "sent_out_items": sent_out_items,
+        "received_in_items": received_in_items,
     }
 
-    # 6. MRI Breakdown & Other Category Tests (Box 03 & Box 04)
+    # 6. MRI Breakdown (Amount Collected) & Other Category Tests (After-Discount Price) (Box 03 & Box 04)
     test_query = db.session.query(
+        TestBooking.id.label("booking_id"),
+        TestBooking.total_amount.label("bk_total"),
+        TestBooking.net_receivable.label("bk_net"),
+        TestBooking.paid_amount.label("bk_paid"),
         Test_registration.category,
         Test_registration.test_name,
-        func.count(TestBookingDetails.id).label("cnt"),
-        func.sum(TestBookingDetails.amount).label("charges")
+        TestBookingDetails.amount.label("detail_amount")
     ).join(Test_registration, TestBookingDetails.test_id == Test_registration.id)\
      .join(TestBooking, TestBookingDetails.booking_id == TestBooking.id)\
      .filter(TestBooking.branch_id == branch_id, or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out == None))
@@ -1630,38 +1708,58 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
     if user_id:
         test_query = test_query.filter(TestBooking.create_by == user_id)
 
-    test_rows = test_query.group_by(Test_registration.category, Test_registration.test_name).all()
+    raw_detail_rows = test_query.all()
+    by_booking = defaultdict(list)
+    for dr in raw_detail_rows:
+        by_booking[dr.booking_id].append(dr)
 
     mri_screening = {"cases": 0, "amount": 0.0}
     mri_full_study = {"cases": 0, "amount": 0.0}
     mri_contrast = {"cases": 0, "amount": 0.0}
-    other_tests_list = []
-    other_tests_total_cnt = 0
-    other_tests_total_amt = 0.0
+    other_tests_agg = defaultdict(lambda: {"count": 0, "amount": 0.0})
 
-    for cat, t_name, cnt, charges in test_rows:
-        cnt_val = int(cnt or 0)
-        amt_val = _to_float(charges)
-        cat_norm = (cat or "Other").strip()
+    for bk_id, dlist in by_booking.items():
+        n_tests = len(dlist)
+        gross_sum = sum(_to_float(d.detail_amount) for d in dlist)
+        bk_net = _to_float(dlist[0].bk_net)
+        bk_paid = _to_float(dlist[0].bk_paid)
 
-        if cat_norm == "Screening":
-            mri_screening["cases"] += cnt_val
-            mri_screening["amount"] += amt_val
-        elif cat_norm == "Full Study":
-            mri_full_study["cases"] += cnt_val
-            mri_full_study["amount"] += amt_val
-        elif cat_norm == "Contrast":
-            mri_contrast["cases"] += cnt_val
-            mri_contrast["amount"] += amt_val
-        else:
-            other_tests_list.append({
-                "category": cat_norm,
-                "test_name": t_name or "Test",
-                "count": cnt_val,
-                "amount": amt_val
-            })
-            other_tests_total_cnt += cnt_val
-            other_tests_total_amt += amt_val
+        for d in dlist:
+            d_amt = _to_float(d.detail_amount)
+            ratio = (d_amt / gross_sum) if gross_sum > 0 else (1.0 / n_tests)
+            collected_share = round(bk_paid * ratio, 2)
+            net_share = round(bk_net * ratio, 2)
+            cat_norm = (d.category or "Other").strip()
+
+            if cat_norm == "Screening":
+                mri_screening["cases"] += 1
+                mri_screening["amount"] += collected_share
+            elif cat_norm == "Full Study":
+                mri_full_study["cases"] += 1
+                mri_full_study["amount"] += collected_share
+            elif cat_norm == "Contrast":
+                mri_contrast["cases"] += 1
+                mri_contrast["amount"] += collected_share
+            else:
+                key = (cat_norm, d.test_name or "Test")
+                other_tests_agg[key]["count"] += 1
+                other_tests_agg[key]["amount"] += net_share
+
+    mri_screening["amount"] = round(mri_screening["amount"], 2)
+    mri_full_study["amount"] = round(mri_full_study["amount"], 2)
+    mri_contrast["amount"] = round(mri_contrast["amount"], 2)
+
+    other_tests_list = [
+        {
+            "category": cat_k,
+            "test_name": t_k,
+            "count": v["count"],
+            "amount": round(v["amount"], 2)
+        }
+        for (cat_k, t_k), v in other_tests_agg.items()
+    ]
+    other_tests_total_cnt = sum(x["count"] for x in other_tests_list)
+    other_tests_total_amt = round(sum(x["amount"] for x in other_tests_list), 2)
 
     other_tests_list.sort(key=lambda x: x["amount"], reverse=True)
 

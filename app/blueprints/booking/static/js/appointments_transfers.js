@@ -409,6 +409,18 @@ $(document).ready(function () {
                         </button>`;
                 }
 
+                let recallBtnHtml = '';
+                if (r.is_transferred_in) {
+                    recallBtnHtml = `
+                        <button type="button"
+                                class="btn btn-sm btn-outline-warning btn-recall-transfer"
+                                data-id="${r.booking_id}"
+                                data-dir="sendback"
+                                title="Send Back to Origin Branch">
+                            <i class="bi bi-arrow-return-left me-1"></i>Send Back
+                        </button>`;
+                }
+
                 let viewBtnHtml = `
                     <button type="button" 
                        class="btn btn-sm btn-outline-primary btn-view-full-details" 
@@ -448,6 +460,7 @@ $(document).ready(function () {
                         <td class="text-center">
                             <div class="d-flex justify-content-center align-items-center gap-1 flex-wrap action-btn-group" style="min-width: 140px;">
                                 ${queueBtnHtml}
+                                ${recallBtnHtml}
                                 ${viewBtnHtml}
                                 ${convertBtnHtml}
                             </div>
@@ -601,6 +614,48 @@ $(document).ready(function () {
             e.preventDefault();
             loadData();
         }
+    });
+
+    // 4b. Recall / Send Back Transfer Action
+    $(document).on("click", ".btn-recall-transfer", function (e) {
+        e.preventDefault();
+        const bookingId = $(this).data("id");
+        const isSendBack = $(this).data("dir") === "sendback";
+        if (!bookingId) return;
+
+        Swal.fire({
+            title: isSendBack ? "Send Back to Origin Branch?" : "Recall Transfer Back?",
+            html: `
+                <p class="small text-muted mb-2">Restores this booking, tests, and any unpaid due back to the origin branch and queues it for today.</p>
+                <input type="text" id="swalApptRecallReason" class="form-control form-control-sm" placeholder="Reason (e.g., Patient came back to origin branch)">`,
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonColor: "#0d6efd",
+            confirmButtonText: isSendBack ? "Yes, Send Back" : "Yes, Recall",
+            showLoaderOnConfirm: true,
+            preConfirm: () => {
+                const reason = (document.getElementById("swalApptRecallReason").value || "").trim();
+                if (!reason) {
+                    Swal.showValidationMessage("Please enter a reason.");
+                    return false;
+                }
+                return axios.post(`${baseUrl}/booking/recall-transfer/${bookingId}`, { reason })
+                    .then(res => res.data)
+                    .catch(err => {
+                        Swal.showValidationMessage(err.response?.data?.error || "Failed to recall transfer.");
+                    });
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+        }).then((res) => {
+            if (res.isConfirmed && res.value) {
+                const d = res.value;
+                const revMsg = d.reverse_settlement_amount > 0
+                    ? ` Reverse settlement of Rs. ${Number(d.reverse_settlement_amount).toLocaleString()} created.`
+                    : "";
+                Swal.fire("Done!", `${d.message}${revMsg}`, "success");
+                loadData();
+            }
+        });
     });
 
     // 4. Convert Appointment Action (POSTs to /booking/convert_booking)

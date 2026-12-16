@@ -299,7 +299,7 @@
             await stopCamera();
             $("#scanErrorAlert")
                 .removeClass("d-none")
-                .text("Unable to access camera (browsers require HTTPS or localhost for camera access). You can still use a USB scanner or enter the 6-digit ID manually.");
+                .text("Unable to access camera (browsers require HTTPS or localhost for camera access). You can still use a USB scanner or enter the 4-digit ID manually.");
         }
     }
 
