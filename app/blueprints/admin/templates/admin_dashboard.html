@@ -422,6 +422,9 @@
   .cmd-appr-tag.is-refund { background: #fee2e2; color: #b91c1c; }
   .cmd-appr-tag.is-inventory { background: #fef3c7; color: #b45309; }
   .cmd-appr-tag.is-settlement { background: #e0f2fe; color: #0369a1; }
+  .cmd-appr-tag.is-discount { background: #ffedd5; color: #c2410c; }
+  .cmd-appr-tag.is-overtime { background: #ede9fe; color: #6d28d9; }
+  .cmd-appr-tag.is-whatsapp { background: #dcfce7; color: #15803d; }
   .cmd-appr-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
   .cmd-appr-meta { font-weight: 700; color: var(--cmd-ink); flex-shrink: 0; }
 
@@ -446,8 +449,8 @@
     position: absolute;
     top: calc(100% + 6px);
     left: 0;
-    width: 480px;
-    max-width: min(520px, calc(100vw - 32px));
+    width: 560px;
+    max-width: min(580px, calc(100vw - 32px));
     z-index: 1055;
     background: var(--cmd-surface-solid, #ffffff);
     border: 1px solid var(--cmd-border);
@@ -1110,11 +1113,12 @@
           <button type="button" class="btn-close btn-sm" id="btnCloseQaDropdown" aria-label="Close" style="font-size:0.65rem;"></button>
         </div>
         <div class="px-3 pt-2 pb-2 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
-          <div class="cmd-seg" role="group" aria-label="Approval Type Filter">
+          <div class="cmd-seg flex-wrap" role="group" aria-label="Approval Type Filter">
             <button type="button" class="cmd-seg-btn active" data-qa-filter="all">All</button>
-            <button type="button" class="cmd-seg-btn" data-qa-filter="Refund">Refunds</button>
+            <button type="button" class="cmd-seg-btn" data-qa-filter="Reviewals">Reviewals</button>
             <button type="button" class="cmd-seg-btn" data-qa-filter="Inventory">Inventory</button>
             <button type="button" class="cmd-seg-btn" data-qa-filter="Settlement">Settlements</button>
+            <button type="button" class="cmd-seg-btn" data-qa-filter="WhatsApp">WhatsApp</button>
           </div>
           <span class="small text-muted" id="qaFilterMeta">Showing all pending items</span>
         </div>
@@ -1136,6 +1140,9 @@
         <span class="cmd-tele-val" id="teleTechVal">—</span>
         <span class="d-inline-flex align-items-center gap-2">
           <span class="cmd-tele-sub" id="teleTechWait">Waiting: —</span>
+          <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 fw-semibold" id="btnTechStats" style="font-size:0.70rem; border-radius:6px;" title="Technician attendance, 14-day trend &amp; patient wait times">
+            <i class="bi bi-bar-chart-line me-1"></i>Stats
+          </button>
           <a href="{{ url_for('booking.view_technician_drive') }}" class="cmd-inline-link">View <i class="bi bi-arrow-right"></i></a>
         </span>
       </div>
@@ -1355,16 +1362,114 @@
                 <th>Signed Out</th>
                 <th class="text-end">Shift Duration</th>
                 <th class="text-end">Day Total</th>
+                <th class="text-end">Action</th>
               </tr>
             </thead>
             <tbody id="shiftLogsTbody">
-              <tr><td colspan="7" class="cmd-empty">Loading shift logs…</td></tr>
+              <tr><td colspan="8" class="cmd-empty">Loading shift logs…</td></tr>
             </tbody>
           </table>
         </div>
       </div>
       <div class="modal-footer py-2 px-4 d-flex justify-content-between align-items-center">
         <span class="small text-muted" id="shiftModalMeta">Lab Day (08:00 AM – 04:00 AM+1)</span>
+        <button type="button" class="cmd-btn" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TECHNICIAN PERFORMANCE & PATIENT WAIT TIME STATS MODAL ═══ -->
+<div class="modal fade" id="adminTechStatsModal" tabindex="-1" aria-labelledby="adminTechStatsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content cmd-modal-content">
+      <div class="modal-header py-3 px-4">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="adminTechStatsTitle" style="font-size:1.05rem;">
+            <i class="bi bi-activity me-2 text-primary"></i>Technician Stats &amp; Patient Wait Times
+          </h5>
+          <div class="small text-muted" id="techStatsModalMeta">Lab Day (08:00 AM – 04:00 AM+1)</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body px-4 py-3">
+        <!-- Toolbar -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex align-items-center gap-1">
+            <button type="button" class="cmd-btn" id="techPrevDayBtn" title="Previous Lab Day"><i class="bi bi-chevron-left"></i></button>
+            <input type="date" id="techDatePicker" class="form-control form-control-sm" style="width:auto; font-size:0.80rem; border-radius:8px;">
+            <button type="button" class="cmd-btn" id="techNextDayBtn" title="Next Lab Day"><i class="bi bi-chevron-right"></i></button>
+            <button type="button" class="cmd-btn ms-1" id="techTodayBtn">Today</button>
+          </div>
+          <div class="cmd-seg" role="group" aria-label="Branch Scope">
+            <button type="button" class="cmd-seg-btn active" data-tech-scope="branch">This Branch</button>
+            <button type="button" class="cmd-seg-btn" data-tech-scope="all">All Branches</button>
+          </div>
+        </div>
+
+        <!-- 5 KPI Tiles -->
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-md"><div class="shift-kpi-tile"><div class="shift-kpi-lbl">Total Cases</div><div class="shift-kpi-num" id="techKpiTotal">—</div></div></div>
+          <div class="col-6 col-md"><div class="shift-kpi-tile"><div class="shift-kpi-lbl">Attended</div><div class="shift-kpi-num" style="color:var(--cmd-emerald);" id="techKpiAttended">—</div></div></div>
+          <div class="col-6 col-md"><div class="shift-kpi-tile"><div class="shift-kpi-lbl">Waiting</div><div class="shift-kpi-num" style="color:var(--cmd-amber);" id="techKpiWaiting">—</div></div></div>
+          <div class="col-6 col-md"><div class="shift-kpi-tile"><div class="shift-kpi-lbl">Avg Wait</div><div class="shift-kpi-num" style="color:var(--cmd-accent);" id="techKpiAvgWait">—</div></div></div>
+          <div class="col-12 col-md"><div class="shift-kpi-tile"><div class="shift-kpi-lbl">Longest Wait</div><div class="shift-kpi-num text-danger" id="techKpiMaxWait">—</div></div></div>
+        </div>
+
+        <!-- Inner Tabs -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div class="cmd-seg" role="group" aria-label="Tech Stats View">
+            <button type="button" class="cmd-seg-btn active" data-tech-tab="by_tech">By Technician</button>
+            <button type="button" class="cmd-seg-btn" data-tech-tab="trend">14-Day Trend</button>
+            <button type="button" class="cmd-seg-btn" data-tech-tab="patients">Patient Wait Times</button>
+          </div>
+          <input type="text" id="techPatientSearch" class="form-control form-control-sm d-none" placeholder="Search patient, booking #, test, technician…" style="max-width:260px;">
+        </div>
+
+        <!-- Pane 1: By Technician -->
+        <div id="techPaneByTech" class="table-responsive" style="border:1px solid var(--cmd-border); border-radius:10px; overflow:hidden;">
+          <table class="cmd-table">
+            <thead>
+              <tr>
+                <th>Technician</th>
+                <th>Branch</th>
+                <th class="text-end">Attended</th>
+                <th class="text-end">Share</th>
+                <th class="text-end">Avg Wait</th>
+                <th class="text-end">Min / Max Wait</th>
+                <th class="text-end">Active Window</th>
+              </tr>
+            </thead>
+            <tbody id="techByTechTbody"><tr><td colspan="7" class="cmd-empty">Loading…</td></tr></tbody>
+          </table>
+        </div>
+
+        <!-- Pane 2: 14-Day Trend -->
+        <div id="techPaneTrend" class="d-none p-3" style="border:1px solid var(--cmd-border); border-radius:10px;">
+          <div style="height:280px; position:relative;"><canvas id="techTrendChart"></canvas></div>
+        </div>
+
+        <!-- Pane 3: Patient Wait Times -->
+        <div id="techPanePatients" class="d-none table-responsive" style="border:1px solid var(--cmd-border); border-radius:10px; overflow:hidden; max-height:360px; overflow-y:auto;">
+          <table class="cmd-table">
+            <thead>
+              <tr>
+                <th>Booking</th>
+                <th>Patient</th>
+                <th>Tests</th>
+                <th>Status</th>
+                <th>Queued</th>
+                <th>Attended</th>
+                <th>Technician</th>
+                <th class="text-end">Wait Time</th>
+              </tr>
+            </thead>
+            <tbody id="techPatientsTbody"><tr><td colspan="8" class="cmd-empty">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer py-2 px-4 d-flex justify-content-between align-items-center">
+        <span class="small text-muted">Wait time = time from booking/queue to technician completion</span>
         <button type="button" class="cmd-btn" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
@@ -1575,17 +1680,20 @@
       }
     }
 
-    // 2. Pending Approvals
-    var appr = d.pending_approvals || { refund_requests: 0, inventory_out: 0, settlements: 0, total: 0 };
+    // 2. Pending Approvals & Reviews
+    var appr = d.pending_approvals || { refund_requests: 0, inventory_out: 0, settlements: 0, discount_reviews: 0, overtime_reviews: 0, doctor_messages: 0, total: 0 };
     var apprTotal = Number(appr.total || 0);
     document.getElementById('teleApprVal').textContent = apprTotal + ' pending';
     var apprPill = document.getElementById('teleApprPill');
     apprPill.className = 'cmd-status-pill ' + (apprTotal > 0 ? 'cmd-pill-warn' : 'cmd-pill-ok');
     apprPill.textContent = apprTotal > 0 ? 'Action Needed' : 'Clear';
-    document.getElementById('teleApprSub').textContent =
-      (appr.refund_requests || 0) + ' Refunds · ' +
-      (appr.inventory_out || 0) + ' Inventory · ' +
-      (appr.settlements || 0) + ' Settlements';
+    var reviewalsTotal = Number(appr.refund_requests || 0) + Number(appr.discount_reviews || 0) + Number(appr.overtime_reviews || 0);
+    var subParts = [];
+    if (reviewalsTotal) subParts.push(reviewalsTotal + ' Reviewals');
+    if (appr.inventory_out) subParts.push(appr.inventory_out + ' Inventory');
+    if (appr.settlements) subParts.push(appr.settlements + ' Settlements');
+    if (appr.doctor_messages) subParts.push(appr.doctor_messages + ' WhatsApp');
+    document.getElementById('teleApprSub').textContent = subParts.length ? subParts.join(' · ') : 'No pending approvals or reviewals';
 
     var apprPreviewEl = document.getElementById('teleApprPreview');
     if (apprPreviewEl) {
@@ -1597,6 +1705,9 @@
           var low = String(t || '').toLowerCase();
           if (low === 'refund') return 'is-refund';
           if (low === 'inventory') return 'is-inventory';
+          if (low === 'discount') return 'is-discount';
+          if (low === 'overtime') return 'is-overtime';
+          if (low === 'whatsapp') return 'is-whatsapp';
           return 'is-settlement';
         };
         var itemsHtml = prevItems.map(function (it) {
@@ -2106,7 +2217,7 @@
   function loadAdminStaffShifts(dateStr) {
     var tbody = document.getElementById('shiftLogsTbody');
     if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="7" class="cmd-empty"><i class="bi bi-arrow-clockwise cmd-spin"></i>Loading shift logs…</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="cmd-empty"><i class="bi bi-arrow-clockwise cmd-spin"></i>Loading shift logs…</td></tr>';
     }
     var params = new URLSearchParams();
     if (dateStr) params.set('date', dateStr);
@@ -2143,7 +2254,7 @@
 
         var rows = d.shifts || [];
         if (!rows.length) {
-          tbody.innerHTML = '<tr><td colspan="7" class="cmd-empty"><i class="bi bi-calendar-x"></i>No staff shift records found for ' + esc(d.selected_date_label || d.selected_date) + '</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" class="cmd-empty"><i class="bi bi-calendar-x"></i>No staff shift records found for ' + esc(d.selected_date_label || d.selected_date) + '</td></tr>';
           return;
         }
 
@@ -2157,6 +2268,9 @@
               (s.signed_out_date && s.signed_out_date !== s.signed_in_date
                 ? '<div class="cmd-mono" style="font-size:0.68rem; color:var(--cmd-ink-muted);">' + esc(s.signed_out_date) + '</div>'
                 : '');
+          var actionCell = (s.is_active || d.is_today) && s.user_id
+            ? '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 fw-semibold btn-force-logout-staff" data-user-id="' + s.user_id + '" data-user-name="' + esc(s.staff_name) + '" title="Force logout &amp; lock login for 10 mins"><i class="bi bi-box-arrow-right me-1"></i>Force Logout</button>'
+            : '<span class="text-muted small">—</span>';
           return '<tr>' +
             '<td>' +
               '<div class="fw-semibold">' + esc(s.staff_name) + '</div>' +
@@ -2171,13 +2285,14 @@
             '<td>' + outCell + '</td>' +
             '<td class="text-end cmd-mono fw-semibold">' + esc(s.duration_label) + '</td>' +
             '<td class="text-end cmd-mono" style="color:var(--cmd-accent); font-weight:600;">' + esc(s.staff_day_total || s.duration_label) + '</td>' +
+            '<td class="text-end">' + actionCell + '</td>' +
           '</tr>';
         }).join('');
       })
       .catch(function (err) {
         console.error('Failed to load staff shift logs:', err);
         if (tbody) {
-          tbody.innerHTML = '<tr><td colspan="7" class="cmd-empty text-danger"><i class="bi bi-exclamation-triangle"></i>Failed to load staff shift logs.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" class="cmd-empty text-danger"><i class="bi bi-exclamation-triangle"></i>Failed to load staff shift logs.</td></tr>';
         }
       });
   }
@@ -2203,6 +2318,44 @@
       }
     });
   }
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.btn-force-logout-staff') : null;
+    if (!btn) return;
+    var uid = btn.getAttribute('data-user-id');
+    var uname = btn.getAttribute('data-user-name') || 'this user';
+    if (!uid) return;
+    Swal.fire({
+      title: 'Force Logout ' + uname + '?',
+      text: 'This immediately ends their session and active shift, and blocks them from logging back in for 10 minutes so you can deactivate their ID.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      confirmButtonText: 'Yes, Force Logout (10m Lock)',
+      showLoaderOnConfirm: true,
+      preConfirm: function () {
+        return axios.post('/admin/api/users/' + uid + '/force-logout', {})
+          .then(function (r) { return r.data; })
+          .catch(function (err) {
+            Swal.showValidationMessage(err.response?.data?.error || err.message || 'Force logout failed');
+          });
+      },
+      allowOutsideClick: function () { return !Swal.isLoading(); }
+    }).then(function (res) {
+      if (res.isConfirmed && res.value) {
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'success',
+          title: res.value.message || 'User force-logged out for 10 minutes.',
+          showConfirmButton: false,
+          timer: 3500
+        });
+        loadAdminStaffShifts(shiftCurrentDate || null);
+        fetchDashboard(true);
+      }
+    });
+  });
 
   var shiftPicker = document.getElementById('shiftDatePicker');
   if (shiftPicker) {
@@ -2305,14 +2458,19 @@
 
     var filtered = qaFilter === 'all'
       ? allItems
-      : allItems.filter(function (it) { return String(it.type || '') === qaFilter; });
+      : (qaFilter === 'Reviewals'
+          ? allItems.filter(function (it) { return ['Refund', 'Discount', 'Overtime'].indexOf(String(it.type || '')) !== -1; })
+          : allItems.filter(function (it) { return String(it.type || '') === qaFilter; }));
 
     if (metaEl) {
       metaEl.textContent = filtered.length + ' pending item' + (filtered.length === 1 ? '' : 's') + (qaFilter === 'all' ? '' : ' (' + qaFilter + ')');
     }
 
     if (!filtered.length) {
-      container.innerHTML = '<div class="cmd-empty py-4"><i class="bi bi-check2-circle text-success"></i>No pending approvals' + (qaFilter === 'all' ? '' : ' in ' + esc(qaFilter)) + '.</div>';
+      var emptyMsg = qaFilter === 'all'
+        ? 'No pending approvals or reviewals.'
+        : (qaFilter === 'Reviewals' ? 'No pending reviewals.' : 'No pending approvals in ' + esc(qaFilter) + '.');
+      container.innerHTML = '<div class="cmd-empty py-4"><i class="bi bi-check2-circle text-success"></i>' + emptyMsg + '</div>';
       return;
     }
 
@@ -2320,6 +2478,9 @@
       var low = String(t || '').toLowerCase();
       if (low === 'refund') return 'is-refund';
       if (low === 'inventory') return 'is-inventory';
+      if (low === 'discount') return 'is-discount';
+      if (low === 'overtime') return 'is-overtime';
+      if (low === 'whatsapp') return 'is-whatsapp';
       return 'is-settlement';
     };
 
@@ -2327,6 +2488,12 @@
       var btnsHtml = '';
       if (it.type === 'Settlement') {
         btnsHtml = '<button type="button" class="btn btn-sm btn-success fw-semibold qa-act-btn" data-type="Settlement" data-id="' + it.id + '" data-action="settle"><i class="bi bi-check2-circle me-1"></i>Settle</button>';
+      } else if (it.type === 'Discount') {
+        btnsHtml = '<button type="button" class="btn btn-sm btn-success fw-semibold qa-act-btn" data-type="Discount" data-id="' + it.id + '" data-action="approve"><i class="bi bi-check-lg me-1"></i>Reviewed</button>' +
+          '<button type="button" class="btn btn-sm btn-outline-danger fw-semibold qa-act-btn" data-type="Discount" data-id="' + it.id + '" data-action="reject"><i class="bi bi-flag me-1"></i>Flag</button>';
+      } else if (it.type === 'Refund') {
+        btnsHtml = '<button type="button" class="btn btn-sm btn-success fw-semibold qa-act-btn" data-type="Refund" data-id="' + it.id + '" data-action="approve"><i class="bi bi-check-lg me-1"></i>Approve</button>' +
+          '<button type="button" class="btn btn-sm btn-outline-danger fw-semibold qa-act-btn" data-type="Refund" data-id="' + it.id + '" data-action="reject"><i class="bi bi-flag me-1"></i>Flag</button>';
       } else {
         btnsHtml = '<button type="button" class="btn btn-sm btn-success fw-semibold qa-act-btn" data-type="' + esc(it.type) + '" data-id="' + it.id + '" data-action="approve"><i class="bi bi-check-lg me-1"></i>Approve</button>' +
           '<button type="button" class="btn btn-sm btn-outline-danger fw-semibold qa-act-btn" data-type="' + esc(it.type) + '" data-id="' + it.id + '" data-action="reject"><i class="bi bi-x-lg me-1"></i>Reject</button>';
@@ -2356,6 +2523,10 @@
     var btn = document.getElementById('btnQuickApprovals');
     if (!dd) return;
     if (open) {
+      qaFilter = 'all';
+      document.querySelectorAll('[data-qa-filter]').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-qa-filter') === 'all');
+      });
       renderQuickApprovalsDropdown();
       dd.classList.add('show');
       if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -2432,13 +2603,28 @@
       confirmBtnTxt = 'Yes, Settle';
     } else if (itemType === 'Refund') {
       url = '/admin/api/approvals/refund-requests/' + itemId + '/' + action;
-      titleTxt = (action === 'approve' ? 'Approve' : 'Reject') + ' Refund Request #' + itemId + '?';
-      confirmBtnTxt = action === 'approve' ? 'Yes, Approve' : 'Yes, Reject';
+      titleTxt = (action === 'approve' ? 'Approve' : 'Flag / Reject') + ' Refund Review #' + itemId + '?';
+      confirmBtnTxt = action === 'approve' ? 'Yes, Approve' : 'Yes, Flag';
       confirmColor = action === 'approve' ? '#047857' : '#dc2626';
     } else if (itemType === 'Inventory') {
       url = '/inventory/api/out-requests/' + itemId + '/' + action;
       titleTxt = (action === 'approve' ? 'Approve' : 'Reject') + ' Inventory Request #' + itemId + '?';
       confirmBtnTxt = action === 'approve' ? 'Yes, Approve' : 'Yes, Reject';
+      confirmColor = action === 'approve' ? '#047857' : '#dc2626';
+    } else if (itemType === 'Discount') {
+      url = '/admin/api/approvals/discount-reviews/' + itemId + '/resolve';
+      titleTxt = (action === 'approve' ? 'Mark Reviewed' : 'Flag') + ' Discount Review #' + itemId + '?';
+      confirmBtnTxt = action === 'approve' ? 'Yes, Reviewed' : 'Yes, Flag';
+      confirmColor = action === 'approve' ? '#047857' : '#dc2626';
+    } else if (itemType === 'Overtime') {
+      url = '/admin/api/approvals/overtime/' + itemId + '/review';
+      titleTxt = (action === 'approve' ? 'Approve' : 'Reject') + ' Overtime Review #' + itemId + '?';
+      confirmBtnTxt = action === 'approve' ? 'Yes, Approve' : 'Yes, Reject';
+      confirmColor = action === 'approve' ? '#047857' : '#dc2626';
+    } else if (itemType === 'WhatsApp') {
+      url = '/admin/api/approvals/doctor-messages/' + itemId + '/' + action;
+      titleTxt = (action === 'approve' ? 'Approve & Send' : 'Reject') + ' Doctor WhatsApp #' + itemId + '?';
+      confirmBtnTxt = action === 'approve' ? 'Yes, Send' : 'Yes, Reject';
       confirmColor = action === 'approve' ? '#047857' : '#dc2626';
     }
     if (!url) return;
@@ -2453,9 +2639,16 @@
       confirmButtonText: confirmBtnTxt,
       showLoaderOnConfirm: true,
       preConfirm: function (noteVal) {
-        var payload = itemType === 'Settlement'
-          ? { settlement_method: 'Head Office Adjustment', settlement_note: noteVal || '' }
-          : { admin_note: noteVal || '', note: noteVal || '' };
+        var payload;
+        if (itemType === 'Settlement') {
+          payload = { settlement_method: 'Head Office Adjustment', settlement_note: noteVal || '' };
+        } else if (itemType === 'Discount') {
+          payload = { status: action === 'approve' ? 'Reviewed' : 'Flagged', admin_note: noteVal || '' };
+        } else if (itemType === 'Overtime') {
+          payload = { action: action === 'approve' ? 'APPROVE' : 'REJECT', review_note: noteVal || '' };
+        } else {
+          payload = { admin_note: noteVal || '', note: noteVal || '' };
+        }
         return axios.post(url, payload)
           .then(function (r) { return r.data; })
           .catch(function (err) {
@@ -2477,6 +2670,196 @@
       }
     });
   });
+
+  // ── Technician Stats & Patient Wait Time Modal ──
+  var techStatsScope = 'branch';
+  var techStatsDate = null;
+  var techStatsToday = null;
+  var techStatsTab = 'by_tech';
+  var techStatsData = null;
+  var techTrendChartInst = null;
+
+  function renderTechStatsViews() {
+    var d = techStatsData;
+    if (!d) return;
+
+    // 1. By Technician
+    var techRows = d.by_technician || [];
+    var btBody = document.getElementById('techByTechTbody');
+    if (btBody) {
+      if (!techRows.length) {
+        btBody.innerHTML = '<tr><td colspan="7" class="cmd-empty"><i class="bi bi-person-x"></i>No cases attended on this lab day</td></tr>';
+      } else {
+        btBody.innerHTML = techRows.map(function (t) {
+          return '<tr>' +
+            '<td class="fw-semibold">' + esc(t.tech_name) + '</td>' +
+            '<td>' + esc(t.branch_name) + '</td>' +
+            '<td class="text-end cmd-mono fw-bold">' + Number(t.attended_count || 0) + '</td>' +
+            '<td class="text-end cmd-mono text-muted">' + Number(t.share_pct || 0).toFixed(1) + '%</td>' +
+            '<td class="text-end cmd-mono fw-semibold text-primary">' + esc(t.avg_wait_label) + '</td>' +
+            '<td class="text-end cmd-mono text-muted">' + esc(t.min_wait_label) + ' / ' + esc(t.max_wait_label) + '</td>' +
+            '<td class="text-end cmd-mono text-muted">' + esc(t.first_time) + ' – ' + esc(t.last_time) + '</td>' +
+          '</tr>';
+        }).join('');
+      }
+    }
+
+    // 2. Patient Wait Times
+    var q = (document.getElementById('techPatientSearch')?.value || '').trim().toLowerCase();
+    var pts = (d.patients || []).filter(function (p) {
+      if (!q) return true;
+      return [p.booking_id, p.patient_name, p.mr_no, p.tests, p.tech_name, p.status].some(function (v) {
+        return String(v || '').toLowerCase().indexOf(q) !== -1;
+      });
+    });
+    var ptBody = document.getElementById('techPatientsTbody');
+    if (ptBody) {
+      if (!pts.length) {
+        ptBody.innerHTML = '<tr><td colspan="8" class="cmd-empty"><i class="bi bi-inbox"></i>No matching patients for this lab day</td></tr>';
+      } else {
+        ptBody.innerHTML = pts.map(function (p) {
+          var stBadge = p.status === 'Attended'
+            ? '<span class="cmd-badge-paid">Attended</span>'
+            : '<span class="cmd-status-pill cmd-pill-warn">Waiting</span>';
+          var wCls = p.wait_level === 'high' ? 'text-danger fw-bold' : (p.wait_level === 'warn' ? 'text-warning fw-bold' : (p.wait_level === 'ok' ? 'text-success fw-semibold' : 'text-muted'));
+          return '<tr>' +
+            '<td class="cmd-mono fw-semibold">#' + esc(p.booking_id) + '</td>' +
+            '<td><div class="fw-semibold">' + esc(p.patient_name) + '</div><div class="text-muted cmd-mono" style="font-size:0.68rem;">' + esc(p.mr_no) + '</div></td>' +
+            '<td style="max-width:200px;"><div class="text-truncate" title="' + esc(p.tests) + '">' + esc(p.tests) + '</div></td>' +
+            '<td>' + stBadge + '</td>' +
+            '<td class="cmd-mono">' + esc(p.queued_at) + '</td>' +
+            '<td class="cmd-mono">' + esc(p.attended_at || '—') + '</td>' +
+            '<td>' + esc(p.tech_name) + '</td>' +
+            '<td class="text-end cmd-mono ' + wCls + '">' + esc(p.wait_label) + '</td>' +
+          '</tr>';
+        }).join('');
+      }
+    }
+
+    // 3. 14-Day Trend Chart
+    var canvas = document.getElementById('techTrendChart');
+    if (canvas && techStatsTab === 'trend' && typeof Chart !== 'undefined') {
+      var tr = d.trend_14d || [];
+      if (techTrendChartInst) {
+        techTrendChartInst.destroy();
+        techTrendChartInst = null;
+      }
+      var dark = isDark();
+      var gridClr = dark ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.08)';
+      var txtClr = dark ? '#cbd5e1' : '#475569';
+      techTrendChartInst = new Chart(canvas.getContext('2d'), {
+        data: {
+          labels: tr.map(function (x) { return x.label; }),
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Attended Cases',
+              data: tr.map(function (x) { return x.attended; }),
+              backgroundColor: 'rgba(16, 185, 129, 0.72)',
+              borderRadius: 5,
+              yAxisID: 'y'
+            },
+            {
+              type: 'line',
+              label: 'Avg Wait (mins)',
+              data: tr.map(function (x) { return x.avg_wait_mins; }),
+              borderColor: '#2563eb',
+              backgroundColor: 'rgba(37, 99, 235, 0.14)',
+              borderWidth: 2.2,
+              tension: 0.3,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { ticks: { color: txtClr }, grid: { display: false } },
+            y: { position: 'left', beginAtZero: true, ticks: { color: txtClr, precision: 0 }, grid: { color: gridClr }, title: { display: true, text: 'Cases', color: txtClr } },
+            y1: { position: 'right', beginAtZero: true, ticks: { color: '#2563eb' }, grid: { display: false }, title: { display: true, text: 'Avg Wait (min)', color: '#2563eb' } }
+          },
+          plugins: { legend: { labels: { color: txtClr } } }
+        }
+      });
+    }
+  }
+
+  function switchTechStatsTab(tab) {
+    techStatsTab = tab;
+    document.querySelectorAll('[data-tech-tab]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tech-tab') === tab);
+    });
+    document.getElementById('techPaneByTech').classList.toggle('d-none', tab !== 'by_tech');
+    document.getElementById('techPaneTrend').classList.toggle('d-none', tab !== 'trend');
+    document.getElementById('techPanePatients').classList.toggle('d-none', tab !== 'patients');
+    document.getElementById('techPatientSearch').classList.toggle('d-none', tab !== 'patients');
+    renderTechStatsViews();
+  }
+
+  function loadAdminTechStats(dateStr) {
+    var params = new URLSearchParams();
+    if (dateStr) params.set('date', dateStr);
+    params.set('scope', techStatsScope);
+    fetch('/admin/api/tech-stats?' + params.toString())
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        techStatsData = d;
+        techStatsToday = d.today_date;
+        techStatsDate = d.selected_date;
+        var picker = document.getElementById('techDatePicker');
+        if (picker) { picker.value = d.selected_date || ''; picker.max = d.today_date || ''; }
+        var nxt = document.getElementById('techNextDayBtn');
+        if (nxt) { nxt.disabled = Boolean(d.is_today); nxt.style.opacity = d.is_today ? '0.45' : '1'; }
+        var s = d.summary || {};
+        document.getElementById('techKpiTotal').textContent = Number(s.total || 0);
+        document.getElementById('techKpiAttended').textContent = Number(s.attended || 0);
+        document.getElementById('techKpiWaiting').textContent = Number(s.waiting || 0);
+        document.getElementById('techKpiAvgWait').textContent = s.avg_wait_label || '—';
+        document.getElementById('techKpiMaxWait').textContent = s.max_wait_label || '—';
+        document.getElementById('techStatsModalMeta').textContent =
+          'Lab Day: ' + (d.selected_date_label || d.selected_date) + ' (08:00 AM – 04:00 AM+1) · ' +
+          (d.scope === 'all' ? 'All Branches' : (lastPayload && lastPayload.branch_name ? lastPayload.branch_name : 'Current Branch'));
+        renderTechStatsViews();
+      })
+      .catch(function (err) {
+        console.error('Tech stats load failed:', err);
+      });
+  }
+
+  var btnTechStats = document.getElementById('btnTechStats');
+  if (btnTechStats) {
+    btnTechStats.addEventListener('click', function () {
+      var modalEl = document.getElementById('adminTechStatsModal');
+      if (!modalEl) return;
+      if (modalEl.parentElement !== document.body) document.body.appendChild(modalEl);
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      loadAdminTechStats(techStatsDate || null);
+    });
+  }
+  document.querySelectorAll('[data-tech-tab]').forEach(function (b) {
+    b.addEventListener('click', function () { switchTechStatsTab(this.getAttribute('data-tech-tab')); });
+  });
+  document.querySelectorAll('[data-tech-scope]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var sc = this.getAttribute('data-tech-scope');
+      if (sc === techStatsScope) return;
+      techStatsScope = sc;
+      document.querySelectorAll('[data-tech-scope]').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-tech-scope') === sc); });
+      loadAdminTechStats(techStatsDate || null);
+    });
+  });
+  var tPicker = document.getElementById('techDatePicker');
+  if (tPicker) tPicker.addEventListener('change', function () { if (this.value) loadAdminTechStats(this.value); });
+  var tPrev = document.getElementById('techPrevDayBtn');
+  if (tPrev) tPrev.addEventListener('click', function () { var b = techStatsDate || techStatsToday; if (b) loadAdminTechStats(addDaysIso(b, -1)); });
+  var tNext = document.getElementById('techNextDayBtn');
+  if (tNext) tNext.addEventListener('click', function () { var b = techStatsDate || techStatsToday; if (b) loadAdminTechStats(addDaysIso(b, 1)); });
+  var tToday = document.getElementById('techTodayBtn');
+  if (tToday) tToday.addEventListener('click', function () { loadAdminTechStats(techStatsToday || null); });
+  var tSearch = document.getElementById('techPatientSearch');
+  if (tSearch) tSearch.addEventListener('input', renderTechStatsViews);
 })();
 </script>
 {% endblock %}

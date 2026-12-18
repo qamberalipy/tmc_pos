@@ -2,9 +2,9 @@
 // Global State
 // -------------------------------
 const bookingState = {
-    tests: [],   // {id, name, rate, qty, days, sample, films}
+    tests: [],   // {id, name, rate, qty, days, sample, films, discount}
     discount: { type: "Amount", value: 0 },
-    totals: { tests: 0, amount: 0, net: 0, reportingDate: "", films: 0 }
+    totals: { tests: 0, amount: 0, totalDiscount: 0, net: 0, reportingDate: "", films: 0 }
 };
 
 // -------------------------------
@@ -32,14 +32,17 @@ $(document).ready(function () {
 
         if (oldType !== newType && gross > 0) {
             if (oldType === "Amount" && newType === "Percentage") {
-                val = Math.min(100, Math.max(0, (val / gross) * 100));
+                val = Math.min(100, Math.max(0, (bookingState.totals.totalDiscount / gross) * 100));
             } else if (oldType === "Percentage" && newType === "Amount") {
-                val = (val / 100) * gross;
+                val = bookingState.totals.totalDiscount || 0;
             }
         }
         bookingState.discount.type = newType;
         bookingState.discount.value = val;
-        $("#discount_value").val(val.toFixed(2));
+        $("#discount_value").val(val > 0 ? val.toFixed(2) : "");
+        if (newType === "Percentage") {
+            applyPercentageToTests(val);
+        }
         validateDiscountValue();
         recalcState();
         renderBooking();
@@ -48,6 +51,12 @@ $(document).ready(function () {
     $("#discount_value").on("input", function () {
         bookingState.discount.type = $("#discount_type").val();
         bookingState.discount.value = parseFloat($(this).val()) || 0;
+        if (bookingState.discount.type === "Percentage") {
+            applyPercentageToTests(bookingState.discount.value);
+        } else if (bookingState.tests.length === 1) {
+            const lineGross = (bookingState.tests[0].qty || 1) * (bookingState.tests[0].rate || 0);
+            bookingState.tests[0].discount = Math.min(lineGross, Math.max(0, bookingState.discount.value));
+        }
         validateDiscountValue();
         recalcState();
         renderBooking();
@@ -511,6 +520,7 @@ async function addTestToState(testId) {
                 days: parseInt(test.required_days) || 0,
                 sample: test.sample_collection || "-",
                 films: parseInt(test.no_of_films) || 0,
+                discount: 0,
             });
         }
 
@@ -526,24 +536,41 @@ async function addTestToState(testId) {
     }
 }
 
+function applyPercentageToTests(rawPct) {
+    const pct = Math.min(100, Math.max(0, parseFloat(rawPct) || 0));
+    bookingState.tests.forEach(t => {
+        const lineGross = (t.qty || 1) * (t.rate || 0);
+        t.discount = Math.min(lineGross, Math.max(0, Math.round((lineGross * pct) / 100)));
+    });
+}
+
+function syncDiscountInputMode() {
+    const type = $("#discount_type").val();
+    const isMultiAmount = (type === "Amount" && bookingState.tests.length > 1);
+    $("#discount_value").prop("readonly", isMultiAmount);
+    $("#discount_mode_hint").toggleClass("d-none", !isMultiAmount);
+    if (type === "Amount") {
+        const totDisc = bookingState.totals.totalDiscount || 0;
+        if (isMultiAmount) {
+            $("#discount_value").val(totDisc > 0 ? totDisc : 0);
+        }
+    }
+}
+
 function recalcState() {
-    let totalTests = 0, totalAmount = 0, maxDays = 0, totalFilms = 0;
+    let totalTests = 0, totalAmount = 0, totalDiscount = 0, maxDays = 0, totalFilms = 0;
 
     bookingState.tests.forEach(t => {
+        const lineGross = (t.qty || 1) * (t.rate || 0);
+        t.discount = Math.min(lineGross, Math.max(0, parseFloat(t.discount) || 0));
         totalTests += t.qty;
-        totalAmount += t.qty * t.rate;
+        totalAmount += lineGross;
+        totalDiscount += t.discount;
         maxDays = Math.max(maxDays, t.days);
         totalFilms += t.qty * t.films;
     });
 
-    let net = totalAmount;
-    if (bookingState.discount.type === "Percentage") {
-        const pct = Math.min(100, Math.max(0, bookingState.discount.value));
-        net -= totalAmount * pct / 100;
-    } else if (bookingState.discount.type === "Amount") {
-        net -= bookingState.discount.value;
-    }
-    if (net < 0) net = 0;
+    let net = Math.max(0, totalAmount - totalDiscount);
 
     let reportingDate = new Date();
     reportingDate.setDate(reportingDate.getDate() + maxDays);
@@ -551,6 +578,7 @@ function recalcState() {
     bookingState.totals = {
         tests: totalTests,
         amount: totalAmount,
+        totalDiscount: totalDiscount,
         net: net,
         films: totalFilms,
         reportingDate: reportingDate.toISOString().split("T")[0]
@@ -563,6 +591,9 @@ function renderBooking() {
 
     // Test rows
     bookingState.tests.forEach(t => {
+        const lineGross = t.qty * t.rate;
+        const lineDisc = Math.min(lineGross, Math.max(0, parseFloat(t.discount) || 0));
+        const lineNet = Math.max(0, lineGross - lineDisc);
         $tbody.append(`
             <tr>
                 <td>${t.name}</td>
@@ -570,7 +601,11 @@ function renderBooking() {
                   <input type="number" class="form-control qty" data-id="${t.id}" value="${t.qty}" min="1" disabled>
                 </td>
                 <td>${t.rate}</td>
-                <td>${t.qty * t.rate}</td>
+                <td>${lineGross}</td>
+                <td>
+                  <input type="number" class="form-control form-control-sm test-discount" data-id="${t.id}" value="${lineDisc}" min="0" max="${lineGross}" step="any" style="min-width:85px;max-width:110px;">
+                </td>
+                <td class="fw-semibold test-net" data-id="${t.id}">${lineNet}</td>
                 <td>${t.days}</td>
                 <td>${t.sample}</td>
                 <td class="d-none">${t.films * t.qty}</td>
@@ -589,12 +624,16 @@ function renderBooking() {
             <td>No of test: <span>${bookingState.totals.tests}</span></td>
             <td></td>
             <td></td>
-            <td>Total Amount: <span>${bookingState.totals.amount}</span></td>
+            <td>Total Amount: <span id="sum_gross_amount">${bookingState.totals.amount}</span></td>
+            <td>Total Disc: <span id="sum_total_discount">${bookingState.totals.totalDiscount}</span></td>
+            <td>Net: <span id="sum_net_amount">${bookingState.totals.net}</span></td>
             <td>Reporting Date: <span>${bookingState.totals.reportingDate}</span></td>
             <td class="d-none">Total Films: <span>${bookingState.totals.films}</span></td>
             <td colspan="2"></td>
         </tr>
     `);
+
+    syncDiscountInputMode();
 
     // Set net amount
     $("#net_amount").val(bookingState.totals.net);
@@ -610,6 +649,35 @@ function renderBooking() {
         item.qty = parseInt($(this).val()) || 1;
         recalcState();
         renderBooking();
+    });
+
+    // Bind per-test discount change in-place (preserves input focus)
+    $(".test-discount").on("input", function () {
+        let id = parseInt($(this).data("id"));
+        let item = bookingState.tests.find(t => t.id === id);
+        if (!item) return;
+        const lineGross = (item.qty || 1) * (item.rate || 0);
+        let rawVal = parseFloat($(this).val());
+        if (isNaN(rawVal) || rawVal < 0) rawVal = 0;
+        if (rawVal > lineGross) {
+            rawVal = lineGross;
+            $(this).val(rawVal);
+        }
+        item.discount = rawVal;
+        recalcState();
+        $(this).closest("tr").find(".test-net").text(Math.max(0, lineGross - item.discount));
+        $("#sum_total_discount").text(bookingState.totals.totalDiscount);
+        $("#sum_net_amount").text(bookingState.totals.net);
+        $("#net_amount").val(bookingState.totals.net);
+        $("#net_receivable").val(bookingState.totals.net);
+        $("#dues").val("").prop("disabled", true);
+        if ($("#discount_type").val() === "Percentage") {
+            $("#discount_type").val("Amount");
+            bookingState.discount.type = "Amount";
+        }
+        bookingState.discount.value = bookingState.totals.totalDiscount;
+        $("#discount_value").val(bookingState.totals.totalDiscount);
+        syncDiscountInputMode();
     });
 
     // Bind remove test
@@ -731,6 +799,7 @@ $(document).on("click", "#submit_booking", async function () {
                 test_id: t.id,
                 quantity: t.qty,
                 amount: t.qty * t.rate,
+                discount_amount: Number(t.discount || 0),
                 required_days: t.days,
                 sample_to_follow: t.sample,
                 no_of_films: t.films,
@@ -940,8 +1009,11 @@ function resetBookingForm() {
     
     // 7. Reset Totals Display
     $("#net_amount").val("0"); 
+    $("#discount_value").prop("readonly", false);
+    $("#discount_mode_hint").addClass("d-none");
     
     bookingState.tests = [];
+    bookingState.discount = { type: "Amount", value: 0 };
     recalcState();
     renderBooking();
 }

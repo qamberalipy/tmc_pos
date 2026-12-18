@@ -52,7 +52,28 @@ def create_app():
             return
         EXEMPT = {'main.login', 'main.logout',
                   'users.api_start_shift', 'users.api_end_shift', 'users.api_shift_status'}
-        if request.endpoint in EXEMPT or (request.endpoint and request.endpoint.endswith('.static')):
+        if request.endpoint in {'main.login', 'main.logout'} or (request.endpoint and request.endpoint.endswith('.static')):
+            return
+
+        from app.utils.force_logout import is_session_invalidated
+        is_api = (
+            request.path.startswith('/api')
+            or request.is_json
+            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+            or 'application/json' in request.headers.get('Accept', '')
+        )
+        invalidated, inv_msg = is_session_invalidated(session.get('user_id'), session.get('login_at'))
+        if invalidated:
+            saved_csrf = session.get('_csrf_token')
+            session.clear()
+            if saved_csrf:
+                session['_csrf_token'] = saved_csrf
+            if is_api:
+                return jsonify({"error": "forced_logout", "message": inv_msg}), 401
+            flash(inv_msg, 'error')
+            return redirect(url_for('main.login'))
+
+        if request.endpoint in EXEMPT:
             return
         # Role-based exclusion: fire for Staff and Technician portal roles
         if session.get('user_role') not in ('staff', 'techician'):
@@ -97,7 +118,10 @@ def create_app():
             or 'application/json' in request.headers.get('Accept', '')
         )
         if is_stale:
+            saved_csrf = session.get('_csrf_token')
             session.clear()
+            if saved_csrf:
+                session['_csrf_token'] = saved_csrf
             if is_api:
                 return jsonify({"error": "session_expired", "message": "Session expired. Please sign in again."}), 401
             return redirect(url_for('main.login'))

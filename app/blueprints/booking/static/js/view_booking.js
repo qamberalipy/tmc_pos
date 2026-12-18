@@ -155,6 +155,29 @@ $(document).ready(function () {
         if (window.selectedBookingIds.size === 0) return;
 
         $("#modalSelectedCount").text(window.selectedBookingIds.size);
+        const escAssign = (v) => String(v == null ? "" : v)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        let selListHtml = "";
+        window.selectedBookingIds.forEach(function (bId) {
+            const bk = window.bookingsMap[bId] || {};
+            const dispId = bk.display_booking_id || bId;
+            const pName = bk.patient_name || "Patient";
+            const tDate = bk.date_formatted || bk.date || "-";
+            const pendingCnt = (bk.test_booking_details || []).filter(t => !t.film_issued).length;
+            const warnTag = (bk.is_appointment || bk.is_transferred_out)
+                ? '<span class="badge bg-warning text-dark ms-1">Skipped</span>'
+                : (pendingCnt === 0 ? '<span class="badge bg-secondary ms-1">No Pending Tests</span>' : '');
+            selListHtml += `
+                <div class="d-flex justify-content-between align-items-center py-1 px-2 border-bottom small">
+                    <div>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1">#${escAssign(dispId)}</span>
+                        <strong class="text-dark">${escAssign(pName)}</strong>${warnTag}
+                    </div>
+                    <span class="text-muted text-nowrap" style="font-size:0.75rem;">${escAssign(tDate)}</span>
+                </div>`;
+        });
+        $("#assignSelectedList").html(selListHtml || '<div class="text-muted small text-center py-2">No bookings selected.</div>');
+
         $("#doctorSelectDropdown").html('<option value="" selected disabled>Loading Doctors...</option>');
         $("#assignDoctorModal").modal("show");
 
@@ -170,10 +193,14 @@ $(document).ready(function () {
     });
 
     $("#btnConfirmAssignment").on("click", function () {
+        const $btn = $(this);
+        if ($btn.prop("disabled")) return;
         const doctorId = $("#doctorSelectDropdown").val();
         if (!doctorId) return showToastMessage("error", "Please select a doctor.");
+        const doctorName = $("#doctorSelectDropdown option:selected").text() || "Doctor";
 
         const bookingDetails = [];
+        const sentCases = [];
         let hasIssuedSkipped = false;
         let hasApptSkipped = false;
 
@@ -190,6 +217,12 @@ $(document).ready(function () {
                         booking_id: bId,
                         test_ids: pendingTests.map(t => t.id)
                     });
+                    sentCases.push({
+                        display_id: bookingData.display_booking_id || bId,
+                        patient_name: bookingData.patient_name || "Patient",
+                        test_date: bookingData.date_formatted || bookingData.date || "-",
+                        tests_summary: pendingTests.map(t => t.test_name).filter(Boolean).join(", ")
+                    });
                 } else {
                     hasIssuedSkipped = true;
                 }
@@ -204,6 +237,7 @@ $(document).ready(function () {
             return;
         }
 
+        $btn.prop("disabled", true).text("Assigning...");
         myshowLoader();
         axios.post(baseUrl + "/reports/assign-bookings", { doctor_id: doctorId, bookings: bookingDetails })
             .then(res => {
@@ -216,9 +250,38 @@ $(document).ready(function () {
                 updateBulkButtonState();
                 $("#selectAllBookings").prop("checked", false);
                 getAllTestBookings();
+
+                const escSent = (v) => String(v == null ? "" : v)
+                    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                $("#assignSentCount").text(sentCases.length);
+                $("#assignSentDoctorName").text(doctorName);
+                const rowsHtml = sentCases.map(sc => `
+                    <tr>
+                        <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">#${escSent(sc.display_id)}</span></td>
+                        <td>
+                            <div class="fw-bold text-dark">${escSent(sc.patient_name)}</div>
+                            ${sc.tests_summary ? `<div class="text-muted" style="font-size:0.72rem;">${escSent(sc.tests_summary)}</div>` : ''}
+                        </td>
+                        <td class="text-nowrap text-muted">${escSent(sc.test_date)}</td>
+                    </tr>
+                `).join("");
+                $("#assignSentTableBody").html(rowsHtml);
+
+                const skippedNotes = [];
+                if (hasApptSkipped) skippedNotes.push("Appointment or transferred-out bookings were skipped.");
+                if (hasIssuedSkipped) skippedNotes.push("Tests already marked as Issued were skipped.");
+                if (skippedNotes.length) {
+                    $("#assignSentSkippedNote").text(skippedNotes.join(" ")).removeClass("d-none");
+                } else {
+                    $("#assignSentSkippedNote").addClass("d-none").text("");
+                }
+                $("#assignSentSummaryModal").modal("show");
             })
             .catch(err => handleAxiosError(err))
-            .finally(() => myhideLoader());
+            .finally(() => {
+                $btn.prop("disabled", false).text("Assign Now");
+                myhideLoader();
+            });
     });
 
     // Save Referral Share Update
@@ -534,25 +597,6 @@ $(document).ready(function () {
             }
         }
 
-        // --- 3. Fetch Active Admins for Attribution ---
-        let admins = [];
-        try {
-            let adminRes = await axios.get(baseUrl + "/booking/api/active-admins");
-            admins = adminRes.data || [];
-        } catch(e) {
-            console.warn("Could not load admins list:", e);
-        }
-
-        let adminOptions = admins.map(a => `<option value="${a.id}">${a.name} (${a.email})</option>`).join('');
-        let adminSelectHtml = admins.length > 0 ? `
-            <div class="mb-3 text-start">
-                <label class="form-label small fw-bold text-dark">Authorizing Admin Account</label>
-                <select id="swalAdminId" class="form-select form-select-sm">
-                    ${adminOptions}
-                </select>
-            </div>
-        ` : '';
-
         let patientName = bookingData.patient_name || "Patient";
         let mrNo = bookingData.mr_no || "—";
         let isTrOut = Boolean(bookingData.is_transferred_out);
@@ -600,16 +644,8 @@ $(document).ready(function () {
             </div>`;
         }
 
-        const hasPendingReqId = bookingData.pending_refund_request_id || null;
-        const pendingNoticeHtml = hasPendingReqId ? `
-            <div class="alert alert-warning py-1 px-2 small mb-2 border-warning">
-                <i class="bi bi-hourglass-split me-1"></i>
-                Remote Request <strong>REQ-${hasPendingReqId}</strong> is already waiting for Admin approval. Enter a valid Admin PIN below to refund immediately on-site.
-            </div>` : '';
-
         let modalHtml = `
             <div class="text-start">
-                ${pendingNoticeHtml}
                 ${transferContextHtml}
 
                 <div class="bg-light p-2 rounded border mb-3 small">
@@ -623,20 +659,7 @@ $(document).ready(function () {
                     </div>
                 </div>
 
-                ${adminSelectHtml}
                 ${refundMethodHtml}
-
-                <div class="mb-3 text-start">
-                    <label class="form-label small fw-bold text-dark mb-1">
-                        Admin PIN / Password <span class="text-muted fw-normal">(Optional — if Admin is on-site)</span>
-                    </label>
-                    <input type="text" style="display:none" autocomplete="username">
-                    <input type="password" style="display:none" autocomplete="current-password">
-                    <input type="password" id="swalAdminPassword" name="auth_token_secret" class="form-control form-control-sm" placeholder="Enter Admin PIN for instant refund, or leave blank to request Admin" autocomplete="new-password" value="">
-                    <div class="form-text text-muted" style="font-size: 0.72rem;">
-                        <i class="bi bi-info-circle me-1 text-primary"></i>Valid Admin PIN refunds <strong>instantly</strong>. Otherwise, this goes to the <strong>Admin Portal</strong> for remote approval.
-                    </div>
-                </div>
 
                 <div class="mb-2 text-start">
                     <label class="form-label small fw-bold text-dark mb-1">Reason for Refund <span class="text-danger">*</span></label>
@@ -644,31 +667,29 @@ $(document).ready(function () {
                 </div>
 
                 <div class="text-muted" style="font-size: 0.72rem;">
-                    <i class="bi bi-journal-text me-1 text-primary"></i>All refunds are recorded in Refund History and reflected in daily shift accounts.
+                    <i class="bi bi-journal-text me-1 text-primary"></i>Refund will be processed immediately and sent to Admin Portal for review.
                 </div>
             </div>
         `;
 
         Swal.fire({
-            title: `<span class="text-danger"><i class="bi bi-arrow-counterclockwise me-1"></i>Authorize Refund</span>`,
+            title: `<span class="text-danger"><i class="bi bi-arrow-counterclockwise me-1"></i>Process Refund</span>`,
             html: modalHtml,
             showCancelButton: true,
             confirmButtonColor: "#dc3545",
             cancelButtonColor: "#6c757d",
-            confirmButtonText: '<i class="bi bi-shield-check me-1"></i>Request Approval',
+            confirmButtonText: '<i class="bi bi-arrow-counterclockwise me-1"></i>Confirm &amp; Process Refund',
             cancelButtonText: 'Cancel',
             focusConfirm: false,
             showLoaderOnConfirm: true,
             didOpen: () => {
                 setTimeout(() => {
-                    const pwd = document.getElementById("swalAdminPassword");
-                    if (pwd) pwd.focus();
+                    const rsn = document.getElementById("swalRefundReason");
+                    if (rsn) rsn.focus();
                 }, 150);
             },
             preConfirm: () => {
-                const adminPassword = document.getElementById("swalAdminPassword").value.trim();
                 const reason = document.getElementById("swalRefundReason").value.trim();
-                const adminId = document.getElementById("swalAdminId") ? document.getElementById("swalAdminId").value : null;
                 const refundMethod = document.getElementById("swalRefundMethod") ? document.getElementById("swalRefundMethod").value : "Cash";
 
                 if (!reason) {
@@ -677,8 +698,6 @@ $(document).ready(function () {
                 }
 
                 return axios.post(`${baseUrl}/booking/refund/${bookingId}`, {
-                    admin_password: adminPassword,
-                    admin_id: adminId ? parseInt(adminId) : null,
                     reason: reason,
                     refund_method: refundMethod
                 })
@@ -692,30 +711,21 @@ $(document).ready(function () {
         }).then((result) => {
             if (result.isConfirmed && result.value) {
                 const v = result.value;
-                if (v.mode === "remote_request") {
-                    Swal.fire({
-                        icon: v.pin_mismatch ? 'warning' : 'info',
-                        title: v.pin_mismatch ? 'PIN Not Matched — Sent to Admin' : 'Approval Request Sent to Admin',
-                        text: v.message || 'Refund request sent to Admin Portal. You will see a confirmation banner here as soon as Admin approves.',
-                        confirmButtonColor: "#0d6efd"
-                    });
-                } else {
-                    if (typeof window.showLocalInstantRefundBanner === "function") {
-                        window.showLocalInstantRefundBanner({
-                            booking_id: bookingId,
-                            patient_name: patientName,
-                            mr_no: mrNo,
-                            refund_amount: paidVal
-                        });
-                    }
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Refund Completed',
-                        text: v.message || 'Booking refunded successfully.',
-                        timer: 2500,
-                        showConfirmButton: false
+                if (typeof window.showLocalInstantRefundBanner === "function") {
+                    window.showLocalInstantRefundBanner({
+                        booking_id: bookingId,
+                        patient_name: patientName,
+                        mr_no: mrNo,
+                        refund_amount: paidVal
                     });
                 }
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Refund Completed',
+                    text: v.message || 'Booking refunded successfully.',
+                    timer: 2800,
+                    showConfirmButton: false
+                });
                 getAllTestBookings();
                 if (typeof refreshRefundHistoryBadge === "function") refreshRefundHistoryBadge();
                 if (typeof pollRemoteRefundNotifications === "function") pollRemoteRefundNotifications();
@@ -1088,6 +1098,27 @@ function fetchLiveTransferStatuses(transferredOutItems) {
             });
     });
 }
+
+// Quick-print report directly when clicking the green "Report Received" pill
+$(document).on("click", ".btn-quick-print-report", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const $el = $(this);
+    const reportId = $el.attr("data-report-id");
+    const reportUrl = $el.attr("data-report-url");
+    const balance = parseFloat($el.attr("data-balance") || "0") || 0;
+    const isStaff = (typeof userRole !== "undefined" && String(userRole).toLowerCase() === "staff");
+    if (isStaff && balance > 0) {
+        return Swal.fire("Action Blocked", "Cannot print report. Please clear patient dues first.", "warning");
+    }
+    if (reportUrl) {
+        window.open(reportUrl, "_blank");
+    } else if (reportId) {
+        window.open(`${baseUrl}/reports/view-patient-report/${reportId}?autoprint=1`, "_blank");
+    } else {
+        showToastMessage("warning", "Report record not linked yet. Please open Book Results.");
+    }
+});
 
 function getAllTestBookings() {
     myshowLoader();
@@ -1522,7 +1553,10 @@ function renderTestBookingsTable() {
                 ? `${nameParts[0]} ${nameParts[1][0]}.`
                 : (nameParts[0] || "Dr");
             if (t.doctor_report_status === "Reported") {
-                docAssignBadge = `<div><span class="doc-assign-badge doc-assign-reported" title="Report Received from ${fullDrLabel}"><i class="bi bi-check-circle-fill"></i>Report Received</span></div>`;
+                const repIdAttr = t.report_details_id ? String(t.report_details_id) : "";
+                const repUrlAttr = String(t.report_file_url || "").replace(/"/g, "&quot;");
+                const balAttr = Number(t.balance || 0);
+                docAssignBadge = `<div><button type="button" class="doc-assign-badge doc-assign-reported btn-quick-print-report" style="cursor:pointer;" data-report-id="${repIdAttr}" data-report-url="${repUrlAttr}" data-balance="${balAttr}" title="Click to print report (${fullDrLabel})"><i class="bi bi-check-circle-fill"></i>Report Received <i class="bi bi-printer ms-1"></i></button></div>`;
             } else {
                 docAssignBadge = `<div><span class="doc-assign-badge doc-assign-pending" title="Sent to ${fullDrLabel} — report pending"><i class="bi bi-send-check"></i>Sent to Dr <span class="doc-short-name">(${shortDrName})</span></span></div>`;
             }

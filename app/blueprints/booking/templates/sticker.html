@@ -5,16 +5,26 @@
 <title>Diagnostic Sticker - {{ booking.patient_name or 'Patient' }}</title>
 <script src="{{ url_for('booking.static', filename='js/vendor/JsBarcode.all.min.js') }}"></script>
 <style>
-@page{size:5.12in 4.12in;margin:0}
+{% set s_w = (sticker_cfg.width_in if sticker_cfg else 5.0) %}
+{% set s_h = (sticker_cfg.height_in if sticker_cfg else 4.0) %}
+{% set s_code = (sticker_cfg.code if sticker_cfg else '4x5') %}
+@page{size:{{ s_w }}in {{ s_h }}in;margin:0}
 @media print{
   .no-print{display:none!important}
-  html,body{margin:0!important;padding:0!important;width:5.12in;height:4.12in;overflow:hidden}
+  html,body{margin:0!important;padding:0!important;width:{{ s_w }}in;height:{{ s_h }}in;overflow:hidden}
   body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .sticker{margin:0!important;box-shadow:none!important}
 }
 *{box-sizing:border-box}
 body{margin:0;background:#dcdfe2;font-family:'Segoe UI',Arial,sans-serif;color:#1c1c1c;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:100vh}
-.sticker{position:relative;width:5.12in;height:4.12in;background:#fff;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 18px rgba(0,0,0,0.18)}
+.sticker{position:relative;width:{{ s_w }}in;height:{{ s_h }}in;background:#fff;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 18px rgba(0,0,0,0.18)}
+.sticker.size-4x4 .banner{padding:6px 10px}
+.sticker.size-4x4 .test-name-bar{font-size:13px;padding:4px 10px}
+.sticker.size-4x4 .id-strip{padding:4px 10px;font-size:11px}
+.sticker.size-4x4 .patient-block{padding:6px 10px}
+.sticker.size-4x4 .patient-name{font-size:16px}
+.sticker.size-4x4 .meta-bottom-row{padding:4px 10px;font-size:10px}
+.sticker.size-4x4 .footer{padding:4px 10px;font-size:9px}
 .sticker-inner{width:calc(100% - 0.30in);height:calc(100% - 0.24in);margin:0.12in auto;display:flex;flex-direction:column}
 .banner{background:#7a1f2b;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;border-radius:3px;flex-shrink:0}
 .banner .name{font-size:21px;font-weight:800;letter-spacing:0.2px}
@@ -107,7 +117,7 @@ button{padding:6px 12px;font-size:14px;background:#7a1f2b;color:#fff;border:none
 {%- set tlen = tests_text | length -%}
 {%- set tcls = 'len-xl' if tlen > 125 else ('len-lg' if tlen > 75 else ('len-md' if tlen > 40 else '')) -%}
 
-<div class="sticker">
+<div class="sticker size-{{ s_code }}">
   <div class="sticker-inner">
 
     <div class="banner">

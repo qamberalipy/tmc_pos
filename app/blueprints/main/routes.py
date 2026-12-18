@@ -1,4 +1,4 @@
-from flask import flash, redirect, render_template, jsonify, request, session, url_for
+from flask import flash, make_response, redirect, render_template, jsonify, request, session, url_for
 from datetime import datetime, timezone
 from collections import defaultdict
 import time
@@ -34,7 +34,10 @@ def _record_login_failure(ip):
 
 @main_bp.route('/')
 def home():
-    return render_template('login.html')
+    resp = make_response(render_template('login.html'))
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    resp.headers['Pragma'] = 'no-cache'
+    return resp
 
 @main_bp.route('/dashboard')
 @login_required
@@ -50,7 +53,11 @@ def error_page():
 
 @main_bp.route('/create_user', methods=['POST'])
 def create_user_route():
-    data = request.get_json()
+    if 'user_id' not in session:
+        return jsonify({'error': 'authentication_required', 'message': 'Please sign in.'}), 401
+    if session.get('user_role') != 'admin':
+        return jsonify({'error': 'forbidden', 'message': 'Admin access required.'}), 403
+    data = request.get_json() or {}
 
     name = data.get('name')
     email = data.get('email')
@@ -89,6 +96,15 @@ def login():
                 _record_login_failure(ip)
                 log_security_event("login_failed", {"email": email, "reason": "invalid_or_inactive"})
                 flash('Invalid email or password.', 'error')
+                return redirect(url_for('main.login'))
+
+            from app.utils.force_logout import get_login_lockout_remaining
+            lock_sec = get_login_lockout_remaining(user.get('id'))
+            if lock_sec > 0:
+                mins, rem = divmod(lock_sec, 60)
+                rem_txt = f"{mins}m {rem:02d}s" if mins > 0 else f"{rem}s"
+                log_security_event("login_blocked_force_logout", {"email": email, "user_id": user.get('id'), "remaining_sec": lock_sec})
+                flash(f'Your account was force-logged out by an Administrator. Please wait {rem_txt} before logging in again.', 'error')
                 return redirect(url_for('main.login'))
 
             # Check password
@@ -143,7 +159,10 @@ def login():
                 flash('Invalid email or password.', 'error')
                 return redirect(url_for('main.login'))
 
-        return render_template('login.html')
+        resp = make_response(render_template('login.html'))
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        resp.headers['Pragma'] = 'no-cache'
+        return resp
     except Exception as e:
         print(f"Error in login: {str(e)}")
         # In production, log this properly
@@ -153,7 +172,10 @@ def login():
 @main_bp.route('/logout')
 def logout():
     try:
+        saved_csrf = session.get('_csrf_token')
         session.clear()
+        if saved_csrf:
+            session['_csrf_token'] = saved_csrf
         flash('You have been logged out successfully.', 'success')
         return redirect(url_for('main.login'))  # redirect to login page
     except Exception as e:

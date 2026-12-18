@@ -134,8 +134,6 @@ $(document).ready(function () {
     // 3. Cash Envelope Sticker
     $("#btnDaySticker").on("click", function () {
         let date = $("#report_date").val();
-        let userId = $("#staff_selector").val();
-        let shiftIds = $("#shift_selector").val();
 
         if (!date) {
             showToast('warning', 'Please select a date.');
@@ -143,15 +141,6 @@ $(document).ready(function () {
         }
 
         let url = `/reports/day-sticker?date=${encodeURIComponent(date)}`;
-        if (userId) {
-            url += `&user_id=${encodeURIComponent(userId)}`;
-        }
-        if (shiftIds && shiftIds.length > 0 && shiftIds[0]) {
-            let cleanShiftIds = shiftIds.filter(id => id && String(id).trim() !== "");
-            if (cleanShiftIds.length > 0) {
-                url += `&shift_ids=${encodeURIComponent(cleanShiftIds.join(','))}`;
-            }
-        }
         window.open(url, '_blank');
     });
 

@@ -1,4 +1,4 @@
-from flask import request, jsonify, session
+from flask import redirect, request, jsonify, session
 from . import uploads_bp
 from .services import (
     start_multipart_upload,
@@ -115,13 +115,31 @@ def complete_upload():
 def get_presigned_file_url():
     """Return a short-lived (10m) presigned R2 URL for an authenticated user."""
     target = request.args.get('key') or request.args.get('url')
+    filename = request.args.get('filename')
     if not target:
         return jsonify({"error": "Missing required parameter: 'key' or 'url'."}), 400
     try:
-        signed_url = generate_presigned_download_url(target, expires_in=600)
+        signed_url = generate_presigned_download_url(target, expires_in=600, filename=filename)
         return jsonify({"url": signed_url, "expires_in": 600}), 200
     except ValueError as ve:
         return jsonify({"error": str(ve)}), 400
     except Exception as e:
         print(f"[Uploads-API] Presign Download Error: {str(e)}")
         return jsonify({"error": "Failed to generate file access URL."}), 500
+
+
+@uploads_bp.route('/api/file/download', methods=['GET'])
+def download_file_redirect():
+    """Redirect authenticated user to a presigned R2 URL with original Content-Disposition filename."""
+    target = request.args.get('key') or request.args.get('url')
+    filename = request.args.get('filename')
+    if not target:
+        return jsonify({"error": "Missing required parameter: 'key' or 'url'."}), 400
+    try:
+        signed_url = generate_presigned_download_url(target, expires_in=600, filename=filename)
+        return redirect(signed_url, code=302)
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 400
+    except Exception as e:
+        print(f"[Uploads-API] File Download Error: {str(e)}")
+        return jsonify({"error": "Failed to generate file download URL."}), 500

@@ -32,6 +32,510 @@ def _parse_iso_dt(iso_val):
         return None
 
 
+def _norm_role_label(raw_role):
+    r = str(raw_role or "").strip().lower()
+    if r == "techician" or r == "technician":
+        return "Technician"
+    if r == "doctor":
+        return "Doctor"
+    if r == "admin":
+        return "Admin"
+    if r == "staff":
+        return "Staff"
+    return r.title() if r else "Staff"
+
+
+def _fetch_day_activity_events(start_utc, end_utc, filter_branch, clean_branch_id):
+    """Fetch a unified chronological feed of all portal events for the lab day & branch."""
+    sql = text("""
+        SELECT * FROM (
+            -- 1. Booking / Appointment Created
+            SELECT
+                tb.create_at AS event_ts,
+                'booking' AS category,
+                CASE WHEN tb.is_appointment IS TRUE THEN 'Appointment Created' ELSE 'Booking Created' END AS event_type,
+                COALESCE(u.name, 'Staff') AS actor,
+                COALESCE(rl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || tb.branch_id::text) AS branch_name,
+                COALESCE(tb.id::text, '') AS ref_id,
+                COALESCE(tb.patient_name, 'Patient') AS subject,
+                CASE
+                    WHEN tb.is_appointment IS TRUE THEN
+                        COALESCE(u.name, 'Staff') || ' booked appointment #' || tb.id::text || ' for ' || COALESCE(tb.patient_name, 'Patient')
+                    ELSE
+                        COALESCE(u.name, 'Staff') || ' created booking #' || tb.id::text || ' for ' || COALESCE(tb.patient_name, 'Patient')
+                END AS headline,
+                COALESCE((
+                    SELECT string_agg(tr.test_name, ', ')
+                    FROM test_booking_details tbd
+                    JOIN test_registration tr ON tr.id = tbd.test_id
+                    WHERE tbd.booking_id = tb.id
+                ), 'Tests') || ' · Net Rs. ' || TRIM(TO_CHAR(COALESCE(tb.net_receivable, 0), 'FM999,999,990')) ||
+                CASE WHEN COALESCE(tb.paid_amount, 0) > 0
+                     THEN ' · Paid Rs. ' || TRIM(TO_CHAR(COALESCE(tb.paid_amount, 0), 'FM999,999,990')) || ' (' || COALESCE(tb.payment_type::text, 'Cash') || ')'
+                     ELSE ' · Unpaid' END AS detail,
+                COALESCE(tb.paid_amount, 0)::float AS amount
+            FROM test_booking tb
+            LEFT JOIN "user" u ON u.id = tb.create_by
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = tb.branch_id
+            WHERE (:filter_branch = FALSE OR tb.branch_id = :branch_id)
+              AND (tb.is_transferred_in IS FALSE OR tb.is_transferred_in IS NULL)
+              AND tb.create_at >= :start_utc AND tb.create_at <= :end_utc
+
+            UNION ALL
+
+            -- 2. Due Clearance Collected
+            SELECT
+                pt.payment_date AS event_ts,
+                'money' AS category,
+                'Due Cleared' AS event_type,
+                COALESCE(u.name, 'Staff') AS actor,
+                COALESCE(rl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || pt.branch_id::text) AS branch_name,
+                COALESCE(pt.booking_id::text, '') AS ref_id,
+                COALESCE(tb.patient_name, 'Patient') AS subject,
+                COALESCE(u.name, 'Staff') || ' cleared due Rs. ' || TRIM(TO_CHAR(COALESCE(pt.amount, 0), 'FM999,999,990')) ||
+                ' for booking #' || COALESCE(pt.booking_id::text, '?') ||
+                CASE WHEN tb.patient_name IS NOT NULL THEN ' (' || tb.patient_name || ')' ELSE '' END AS headline,
+                'Method: ' || COALESCE(pt.payment_type::text, 'Cash') AS detail,
+                COALESCE(pt.amount, 0)::float AS amount
+            FROM payment_transactions pt
+            LEFT JOIN test_booking tb ON tb.id = pt.booking_id
+            LEFT JOIN "user" u ON u.id = pt.created_by
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = pt.branch_id
+            WHERE (:filter_branch = FALSE OR pt.branch_id = :branch_id)
+              AND pt.transaction_type = 'DueClearance'
+              AND pt.direction = 'IN'
+              AND pt.payment_date >= :start_utc AND pt.payment_date <= :end_utc
+
+            UNION ALL
+
+            -- 3. Technician Attended Patient
+            SELECT
+                tb.tech_done_at AS event_ts,
+                'tech' AS category,
+                'Case Attended' AS event_type,
+                COALESCE(u.name, 'Technician') AS actor,
+                COALESCE(rl.role, 'techician') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || tb.branch_id::text) AS branch_name,
+                COALESCE(tb.id::text, '') AS ref_id,
+                COALESCE(tb.patient_name, 'Patient') AS subject,
+                COALESCE(u.name, 'Technician') || ' attended booking #' || tb.id::text || ' (' || COALESCE(tb.patient_name, 'Patient') || ')' AS headline,
+                COALESCE((
+                    SELECT string_agg(tr.test_name, ', ')
+                    FROM test_booking_details tbd
+                    JOIN test_registration tr ON tr.id = tbd.test_id
+                    WHERE tbd.booking_id = tb.id
+                ), 'Scan completed') AS detail,
+                0.0::float AS amount
+            FROM test_booking tb
+            LEFT JOIN "user" u ON u.id = tb.tech_done_by
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = tb.branch_id
+            WHERE (:filter_branch = FALSE OR tb.branch_id = :branch_id)
+              AND tb.tech_done_at IS NOT NULL
+              AND tb.tech_done_at >= :start_utc AND tb.tech_done_at <= :end_utc
+
+            UNION ALL
+
+            -- 4. Technician Media Uploaded
+            SELECT
+                tbm.uploaded_at AS event_ts,
+                'tech' AS category,
+                'Scan Media Uploaded' AS event_type,
+                COALESCE(u.name, 'Technician') AS actor,
+                COALESCE(rl.role, 'techician') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || tb.branch_id::text) AS branch_name,
+                COALESCE(tbm.booking_id::text, '') AS ref_id,
+                COALESCE(tb.patient_name, 'Patient') AS subject,
+                COALESCE(u.name, 'Technician') || ' uploaded scan file for booking #' || tbm.booking_id::text ||
+                CASE WHEN tb.patient_name IS NOT NULL THEN ' (' || tb.patient_name || ')' ELSE '' END AS headline,
+                COALESCE(tbm.file_name, 'Media file') AS detail,
+                0.0::float AS amount
+            FROM technician_booking_media tbm
+            JOIN test_booking tb ON tb.id = tbm.booking_id
+            LEFT JOIN "user" u ON u.id = tbm.uploaded_by
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = tb.branch_id
+            WHERE (:filter_branch = FALSE OR tb.branch_id = :branch_id)
+              AND (tbm.is_active IS TRUE OR tbm.is_active IS NULL)
+              AND tbm.uploaded_at >= :start_utc AND tbm.uploaded_at <= :end_utc
+
+            UNION ALL
+
+            -- 5. Inventory / Film Packet Scanned Out
+            SELECT
+                ior.requested_at AS event_ts,
+                'inventory' AS category,
+                'Inventory Scanned' AS event_type,
+                COALESCE(u.name, 'Technician') AS actor,
+                COALESCE(rl.role, 'techician') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || ior.branch_id::text) AS branch_name,
+                COALESCE(ior.unit_code, '') AS ref_id,
+                COALESCE(ior.custom_item_name, ior.item_type, 'Item') AS subject,
+                COALESCE(u.name, 'Technician') || ' scanned ' || COALESCE(ior.units_per_pack::text, '0') || ' ' ||
+                CASE
+                    WHEN ior.item_type = 'MRI_FILM' THEN 'MRI films into printer'
+                    WHEN ior.item_type = 'XRAY_FILM' THEN 'X-Ray films out'
+                    WHEN ior.item_type = 'MRI_CONTRAST' THEN 'ml MRI contrast out'
+                    ELSE COALESCE(ior.custom_item_name, ior.item_type, 'units') || ' out'
+                END || ' (Code #' || COALESCE(ior.unit_code, '-') || ')' AS headline,
+                'Status: ' || COALESCE(ior.status, 'Pending') ||
+                CASE WHEN COALESCE(ior.technician_note, '') <> '' THEN ' · ' || ior.technician_note ELSE '' END AS detail,
+                0.0::float AS amount
+            FROM inventory_out_requests ior
+            LEFT JOIN "user" u ON u.id = ior.requested_by
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = ior.branch_id
+            WHERE (:filter_branch = FALSE OR ior.branch_id = :branch_id)
+              AND ior.requested_at >= :start_utc AND ior.requested_at <= :end_utc
+
+            UNION ALL
+
+            -- 6. Manual Film Inventory IN / ADJUST (excluding QR scans already captured above)
+            SELECT
+                fit.created_at AS event_ts,
+                'inventory' AS category,
+                'Film Stock ' || fit.transaction_type::text AS event_type,
+                COALESCE(u.name, 'Staff') AS actor,
+                COALESCE(rl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || fit.branch_id::text) AS branch_name,
+                COALESCE(fit.id::text, '') AS ref_id,
+                'Film Inventory' AS subject,
+                COALESCE(u.name, 'Staff') ||
+                CASE
+                    WHEN fit.transaction_type = 'IN' THEN ' added ' || ABS(COALESCE(fit.quantity, 0))::text || ' films to printer inventory'
+                    ELSE ' adjusted printer inventory by ' || COALESCE(fit.quantity, 0)::text || ' films'
+                END AS headline,
+                COALESCE(fit.reason, 'Manual inventory entry') AS detail,
+                0.0::float AS amount
+            FROM film_inventory_transactions fit
+            LEFT JOIN "user" u ON u.id = fit.handled_by
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = fit.branch_id
+            WHERE (:filter_branch = FALSE OR fit.branch_id = :branch_id)
+              AND fit.transaction_type IN ('IN', 'ADJUST')
+              AND fit.id NOT IN (SELECT film_txn_id FROM inventory_out_requests WHERE film_txn_id IS NOT NULL)
+              AND fit.created_at >= :start_utc AND fit.created_at <= :end_utc
+
+            UNION ALL
+
+            -- 7. Film Issued / Unticked to Patient
+            SELECT
+                fil.created_at AS event_ts,
+                'inventory' AS category,
+                'Film ' || COALESCE(fil.action, 'Updated') AS event_type,
+                COALESCE(u.name, 'Staff') AS actor,
+                COALESCE(rl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || fil.branch_id::text) AS branch_name,
+                COALESCE(fil.booking_id::text, '') AS ref_id,
+                COALESCE(fil.test_name, 'Test') AS subject,
+                COALESCE(u.name, 'Staff') || ' ' || LOWER(COALESCE(fil.action, 'updated')) || ' film for booking #' || fil.booking_id::text ||
+                CASE WHEN tb.patient_name IS NOT NULL THEN ' (' || tb.patient_name || ')' ELSE '' END AS headline,
+                COALESCE(fil.test_name, 'Test') AS detail,
+                0.0::float AS amount
+            FROM film_issue_logs fil
+            LEFT JOIN test_booking tb ON tb.id = fil.booking_id
+            LEFT JOIN "user" u ON u.id = fil.user_id
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = fil.branch_id
+            WHERE (:filter_branch = FALSE OR fil.branch_id = :branch_id)
+              AND fil.created_at >= :start_utc AND fil.created_at <= :end_utc
+
+            UNION ALL
+
+            -- 8. Extra / Repeat / Error Film Usage
+            SELECT
+                tfu.used_at AS event_ts,
+                'inventory' AS category,
+                tfu.usage_type::text || ' Film' AS event_type,
+                COALESCE(u.name, 'Technician') AS actor,
+                COALESCE(rl.role, 'techician') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || tfu.branch_id::text) AS branch_name,
+                COALESCE(tfu.booking_id::text, '') AS ref_id,
+                COALESCE(tb.patient_name, 'Patient') AS subject,
+                COALESCE(u.name, 'Technician') || ' logged ' || tfu.usage_type::text || ' film usage (' || COALESCE(tfu.films_used, 0)::text || ' film(s)) on booking #' || tfu.booking_id::text ||
+                CASE WHEN tb.patient_name IS NOT NULL THEN ' (' || tb.patient_name || ')' ELSE '' END AS headline,
+                COALESCE(tfu.reason, 'Film usage adjustment') AS detail,
+                0.0::float AS amount
+            FROM test_film_usage tfu
+            LEFT JOIN test_booking tb ON tb.id = tfu.booking_id
+            LEFT JOIN "user" u ON u.id = tfu.used_by
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = tfu.branch_id
+            WHERE (:filter_branch = FALSE OR tfu.branch_id = :branch_id)
+              AND tfu.usage_type <> 'Normal'
+              AND tfu.used_at >= :start_utc AND tfu.used_at <= :end_utc
+
+            UNION ALL
+
+            -- 9. Expense Recorded (excluding refund & referral-share auto-expenses which have dedicated events)
+            SELECT
+                e.created_at AS event_ts,
+                'money' AS category,
+                'Expense Recorded' AS event_type,
+                COALESCE(u.name, 'Staff') AS actor,
+                COALESCE(rl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || e.branch_id::text) AS branch_name,
+                COALESCE(e.id::text, '') AS ref_id,
+                COALESCE(eh.name, 'Expense') AS subject,
+                COALESCE(u.name, 'Staff') || ' recorded ' || COALESCE(eh.name, 'Expense') || ' of Rs. ' || TRIM(TO_CHAR(COALESCE(e.amount, 0), 'FM999,999,990')) AS headline,
+                TRIM(BOTH ' ·' FROM COALESCE('Paid to: ' || NULLIF(e.paid_to, ''), '') ||
+                CASE WHEN COALESCE(e.description, '') <> '' THEN ' · ' || e.description ELSE '' END) ||
+                ' · ' || COALESCE(e.payment_method::text, 'Cash') AS detail,
+                COALESCE(e.amount, 0)::float AS amount
+            FROM expenses e
+            LEFT JOIN expense_head eh ON eh.id = e.expense_head_id
+            LEFT JOIN "user" u ON u.id = e.created_by
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = e.branch_id
+            WHERE (:filter_branch = FALSE OR e.branch_id = :branch_id)
+              AND (e.is_deleted IS FALSE OR e.is_deleted IS NULL)
+              AND LOWER(COALESCE(eh.name, '')) NOT LIKE '%refund%'
+              AND e.id NOT IN (SELECT expense_id FROM referral_share WHERE expense_id IS NOT NULL)
+              AND e.created_at >= :start_utc AND e.created_at <= :end_utc
+
+            UNION ALL
+
+            -- 10. Referral Share Issued
+            SELECT
+                COALESCE(e.created_at, rs.paid_at AT TIME ZONE 'UTC') AS event_ts,
+                'money' AS category,
+                'Referral Share Issued' AS event_type,
+                COALESCE(eu.name, cu.name, 'Staff') AS actor,
+                COALESCE(erl.role, crl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || COALESCE(rs.branch_id, e.branch_id)::text) AS branch_name,
+                COALESCE(rs.booking_id::text, '') AS ref_id,
+                COALESCE(ref.name, 'Doctor') AS subject,
+                COALESCE(eu.name, cu.name, 'Staff') || ' issued referral share Rs. ' || TRIM(TO_CHAR(COALESCE(rs.share_amount, 0), 'FM999,999,990')) ||
+                ' to ' || COALESCE(ref.name, 'Referring Person') || ' for booking #' || rs.booking_id::text AS headline,
+                CASE WHEN tb.patient_name IS NOT NULL THEN 'Patient: ' || tb.patient_name ELSE 'Referral commission paid' END ||
+                CASE WHEN e.payment_method IS NOT NULL THEN ' · ' || e.payment_method::text ELSE '' END AS detail,
+                COALESCE(rs.share_amount, 0)::float AS amount
+            FROM referral_share rs
+            LEFT JOIN expenses e ON e.id = rs.expense_id
+            LEFT JOIN referred ref ON ref.id = rs.referred_id
+            LEFT JOIN test_booking tb ON tb.id = rs.booking_id
+            LEFT JOIN "user" eu ON eu.id = e.created_by
+            LEFT JOIN role erl ON erl.id = eu.role_id
+            LEFT JOIN "user" cu ON cu.id = rs.created_by
+            LEFT JOIN role crl ON crl.id = cu.role_id
+            LEFT JOIN branch b ON b.id = COALESCE(rs.branch_id, e.branch_id)
+            WHERE rs.is_paid IS TRUE
+              AND (:filter_branch = FALSE OR COALESCE(rs.branch_id, e.branch_id) = :branch_id)
+              AND COALESCE(e.created_at, rs.paid_at AT TIME ZONE 'UTC') >= :start_utc
+              AND COALESCE(e.created_at, rs.paid_at AT TIME ZONE 'UTC') <= :end_utc
+
+            UNION ALL
+
+            -- 11. Refund Issued
+            SELECT
+                brl.created_at AS event_ts,
+                'refund' AS category,
+                'Refund Issued' AS event_type,
+                COALESCE(iu.name, 'Staff') AS actor,
+                COALESCE(irl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || brl.branch_id::text) AS branch_name,
+                COALESCE(brl.booking_id::text, '') AS ref_id,
+                COALESCE(brl.patient_name, 'Patient') AS subject,
+                COALESCE(iu.name, 'Staff') || ' issued refund Rs. ' || TRIM(TO_CHAR(COALESCE(brl.refund_amount, 0), 'FM999,999,990')) ||
+                ' for booking #' || brl.booking_id::text || ' (' || COALESCE(brl.patient_name, 'Patient') || ')' AS headline,
+                COALESCE(brl.reason, 'Refund') ||
+                CASE WHEN COALESCE(brl.approval_source, '') <> '' THEN ' · ' || brl.approval_source ELSE '' END AS detail,
+                COALESCE(brl.refund_amount, 0)::float AS amount
+            FROM booking_refund_logs brl
+            LEFT JOIN "user" iu ON iu.id = brl.initiated_by_user_id
+            LEFT JOIN role irl ON irl.id = iu.role_id
+            LEFT JOIN branch b ON b.id = brl.branch_id
+            WHERE (:filter_branch = FALSE OR brl.branch_id = :branch_id)
+              AND brl.created_at >= :start_utc AND brl.created_at <= :end_utc
+
+            UNION ALL
+
+            -- 12. Booking Deleted
+            SELECT
+                dbl.deleted_at AS event_ts,
+                'refund' AS category,
+                'Booking Deleted' AS event_type,
+                COALESCE(du.name, dbl.deleted_by_name, 'Admin') AS actor,
+                COALESCE(drl.role, 'admin') AS actor_role,
+                COALESCE(b.branch_name, dbl.branch_name, 'Branch #' || dbl.branch_id::text) AS branch_name,
+                COALESCE(dbl.booking_id::text, '') AS ref_id,
+                COALESCE(dbl.patient_name, 'Patient') AS subject,
+                COALESCE(du.name, dbl.deleted_by_name, 'Admin') || ' permanently deleted booking #' || dbl.booking_id::text ||
+                ' (' || COALESCE(dbl.patient_name, 'Patient') || ')' AS headline,
+                COALESCE(dbl.reason, 'Deleted by Admin') AS detail,
+                COALESCE(dbl.paid_amount, 0)::float AS amount
+            FROM deleted_booking_logs dbl
+            LEFT JOIN "user" du ON du.id = dbl.deleted_by_user_id
+            LEFT JOIN role drl ON drl.id = du.role_id
+            LEFT JOIN branch b ON b.id = dbl.branch_id
+            WHERE (:filter_branch = FALSE OR dbl.branch_id = :branch_id)
+              AND dbl.deleted_at >= :start_utc AND dbl.deleted_at <= :end_utc
+
+            UNION ALL
+
+            -- 13. Case Transferred
+            SELECT
+                btl.transferred_at AS event_ts,
+                'transfer' AS category,
+                'Case Transferred' AS event_type,
+                COALESCE(u.name, 'Staff') AS actor,
+                COALESCE(rl.role, 'staff') AS actor_role,
+                COALESCE(fb.branch_name, 'Branch #' || btl.from_branch_id::text) || ' → ' || COALESCE(tb2.branch_name, 'Branch #' || btl.to_branch_id::text) AS branch_name,
+                COALESCE(btl.old_booking_id::text, '') AS ref_id,
+                COALESCE(btl.patient_name, 'Patient') AS subject,
+                COALESCE(u.name, 'Staff') || ' transferred booking #' || COALESCE(btl.old_booking_id::text, '?') ||
+                ' (' || COALESCE(btl.patient_name, 'Patient') || ') from ' ||
+                REPLACE(COALESCE(fb.branch_name, 'Branch #' || btl.from_branch_id::text), ' Branch', '') || ' to ' ||
+                REPLACE(COALESCE(tb2.branch_name, 'Branch #' || btl.to_branch_id::text), ' Branch', '') AS headline,
+                CASE WHEN COALESCE(btl.transferred_cash_held, 0) > 0
+                     THEN 'Held: Rs. ' || TRIM(TO_CHAR(btl.transferred_cash_held, 'FM999,999,990')) || ' · '
+                     ELSE '' END || COALESCE(btl.reason, 'Branch transfer') AS detail,
+                COALESCE(btl.transferred_cash_held, 0)::float AS amount
+            FROM booking_transfer_logs btl
+            LEFT JOIN "user" u ON u.id = btl.transferred_by_user_id
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch fb ON fb.id = btl.from_branch_id
+            LEFT JOIN branch tb2 ON tb2.id = btl.to_branch_id
+            WHERE (:filter_branch = FALSE OR btl.from_branch_id = :branch_id OR btl.to_branch_id = :branch_id)
+              AND btl.transferred_at >= :start_utc AND btl.transferred_at <= :end_utc
+
+            UNION ALL
+
+            -- 14. Shift Logged In
+            SELECT
+                ss.start_time AS event_ts,
+                'shift' AS category,
+                'Shift Started' AS event_type,
+                COALESCE(u.name, 'Staff') AS actor,
+                COALESCE(rl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || ss.branch_id::text) AS branch_name,
+                COALESCE(ss.id::text, '') AS ref_id,
+                COALESCE(u.name, 'Staff') AS subject,
+                COALESCE(u.name, 'Staff') || ' logged in (shift started)' AS headline,
+                'Role: ' || INITCAP(REPLACE(COALESCE(rl.role, 'staff'), 'techician', 'technician')) AS detail,
+                0.0::float AS amount
+            FROM shift_sessions ss
+            LEFT JOIN "user" u ON u.id = ss.user_id
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = ss.branch_id
+            WHERE (:filter_branch = FALSE OR ss.branch_id = :branch_id)
+              AND ss.start_time >= :start_utc AND ss.start_time <= :end_utc
+
+            UNION ALL
+
+            -- 15. Shift Logged Out
+            SELECT
+                ss.end_time AS event_ts,
+                'shift' AS category,
+                'Shift Ended' AS event_type,
+                COALESCE(u.name, 'Staff') AS actor,
+                COALESCE(rl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || ss.branch_id::text) AS branch_name,
+                COALESCE(ss.id::text, '') AS ref_id,
+                COALESCE(u.name, 'Staff') AS subject,
+                COALESCE(u.name, 'Staff') || ' logged out (shift ended)' AS headline,
+                'Role: ' || INITCAP(REPLACE(COALESCE(rl.role, 'staff'), 'techician', 'technician')) AS detail,
+                0.0::float AS amount
+            FROM shift_sessions ss
+            LEFT JOIN "user" u ON u.id = ss.user_id
+            LEFT JOIN role rl ON rl.id = u.role_id
+            LEFT JOIN branch b ON b.id = ss.branch_id
+            WHERE (:filter_branch = FALSE OR ss.branch_id = :branch_id)
+              AND ss.end_time IS NOT NULL
+              AND ss.end_time >= :start_utc AND ss.end_time <= :end_utc
+
+            UNION ALL
+
+            -- 16. Assigned to Radiologist
+            SELECT
+                drd.report_at AS event_ts,
+                'report' AS category,
+                'Assigned to Doctor' AS event_type,
+                COALESCE(au.name, 'Staff') AS actor,
+                COALESCE(arl.role, 'staff') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || COALESCE(drd.branch_id, tb.branch_id)::text) AS branch_name,
+                COALESCE(drd.booking_id, '') AS ref_id,
+                COALESCE(tb.patient_name, 'Patient') AS subject,
+                COALESCE(au.name, 'Staff') || ' assigned booking #' || COALESCE(drd.booking_id, '?') ||
+                CASE WHEN tb.patient_name IS NOT NULL THEN ' (' || tb.patient_name || ')' ELSE '' END ||
+                ' to ' || COALESCE(du.name, 'Radiologist') AS headline,
+                COALESCE(tr.test_name, 'Report') AS detail,
+                0.0::float AS amount
+            FROM doctor_reporting_details drd
+            LEFT JOIN test_booking tb ON tb.id::text = drd.booking_id
+            LEFT JOIN test_registration tr ON tr.id = drd.test_id
+            LEFT JOIN "user" au ON au.id = drd.assign_by
+            LEFT JOIN role arl ON arl.id = au.role_id
+            LEFT JOIN "user" du ON du.id::text = drd.doctor_id
+            LEFT JOIN branch b ON b.id = COALESCE(drd.branch_id, tb.branch_id)
+            WHERE (:filter_branch = FALSE OR COALESCE(drd.branch_id, tb.branch_id) = :branch_id)
+              AND (drd.is_active IS TRUE OR drd.is_active IS NULL)
+              AND drd.report_at >= :start_utc AND drd.report_at <= :end_utc
+
+            UNION ALL
+
+            -- 17. Radiologist Report Submitted
+            SELECT
+                dr.created_at AS event_ts,
+                'report' AS category,
+                'Report Submitted' AS event_type,
+                COALESCE(du.name, 'Radiologist') AS actor,
+                COALESCE(drl.role, 'doctor') AS actor_role,
+                COALESCE(b.branch_name, 'Branch #' || COALESCE(drd.branch_id, tb.branch_id)::text) AS branch_name,
+                COALESCE(dr.booking_id, '') AS ref_id,
+                COALESCE(dr.patient_name, 'Patient') AS subject,
+                COALESCE(du.name, 'Radiologist') || ' submitted report for booking #' || COALESCE(dr.booking_id, '?') ||
+                ' (' || COALESCE(dr.patient_name, 'Patient') || ')' AS headline,
+                COALESCE(tr.test_name, 'Report') ||
+                CASE WHEN COALESCE(dr.report_file_name, '') <> '' THEN ' · ' || dr.report_file_name ELSE ' · In-Portal Report' END AS detail,
+                0.0::float AS amount
+            FROM doctor_report_data dr
+            LEFT JOIN doctor_reporting_details drd ON drd.report_details_id = dr.id
+            LEFT JOIN test_booking tb ON tb.id::text = dr.booking_id
+            LEFT JOIN test_registration tr ON tr.id = dr.test_id
+            LEFT JOIN "user" du ON du.id = dr.created_by
+            LEFT JOIN role drl ON drl.id = du.role_id
+            LEFT JOIN branch b ON b.id = COALESCE(drd.branch_id, tb.branch_id)
+            WHERE (:filter_branch = FALSE OR COALESCE(drd.branch_id, tb.branch_id) = :branch_id)
+              AND dr.created_at >= :start_utc AND dr.created_at <= :end_utc
+        ) AS ev
+        ORDER BY ev.event_ts DESC NULLS LAST
+        LIMIT 800
+    """)
+
+    rows = db.session.execute(sql, {
+        "filter_branch": filter_branch,
+        "branch_id": clean_branch_id if clean_branch_id is not None else 0,
+        "start_utc": start_utc,
+        "end_utc": end_utc,
+    }).mappings().all()
+
+    events = []
+    for r in rows:
+        dt = r["event_ts"]
+        if dt is not None and dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        events.append({
+            "ts": dt.isoformat() if dt else "",
+            "time": to_local(dt, "%I:%M:%S %p") if dt else "—",
+            "category": r["category"],
+            "event_type": r["event_type"],
+            "actor": r["actor"] or "Staff",
+            "actor_role": _norm_role_label(r["actor_role"]),
+            "branch_name": (r["branch_name"] or "").replace(" Branch", "").strip(),
+            "ref_id": r["ref_id"] or "",
+            "subject": r["subject"] or "",
+            "headline": r["headline"] or "",
+            "detail": r["detail"] or "",
+            "amount": round(float(r["amount"] or 0), 2),
+        })
+    return events
+
+
 def get_spotlight_day_data(date_str=None, branch_id=None):
     """Fetch complete Day-in-Focus telemetry in a single consolidated SQL round-trip."""
     now_utc = datetime.now(timezone.utc)
@@ -1079,6 +1583,12 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
             f"Net Cash in Drawer: Rs. {net_cash:,.0f} | Net Online: Rs. {net_online:,.0f} | Combined Net: Rs. {net_total:,.0f}."
         )
 
+    activity_feed = []
+    try:
+        activity_feed = _fetch_day_activity_events(start_utc, end_utc, filter_branch, clean_branch_id)
+    except Exception as _act_err:
+        print("Spotlight activity_feed skipped:", _act_err)
+
     return {
         "meta": {
             "selected_date": target_date.strftime("%Y-%m-%d"),
@@ -1178,4 +1688,5 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
             "films": films_ledger,
             "transfers": transfers_ledger,
         },
+        "activity_feed": activity_feed,
     }

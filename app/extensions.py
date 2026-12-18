@@ -1,6 +1,6 @@
 import hmac
 import secrets
-from flask import abort, jsonify, request, session
+from flask import abort, flash, jsonify, redirect, request, session, url_for
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from app.security_audit import log_security_event
@@ -43,7 +43,25 @@ class CSRFProtect:
                 )
                 if is_api:
                     return jsonify({"error": "csrf_failed", "message": "Invalid or missing CSRF token."}), 400
+                if request.path in ("/login", "/"):
+                    session["_csrf_token"] = secrets.token_hex(32)
+                    flash("Your login page expired — please click Sign In again.", "warning")
+                    return redirect(url_for("main.login"))
                 abort(400, description="Invalid or missing CSRF token.")
+
+        @app.after_request
+        def _sync_csrf_cookie(response):
+            tok = session.get("_csrf_token")
+            if tok:
+                response.set_cookie(
+                    "tmc_csrf_token",
+                    tok,
+                    httponly=False,
+                    samesite="Lax",
+                    secure=bool(app.config.get("SESSION_COOKIE_SECURE", False)),
+                    path="/",
+                )
+            return response
 
 
 # Initialize extension instances (but not bind to app yet)

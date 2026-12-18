@@ -1,9 +1,10 @@
 import os
 import logging
-from flask import redirect, render_template, request, jsonify, session, url_for
+from flask import Response, redirect, render_template, request, jsonify, session, url_for
+from sqlalchemy.exc import OperationalError
 from . import reports_bp
 from app.blueprints.reports import services as report_services
-from app.decorators import login_required
+from app.decorators import login_required, require_authenticated_blueprint
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from app.models.user import User
@@ -16,6 +17,22 @@ from app.utils.email import send_email_async, build_assignment_email
 from app.extensions import db
 
 logger = logging.getLogger(__name__)
+
+reports_bp.before_request(require_authenticated_blueprint)
+
+
+def _staff_report_due_blocked(report_data):
+    """Server-side safeguard: Staff cannot view/download a report while patient dues remain."""
+    if session.get("user_role") != "staff" or not isinstance(report_data, dict):
+        return False
+    booking_id = report_data.get("booking_id")
+    if not booking_id:
+        return False
+    try:
+        bk = TestBooking.query.get(int(booking_id))
+        return bool(bk and float(bk.due_amount or 0) > 0.009)
+    except Exception:
+        return False
 
 @reports_bp.route('/view/test-report')
 @login_required
@@ -236,13 +253,26 @@ def assign_bookings():
                 "error": "Appointments cannot be assigned to a doctor. Please convert to a normal booking first."
             }), 400
 
-        # Pass the list of objects to the service
-        result_count, newly_assigned_pairs = report_services.assign_bookings_to_doctor(
-            bookings_payload=valid_payload,
-            doctor_id=doctor_id,
-            assigned_by=user_id,
-            branch_id=branch_id
-        )
+        # Pass the list of objects to the service (retry once on transient Neon SSL EOF drop)
+        last_op_err = None
+        for attempt in range(2):
+            try:
+                result_count, newly_assigned_pairs = report_services.assign_bookings_to_doctor(
+                    bookings_payload=valid_payload,
+                    doctor_id=doctor_id,
+                    assigned_by=user_id,
+                    branch_id=branch_id
+                )
+                last_op_err = None
+                break
+            except OperationalError as oe:
+                last_op_err = oe
+                db.session.rollback()
+                db.engine.dispose()
+                if attempt == 0:
+                    continue
+        if last_op_err is not None:
+            return jsonify({"error": "Database connection dropped briefly. Please click Assign Now again."}), 503
 
         # Trigger asynchronous Gmail notification if any new tests were assigned
         if result_count > 0 and newly_assigned_pairs:
@@ -438,14 +468,34 @@ def get_report_data(report_id):
 #         return jsonify({"error": str(e)}), 400
     
 @reports_bp.route("/view-patient-report/<int:report_id>", methods=["GET"])
+@login_required
 def view_patient_report(report_id):
     try:
         result = report_services.get_doctor_report_by_id(report_id)
-        print("Patient Report Result:", result)
+        if _staff_report_due_blocked(result):
+            return render_template("error.html", message="Cannot print or view report. Please clear patient dues first."), 403
         return render_template("view_patient_report.html", report=result)
     except Exception as e:
         print(f"Error in view_patient_report: {str(e)}")
         return render_template("error.html", message="An error occurred while loading the report.")
+
+
+@reports_bp.route("/download-patient-report-docx/<int:report_id>", methods=["GET"])
+@login_required
+def download_patient_report_docx(report_id):
+    try:
+        report_data = report_services.get_doctor_report_by_id(report_id)
+        if _staff_report_due_blocked(report_data):
+            return jsonify({"error": "Cannot download report. Please clear patient dues first."}), 403
+        docx_bytes, filename = report_services.build_patient_report_docx(report_id)
+        return Response(
+            docx_bytes,
+            mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except Exception as e:
+        status = getattr(e, "code", 400) if isinstance(getattr(e, "code", None), int) else 400
+        return jsonify({"error": getattr(e, "description", str(e))}), status
     
 
 @reports_bp.route("/assigned-reports", methods=["GET"])
@@ -546,10 +596,16 @@ def save_report():
     try:
         data = request.get_json() # Back to JSON, no request.files!
         user_id = session.get("user_id")
-        
-        result = report_services.save_doctor_report(data, user_id)
-        return jsonify(result), 200
-        
+        for attempt in range(2):
+            try:
+                result = report_services.save_doctor_report(data, user_id)
+                return jsonify(result), 200
+            except OperationalError as oe:
+                db.session.rollback()
+                db.engine.dispose()
+                if attempt == 0:
+                    continue
+                raise oe
     except Exception as e:
         print(f"Error in save_report: {str(e)}")
         return jsonify({"error": str(e)}), 400
@@ -682,8 +738,6 @@ def view_shift_closing_sheet():
 def view_day_closing_sticker():
     branch_id = session.get("branch_id")
     date_str = request.args.get("date")
-    shift_ids_str = request.args.get("shift_ids")
-    user_id = request.args.get("user_id")
 
     if not date_str:
         today = datetime.now()
@@ -692,8 +746,10 @@ def view_day_closing_sticker():
     data = report_services.build_closing_sheet_data(
         branch_id=branch_id,
         date_str=date_str,
-        shift_ids_str=shift_ids_str,
-        user_id=user_id,
+        shift_ids_str=None,
+        user_id=None,
         sheet_type="sticker"
     )
-    return render_template("STICKER_Day_End.html", d=data, num=report_services.format_closing_number)
+    from app.utils.sticker_settings import get_sticker_size_settings
+    sticker_cfg = get_sticker_size_settings()["day_closing"]
+    return render_template("STICKER_Day_End.html", d=data, num=report_services.format_closing_number, sticker_cfg=sticker_cfg)

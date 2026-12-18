@@ -79,8 +79,20 @@
         if (emailEl) emailEl.value = '';
         if (passEl) passEl.value = '';
       }
+      function syncCsrfFromCookie() {
+        var m = document.cookie.match(/(?:^|; )tmc_csrf_token=([^;]*)/);
+        var tok = m ? decodeURIComponent(m[1]) : '';
+        var inp = document.querySelector('input[name="csrf_token"]');
+        if (tok && inp) inp.value = tok;
+      }
       clearLoginFields();
-      window.addEventListener('pageshow', clearLoginFields);
+      syncCsrfFromCookie();
+      window.addEventListener('pageshow', function () {
+        clearLoginFields();
+        syncCsrfFromCookie();
+      });
+      var formEl = document.querySelector('form.form');
+      if (formEl) formEl.addEventListener('submit', syncCsrfFromCookie);
     })();
   </script>
 </body>

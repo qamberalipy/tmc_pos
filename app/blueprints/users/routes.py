@@ -3,7 +3,7 @@ from . import users_bp
 from sqlalchemy import func
 from app.blueprints.users import services as users_services
 from app.models.shift import ShiftSession
-from app.decorators import login_required
+from app.decorators import login_required, role_required, require_authenticated_blueprint
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from app.models.branch import Branch
@@ -11,8 +11,12 @@ from app.models.user import User
 from werkzeug.security import check_password_hash
 
 
+users_bp.before_request(require_authenticated_blueprint)
+
+
 @users_bp.route('/view')
 @login_required
+@role_required('admin')
 def view_user():
     try:
         return render_template('users.html')
@@ -55,6 +59,7 @@ def update_signature():
     return jsonify(response_data), status_code
 
 @users_bp.route("/user", methods=["POST"])
+@role_required('admin')
 def create_user():
     data = request.get_json() or {}
     result, status = users_services.create_user(data)
@@ -62,6 +67,7 @@ def create_user():
 
 # Update User
 @users_bp.route("/user/<int:user_id>", methods=["PUT"])
+@role_required('admin')
 def update_user(user_id):
     data = request.get_json() or {}
     result, status = users_services.update_user(user_id, data)
@@ -69,6 +75,7 @@ def update_user(user_id):
 
 # Get All Users
 @users_bp.route("/user", methods=["GET"])
+@role_required('admin')
 def get_all_users():
     result, status = users_services.get_all_users()
     return jsonify(result), status
@@ -81,11 +88,14 @@ def get_all_staff_users(branch_id):
 # Get User by ID
 @users_bp.route("/user/<int:user_id>", methods=["GET"])
 def get_user_by_id(user_id):
+    if session.get("user_role") != "admin" and session.get("user_id") != user_id:
+        return jsonify({"error": "forbidden", "message": "Unauthorized"}), 403
     result, status = users_services.get_user_by_id(user_id)
     return jsonify(result), status
 
 # Activate / Deactivate User
 @users_bp.route("/user/<int:user_id>/status", methods=["PATCH"])
+@role_required('admin')
 def toggle_user_status(user_id):
     data = request.get_json() or {}
     if "is_active" not in data:

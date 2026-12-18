@@ -629,15 +629,31 @@ def get_dashboard_summary(branch_id):
     today_expense_ratio_pct = round((todays_exp_f / todays_col_f) * 100.0, 1) if todays_col_f > 0 else 0.0
     avg_ticket_today = round(todays_col_f / todays_bookings, 2) if todays_bookings > 0 else 0.0
 
-    # All pending approval requests across Refunds, Inventory, and Settlements (top 3 for card preview, all_items for Quick Action modal)
+    # All pending approval & review requests across all 6 queues (top 3 for card preview, all_items for Quick Action dropdown)
     preview_items = []
     all_pending_items = []
+    pending_discounts = 0
+    pending_overtime = 0
+    pending_doctor_msgs = 0
     try:
-        from app.models.test_booking import RefundApprovalRequest, InterBranchSettlement
+        from app.models.test_booking import (
+            RefundApprovalRequest,
+            InterBranchSettlement,
+            DiscountReviewRequest,
+            DoctorMessageApproval,
+        )
         from app.models.inventory import InventoryOutRequest
+        from app.models.payroll import EmployeeOvertimeLog, Employee
         from app.models.branch import Branch
 
         br_map = {b.id: b.branch_name for b in Branch.query.all()}
+
+        pending_discounts = DiscountReviewRequest.query.filter_by(status="Pending").count()
+        pending_overtime = EmployeeOvertimeLog.query.filter(
+            EmployeeOvertimeLog.approval_status == "PENDING",
+            EmployeeOvertimeLog.is_deleted == False,
+        ).count()
+        pending_doctor_msgs = DoctorMessageApproval.query.filter_by(status="Pending").count()
 
         for r in (
             RefundApprovalRequest.query.filter_by(status="Pending")
@@ -692,6 +708,63 @@ def get_dashboard_summary(branch_id):
                 "time": to_local(st.created_at, "%d %b, %I:%M %p") if st.created_at else "",
             })
 
+        for dr in (
+            DiscountReviewRequest.query.filter_by(status="Pending")
+            .order_by(DiscountReviewRequest.created_at.desc())
+            .limit(50)
+            .all()
+        ):
+            br_short = (br_map.get(dr.branch_id) or f"Br {dr.branch_id}").replace(" Branch", "").replace(" BRANCH", "")
+            all_pending_items.append({
+                "id": dr.id,
+                "type": "Discount",
+                "label": f"#{dr.booking_id} {dr.patient_name or 'Patient'}",
+                "detail": f"{br_short} • Disc Rs. {float(dr.actual_discount_amount or 0):,.0f} (Max Rs. {float(dr.max_allowed_discount or 0):,.0f})",
+                "meta": f"+Rs. {float(dr.excess_discount_amount or 0):,.0f} excess",
+                "ts": dr.created_at.isoformat() if dr.created_at else "",
+                "time": to_local(dr.created_at, "%d %b, %I:%M %p") if dr.created_at else "",
+            })
+
+        for ot, emp_nm in (
+            db.session.query(EmployeeOvertimeLog, Employee.name)
+            .outerjoin(Employee, Employee.id == EmployeeOvertimeLog.employee_id)
+            .filter(
+                EmployeeOvertimeLog.approval_status == "PENDING",
+                EmployeeOvertimeLog.is_deleted == False,
+            )
+            .order_by(EmployeeOvertimeLog.created_at.desc())
+            .limit(50)
+            .all()
+        ):
+            br_short = (br_map.get(ot.branch_id) or f"Br {ot.branch_id}").replace(" Branch", "").replace(" BRANCH", "")
+            mode_lbl = "Cash Paid" if ot.payout_mode == "CASH_EXPENSE" else "Payroll"
+            all_pending_items.append({
+                "id": ot.id,
+                "type": "Overtime",
+                "label": f"{emp_nm or 'Employee'} ({mode_lbl})",
+                "detail": f"{br_short} • {(ot.reason or 'Overtime review')[:85]}",
+                "meta": f"Rs. {float(ot.amount or 0):,.0f}",
+                "ts": ot.created_at.isoformat() if ot.created_at else "",
+                "time": to_local(ot.created_at, "%d %b, %I:%M %p") if ot.created_at else "",
+            })
+
+        for dm in (
+            DoctorMessageApproval.query.filter_by(status="Pending")
+            .order_by(DoctorMessageApproval.created_at.desc())
+            .limit(50)
+            .all()
+        ):
+            br_short = (br_map.get(dm.branch_id) or f"Br {dm.branch_id}").replace(" Branch", "").replace(" BRANCH", "")
+            all_pending_items.append({
+                "id": dm.id,
+                "type": "WhatsApp",
+                "label": f"Dr. {dm.doctor_name or 'Doctor'} • #{dm.booking_id}",
+                "detail": f"{br_short} • {dm.patient_name or 'Patient'} ({dm.trigger_type or 'New Booking'})",
+                "meta": dm.doctor_phone or dm.normalized_phone or "",
+                "ts": dm.created_at.isoformat() if dm.created_at else "",
+                "time": to_local(dm.created_at, "%d %b, %I:%M %p") if dm.created_at else "",
+            })
+
         all_pending_items.sort(key=lambda x: x.get("ts") or "", reverse=True)
         preview_items = all_pending_items[:3]
     except Exception as _prev_err:
@@ -730,7 +803,10 @@ def get_dashboard_summary(branch_id):
             "refund_requests": pending_refunds,
             "inventory_out": pending_inventory,
             "settlements": pending_settlements,
-            "total": pending_refunds + pending_inventory + pending_settlements,
+            "discount_reviews": pending_discounts,
+            "overtime_reviews": pending_overtime,
+            "doctor_messages": pending_doctor_msgs,
+            "total": pending_refunds + pending_inventory + pending_settlements + pending_discounts + pending_overtime + pending_doctor_msgs,
             "items": preview_items,
             "all_items": all_pending_items,
         },
@@ -752,25 +828,31 @@ def get_dashboard_summary(branch_id):
 
 
 def get_global_pending_approvals_count():
-    """Single-query count of all pending approvals across ALL branches (for Admin top masthead)."""
+    """Single-query count of all pending approvals & reviews across ALL branches (for Admin top masthead)."""
     from sqlalchemy import text
     row = db.session.execute(text("""
         SELECT
             (SELECT COUNT(*) FROM refund_approval_requests WHERE status = 'Pending') AS refund_requests,
             (SELECT COUNT(*) FROM inventory_out_requests WHERE status = 'Pending') AS inventory_out,
             (SELECT COUNT(*) FROM inter_branch_settlements WHERE status = 'Pending') AS settlements,
-            (SELECT COUNT(*) FROM employee_overtime_logs WHERE approval_status = 'PENDING' AND is_deleted = FALSE) AS overtime_reviews
+            (SELECT COUNT(*) FROM discount_review_requests WHERE status = 'Pending') AS discount_reviews,
+            (SELECT COUNT(*) FROM employee_overtime_logs WHERE approval_status = 'PENDING' AND is_deleted = FALSE) AS overtime_reviews,
+            (SELECT COUNT(*) FROM doctor_message_approvals WHERE status = 'Pending') AS doctor_messages
     """)).mappings().first()
     r = int(row["refund_requests"] or 0)
     i = int(row["inventory_out"] or 0)
     s = int(row["settlements"] or 0)
+    d = int(row["discount_reviews"] or 0)
     o = int(row["overtime_reviews"] or 0)
+    m = int(row["doctor_messages"] or 0)
     return {
         "refund_requests": r,
         "inventory_out": i,
         "settlements": s,
+        "discount_reviews": d,
         "overtime_reviews": o,
-        "total": r + i + s + o,
+        "doctor_messages": m,
+        "total": r + i + s + d + o + m,
     }
 
 
@@ -921,6 +1003,257 @@ def get_staff_shifts_log_service(date_str=None, branch_id=None, scope="branch"):
         },
         "shifts": shifts,
         "staff_totals": staff_totals,
+    }
+
+
+def get_tech_queue_stats_service(date_str=None, branch_id=None, scope="branch"):
+    """
+    Returns technician performance, 14-day trend, and per-patient waiting-time
+    analytics for a lab day (08:00 AM -> 04:00 AM+1 Asia/Karachi).
+    """
+    from zoneinfo import ZoneInfo
+    from collections import defaultdict
+    from sqlalchemy import text, or_
+    from app.models.test_booking import TestBooking
+    from app.models.test_booking_details import TestBookingDetails
+    from app.models.test_registration import Test_registration
+    from app.models.user import User
+    from app.models.branch import Branch
+
+    now_utc = datetime.now(timezone.utc)
+    local_tz = ZoneInfo("Asia/Karachi")
+    now_local = now_utc.astimezone(local_tz)
+    lab_today = (now_local - timedelta(days=1)).date() if now_local.hour < 8 else now_local.date()
+
+    if date_str:
+        try:
+            target_date = datetime.strptime(str(date_str).strip(), "%Y-%m-%d").date()
+        except ValueError:
+            target_date = lab_today
+    else:
+        target_date = lab_today
+
+    is_today = (target_date == lab_today)
+    start_utc = datetime(target_date.year, target_date.month, target_date.day, 8, 0, 0, tzinfo=local_tz).astimezone(timezone.utc)
+    end_utc = start_utc + timedelta(hours=20)
+
+    filter_branch = (scope != "all" and branch_id is not None)
+    clean_bid = int(branch_id) if branch_id is not None else 0
+
+    q = (
+        db.session.query(
+            TestBooking,
+            Branch.branch_name.label("branch_name"),
+            User.name.label("tech_name"),
+        )
+        .outerjoin(Branch, Branch.id == TestBooking.branch_id)
+        .outerjoin(User, User.id == TestBooking.tech_done_by)
+        .filter(
+            TestBooking.create_at >= start_utc,
+            TestBooking.create_at <= end_utc,
+            or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out == None),
+            or_(TestBooking.is_appointment == False, TestBooking.is_appointment == None),
+        )
+    )
+    if filter_branch:
+        q = q.filter(TestBooking.branch_id == clean_bid)
+
+    rows = q.order_by(TestBooking.create_at.desc()).all()
+
+    bids = [bk.id for bk, _, _ in rows]
+    tests_map = defaultdict(list)
+    if bids:
+        t_rows = (
+            db.session.query(TestBookingDetails.booking_id, Test_registration.test_name)
+            .join(Test_registration, Test_registration.id == TestBookingDetails.test_id)
+            .filter(TestBookingDetails.booking_id.in_(bids))
+            .all()
+        )
+        for bid, tname in t_rows:
+            if tname:
+                tests_map[bid].append(tname)
+
+    def _fmt_wait(sec):
+        if sec is None:
+            return "—"
+        s = max(0, int(round(sec)))
+        mins = s // 60
+        if mins < 1:
+            return "<1m"
+        hrs, rem_m = divmod(mins, 60)
+        if hrs > 0:
+            return f"{hrs}h {rem_m:02d}m"
+        return f"{mins}m"
+
+    def _wait_level(sec):
+        if sec is None:
+            return "muted"
+        mins = sec / 60.0
+        if mins <= 20:
+            return "ok"
+        if mins <= 45:
+            return "warn"
+        return "high"
+
+    patients = []
+    tech_buckets = {}
+    attended_waits = []
+    all_waits = []
+
+    for bk, br_name, tech_nm in rows:
+        is_attended = (getattr(bk, "tech_work_status", "") in ("Done", "Attended"))
+        anchor = getattr(bk, "queued_at", None) or bk.create_at
+        if anchor and anchor.tzinfo is None:
+            anchor = anchor.replace(tzinfo=timezone.utc)
+        done_dt = getattr(bk, "tech_done_at", None)
+        if done_dt and done_dt.tzinfo is None:
+            done_dt = done_dt.replace(tzinfo=timezone.utc)
+
+        wait_sec = None
+        if is_attended and done_dt and anchor:
+            wait_sec = max(0.0, (done_dt - anchor).total_seconds())
+            attended_waits.append(wait_sec)
+            all_waits.append(wait_sec)
+        elif not is_attended and is_today and anchor:
+            wait_sec = max(0.0, (now_utc - anchor).total_seconds())
+            all_waits.append(wait_sec)
+
+        b_short = (br_name or f"Branch #{bk.branch_id}").replace(" Branch", "").strip()
+        t_list = tests_map.get(bk.id, [])
+        patients.append({
+            "booking_id": bk.display_id,
+            "raw_booking_id": bk.id,
+            "mr_no": bk.mr_no or "—",
+            "patient_name": bk.patient_name or "Patient",
+            "branch_name": b_short,
+            "tests": ", ".join(t_list) if t_list else "Diagnostic Test",
+            "status": "Attended" if is_attended else "Waiting",
+            "queued_at": to_local(anchor, "%I:%M %p").lstrip("0") if anchor else "—",
+            "attended_at": to_local(done_dt, "%I:%M %p").lstrip("0") if (is_attended and done_dt) else None,
+            "tech_name": tech_nm or ("Technician" if is_attended else "—"),
+            "wait_sec": int(wait_sec) if wait_sec is not None else None,
+            "wait_mins": round(wait_sec / 60.0, 1) if wait_sec is not None else None,
+            "wait_label": _fmt_wait(wait_sec),
+            "wait_level": _wait_level(wait_sec),
+        })
+
+        if is_attended:
+            t_key = (bk.tech_done_by or 0, tech_nm or "Technician", b_short)
+            tb = tech_buckets.setdefault(t_key, {
+                "tech_name": tech_nm or "Technician",
+                "branch_name": b_short,
+                "attended_count": 0,
+                "waits": [],
+                "timestamps": [],
+            })
+            tb["attended_count"] += 1
+            if wait_sec is not None:
+                tb["waits"].append(wait_sec)
+            if done_dt:
+                tb["timestamps"].append(done_dt)
+
+    total_cases = len(patients)
+    attended_count = sum(1 for p in patients if p["status"] == "Attended")
+    waiting_count = total_cases - attended_count
+
+    by_technician = []
+    for tb in tech_buckets.values():
+        w_list = tb["waits"]
+        ts_list = sorted(tb["timestamps"])
+        avg_s = (sum(w_list) / len(w_list)) if w_list else None
+        by_technician.append({
+            "tech_name": tb["tech_name"],
+            "branch_name": tb["branch_name"],
+            "attended_count": tb["attended_count"],
+            "share_pct": round((tb["attended_count"] / attended_count) * 100.0, 1) if attended_count > 0 else 0.0,
+            "avg_wait_mins": round(avg_s / 60.0, 1) if avg_s is not None else None,
+            "avg_wait_label": _fmt_wait(avg_s),
+            "min_wait_label": _fmt_wait(min(w_list)) if w_list else "—",
+            "max_wait_label": _fmt_wait(max(w_list)) if w_list else "—",
+            "first_time": to_local(ts_list[0], "%I:%M %p").lstrip("0") if ts_list else "—",
+            "last_time": to_local(ts_list[-1], "%I:%M %p").lstrip("0") if ts_list else "—",
+        })
+    by_technician.sort(key=lambda x: (-x["attended_count"], x["tech_name"]))
+
+    # Sort patients: Waiting (longest wait first), then Attended (most recent first)
+    waiting_pts = sorted([p for p in patients if p["status"] == "Waiting"], key=lambda p: -(p["wait_sec"] or 0))
+    attended_pts = [p for p in patients if p["status"] == "Attended"]
+    patients_sorted = waiting_pts + attended_pts
+
+    avg_wait_sec = (sum(attended_waits) / len(attended_waits)) if attended_waits else ((sum(all_waits) / len(all_waits)) if all_waits else None)
+    max_wait_sec = max(all_waits) if all_waits else None
+
+    # 14-day trend ending on target_date
+    trend_start_date = target_date - timedelta(days=13)
+    trend_start_utc = datetime(trend_start_date.year, trend_start_date.month, trend_start_date.day, 8, 0, 0, tzinfo=local_tz).astimezone(timezone.utc)
+    trend_rows = db.session.execute(text("""
+        WITH days AS (
+            SELECT generate_series(CAST(:d_start AS DATE), CAST(:d_end AS DATE), INTERVAL '1 day')::date AS ld
+        ),
+        agg AS (
+            SELECT
+                ((tb.create_at AT TIME ZONE 'Asia/Karachi') - INTERVAL '8 hours')::date AS ld,
+                COUNT(*) FILTER (WHERE COALESCE(tb.tech_work_status, '') IN ('Done', 'Attended')) AS attended,
+                COUNT(*) FILTER (WHERE COALESCE(tb.tech_work_status, '') NOT IN ('Done', 'Attended')) AS waiting,
+                AVG(
+                    EXTRACT(EPOCH FROM (tb.tech_done_at - COALESCE(tb.queued_at, tb.create_at))) / 60.0
+                ) FILTER (
+                    WHERE COALESCE(tb.tech_work_status, '') IN ('Done', 'Attended')
+                      AND tb.tech_done_at IS NOT NULL
+                      AND tb.tech_done_at >= COALESCE(tb.queued_at, tb.create_at)
+                ) AS avg_wait_mins
+            FROM test_booking tb
+            WHERE tb.create_at >= :t_start AND tb.create_at <= :t_end
+              AND (tb.is_transferred_out IS FALSE OR tb.is_transferred_out IS NULL)
+              AND (tb.is_appointment IS FALSE OR tb.is_appointment IS NULL)
+              AND (:filter_branch = FALSE OR tb.branch_id = :bid)
+            GROUP BY 1
+        )
+        SELECT
+            d.ld,
+            COALESCE(a.attended, 0) AS attended,
+            COALESCE(a.waiting, 0) AS waiting,
+            ROUND(COALESCE(a.avg_wait_mins, 0)::numeric, 1)::float AS avg_wait_mins
+        FROM days d
+        LEFT JOIN agg a ON a.ld = d.ld
+        ORDER BY d.ld ASC
+    """), {
+        "d_start": trend_start_date.strftime("%Y-%m-%d"),
+        "d_end": target_date.strftime("%Y-%m-%d"),
+        "t_start": trend_start_utc,
+        "t_end": end_utc,
+        "filter_branch": filter_branch,
+        "bid": clean_bid,
+    }).mappings().all()
+
+    trend_14d = [
+        {
+            "date": r["ld"].strftime("%Y-%m-%d"),
+            "label": r["ld"].strftime("%d %b"),
+            "attended": int(r["attended"] or 0),
+            "waiting": int(r["waiting"] or 0),
+            "avg_wait_mins": float(r["avg_wait_mins"] or 0),
+        }
+        for r in trend_rows
+    ]
+
+    return {
+        "selected_date": target_date.strftime("%Y-%m-%d"),
+        "selected_date_label": target_date.strftime("%d %b %Y"),
+        "today_date": lab_today.strftime("%Y-%m-%d"),
+        "is_today": is_today,
+        "scope": "all" if not filter_branch else "branch",
+        "summary": {
+            "total": total_cases,
+            "attended": attended_count,
+            "waiting": waiting_count,
+            "avg_wait_mins": round(avg_wait_sec / 60.0, 1) if avg_wait_sec is not None else None,
+            "avg_wait_label": _fmt_wait(avg_wait_sec),
+            "max_wait_label": _fmt_wait(max_wait_sec),
+        },
+        "by_technician": by_technician,
+        "trend_14d": trend_14d,
+        "patients": patients_sorted,
     }
 
 
@@ -1750,7 +2083,8 @@ def get_admin_refund_approvals(branch_id=None, from_date=None, to_date=None, sea
                 "refund_amount": amt,
                 "tests_summary": r.tests_summary or "—",
                 "reason": r.reason or "—",
-                "approved_by": app_nm or "Admin",
+                "approval_source": r.approval_source or "On-site PIN",
+                "approved_by": "Pending Admin Review" if r.approval_source == "Pending Admin Review" else (f"{app_nm or 'Admin'} (Flagged)" if r.approval_source == "Admin Flagged" else (app_nm or "Admin")),
                 "initiated_by": init_nm or "Staff",
                 "datetime": to_local(r.created_at, "%d-%m-%Y %I:%M:%S %p") if r.created_at else "—"
             }
@@ -1826,7 +2160,8 @@ def get_refund_approval_requests(status_filter="Pending", branch_id=None, search
                 "reviewed_by": rev_nm,
                 "reviewed_at": to_local(r.reviewed_at, "%d-%m-%Y %I:%M:%S %p") if r.reviewed_at else None,
                 "admin_note": r.admin_note,
-                "processed_refund_log_id": r.processed_refund_log_id
+                "processed_refund_log_id": r.processed_refund_log_id,
+                "already_refunded": bool(r.processed_refund_log_id)
             })
 
         counts = {
@@ -1878,6 +2213,25 @@ def approve_refund_request(request_id, admin_user_id, admin_note=""):
         admin_user = User.query.get(admin_user_id)
         if not admin_user:
             return {"error": "Authorizing Admin account not found."}, 401
+
+        if req.processed_refund_log_id:
+            from app.models.test_booking import BookingRefundLog
+            rlog = BookingRefundLog.query.get(req.processed_refund_log_id)
+            if rlog:
+                rlog.approved_by_user_id = admin_user.id
+                rlog.approval_source = "Admin Reviewed"
+                db.session.add(rlog)
+            req.status = "Approved"
+            req.reviewed_by = admin_user.id
+            req.reviewed_at = datetime.now(timezone.utc)
+            req.admin_note = (admin_note or "").strip() or "Reviewed & approved by Admin"
+            db.session.add(req)
+            db.session.commit()
+            return {
+                "message": f"Refund REQ-{req.id} (Booking #{req.booking_id}) reviewed and approved.",
+                "refund_amount": float(req.refund_amount or 0),
+                "refund_log_id": req.processed_refund_log_id
+            }, 200
 
         raw_reason = (req.reason or "").strip()
         if "[refund method: online]" in raw_reason.lower():
@@ -1935,6 +2289,19 @@ def reject_refund_request(request_id, admin_user_id, admin_note=""):
         req.status = "Rejected"
         req.reviewed_by = admin_user_id
         req.reviewed_at = datetime.now(timezone.utc)
+
+        if req.processed_refund_log_id:
+            from app.models.test_booking import BookingRefundLog
+            rlog = BookingRefundLog.query.get(req.processed_refund_log_id)
+            if rlog:
+                rlog.approved_by_user_id = admin_user_id
+                rlog.approval_source = "Admin Flagged"
+                db.session.add(rlog)
+            req.admin_note = (admin_note or "").strip() or "Flagged by Admin during post-refund review"
+            db.session.add(req)
+            db.session.commit()
+            return {"message": f"Refund REQ-{req.id} (Booking #{req.booking_id}) flagged by Admin for follow-up."}, 200
+
         req.admin_note = (admin_note or "").strip() or "Rejected by Admin"
         db.session.add(req)
         db.session.commit()
@@ -1964,24 +2331,40 @@ def _dm_siblings(row):
 
 def _dm_bundle_text(rows):
     """One combined thank-you message for all of a doctor's patients in a day."""
+    from app.utils.whatsapp import get_whatsapp_template_settings, render_referral_whatsapp_message
+    import re
+
+    cfg = get_whatsapp_template_settings()
     doc = rows[0].doctor_name or "Doctor"
-    if not doc.lower().startswith("dr"):
-        doc = f"Dr. {doc}"
-    lines = [f"Dear {doc},", "",
-             f"Thank you for referring {len(rows)} patients to *TMC Diagnostic Center* today:", ""]
+    if not bool(cfg.get("include_case_info")):
+        return render_referral_whatsapp_message(doctor_name=doc, settings=cfg)
+
+    d_disp = doc.strip() if doc else "Doctor"
+    if not d_disp.lower().startswith("dr.") and not d_disp.lower().startswith("dr "):
+        d_disp = f"Dr. {d_disp}"
+
+    base_txt = str(cfg.get("template_body") or "")
+    base_txt = base_txt.replace("{doctor_name}", d_disp).replace("{brand_name}", "TMC Diagnostic Center").replace("{branch_name}", "TMC Diagnostic Center").strip()
+    case_lines = [f"*Cases Referred ({len(rows)}):*"]
     for i, r in enumerate(rows, 1):
-        lines.append(f"{i}. {r.patient_name or 'Patient'} (MR: {r.mr_no or '-'}) - {r.tests_summary or 'Diagnostic Scan'}")
-    lines += ["", "We are committed to providing the highest quality diagnostic care."]
-    return "\n".join(lines)
+        case_lines.append(f"{i}. {r.patient_name or 'Patient'} (MR: {r.mr_no or '-'}) - {r.tests_summary or 'Diagnostic Scan'}")
+    case_block = "\n".join(case_lines)
+
+    signoff_match = re.search(r"\n\n(?=Warm regards,|Regards,|Best regards,)", base_txt, re.IGNORECASE)
+    if signoff_match:
+        idx = signoff_match.start()
+        return base_txt[:idx] + "\n\n" + case_block + base_txt[idx:]
+    return base_txt + "\n\n" + case_block
 
 
-def get_doctor_message_approvals(status_filter="Pending", branch_id=None, search_query=None):
+def get_doctor_message_approvals(status_filter="Pending", branch_id=None, search_query=None, date_filter="all"):
     """Returns queued/reviewed referring-doctor WhatsApp thank-you messages for Admin approval."""
     try:
         from app.models.test_booking import DoctorMessageApproval
         from app.models.branch import Branch
         from app.models.user import User
         from sqlalchemy.orm import aliased
+        from zoneinfo import ZoneInfo
 
         branch_map = {
             br.id: (br.branch_name or f"Branch #{br.id}").replace(" Branch", "").strip()
@@ -2001,6 +2384,14 @@ def get_doctor_message_approvals(status_filter="Pending", branch_id=None, search
         )
         if branch_id and str(branch_id).isdigit():
             q = q.filter(DoctorMessageApproval.branch_id == int(branch_id))
+
+        if str(date_filter or "").strip().lower() == "today":
+            local_tz = ZoneInfo("Asia/Karachi")
+            now_local = datetime.now(timezone.utc).astimezone(local_tz)
+            lab_today = (now_local - timedelta(days=1)).date() if now_local.hour < 8 else now_local.date()
+            start_utc = datetime(lab_today.year, lab_today.month, lab_today.day, 8, 0, 0, tzinfo=local_tz).astimezone(timezone.utc)
+            end_utc = start_utc + timedelta(hours=20)
+            q = q.filter(DoctorMessageApproval.created_at >= start_utc, DoctorMessageApproval.created_at <= end_utc)
 
         rows = q.order_by(DoctorMessageApproval.created_at.desc()).limit(300).all()
         from app.models.test_booking import TestBooking
@@ -2076,6 +2467,52 @@ def get_doctor_message_approvals(status_filter="Pending", branch_id=None, search
         return {"items": filtered, "counts": counts}, 200
     except Exception as e:
         print("Error in get_doctor_message_approvals:", e)
+        return {"error": str(e)}, 500
+
+
+def update_doctor_whatsapp_template(template_body, include_case_info, admin_user_id, apply_to_pending=True):
+    """Save default WhatsApp template + case-info setting, optionally refreshing Pending messages."""
+    try:
+        from app.utils.whatsapp import save_whatsapp_template_settings, render_referral_whatsapp_message
+        from app.models.test_booking import DoctorMessageApproval
+        from app.models.branch import Branch
+
+        saved = save_whatsapp_template_settings(
+            template_body=template_body,
+            include_case_info=bool(include_case_info),
+            user_id=admin_user_id,
+        )
+
+        updated_pending = 0
+        if apply_to_pending:
+            br_map = {b.id: b.branch_name for b in Branch.query.all()}
+            pending_rows = DoctorMessageApproval.query.filter_by(status="Pending").all()
+            for row in pending_rows:
+                b_name = br_map.get(row.branch_id, "TMC Diagnostic Center")
+                b_date = to_local(row.created_at, "%d %b %Y") if row.created_at else ""
+                row.message_text = render_referral_whatsapp_message(
+                    doctor_name=row.doctor_name or "Doctor",
+                    patient_name=row.patient_name or "Patient",
+                    mr_no=row.mr_no or "—",
+                    branch_name=b_name,
+                    test_names=row.tests_summary or "Diagnostic Scan",
+                    booking_date=b_date,
+                    settings=saved,
+                )
+                db.session.add(row)
+                updated_pending += 1
+            db.session.commit()
+
+        saved["updated_pending"] = updated_pending
+        saved["message"] = (
+            f"Default WhatsApp template saved! Updated {updated_pending} pending message(s)."
+            if apply_to_pending
+            else "Default WhatsApp template saved for future messages."
+        )
+        return saved, 200
+    except Exception as e:
+        db.session.rollback()
+        print("Error in update_doctor_whatsapp_template:", e)
         return {"error": str(e)}, 500
 
 

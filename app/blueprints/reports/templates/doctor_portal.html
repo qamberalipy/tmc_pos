@@ -14,6 +14,22 @@
     background: #0f766e; color: #fff; border: 1px solid #0f766e;
   }
   .btn-action.zip:hover { background: #115e59; }
+  .dp-rich-editor {
+    font-family: 'Arial MT', Arial, Helvetica, sans-serif;
+    font-size: 9.8pt;
+    line-height: 1.32;
+    white-space: normal;
+    background: #fff;
+  }
+  .dp-rich-editor p, .dp-rich-editor div { margin: 0 0 2px 0; }
+  .dp-rich-editor h1, .dp-rich-editor h2, .dp-rich-editor h3, .dp-rich-editor h4 {
+    margin: 12px 0 2px 0;
+    font-size: 9.8pt;
+    font-weight: 700;
+    text-decoration: underline;
+  }
+  .dp-rich-editor table { width: 100%; border-collapse: collapse; margin: 4px 0 8px 0; border: none; }
+  .dp-rich-editor td, .dp-rich-editor th { border: 1px solid #000; padding: 4px 8px; }
 
   /* STATS STRIP */
   .stats-strip { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -294,21 +310,6 @@
   </div>
 
   <!-- STATS STRIP (CURRENT MONTH) -->
-  <div class="stats-strip">
-    <div class="stat-card pending">
-      <div class="stat-label">Pending Cases ([[ monthLabel ]])</div>
-      <div class="stat-value">[[ monthPendingCount ]]</div>
-    </div>
-    <div class="stat-card reported">
-      <div class="stat-label">Reported Cases ([[ monthLabel ]])</div>
-      <div class="stat-value">[[ monthReportedCount ]]</div>
-    </div>
-    <div class="stat-card total">
-      <div class="stat-label">Total Assigned ([[ monthLabel ]])</div>
-      <div class="stat-value">[[ monthTotalCount ]]</div>
-    </div>
-  </div>
-
   <!-- CONTROLS BAR -->
   <div class="controls-bar">
     <div class="controls-row">
@@ -526,99 +527,179 @@
       <!-- Tab content -->
       <div class="dp-modal-body">
 
-        <!-- PENDING REPORT TAB -->
-        <template v-if="modalTab === 'report' && activeCaseType === 'pending'">
-          <div v-if="uploadState === 'idle'">
-            <div class="drag-drop-zone"
-              @click="triggerFileInput"
-              @dragover.prevent="isDragging=true"
-              @dragleave="isDragging=false"
-              @drop.prevent="onFileDrop"
-              :class="{dragover: isDragging}">
-              <i class="bi bi-file-earmark-arrow-up mb-2 d-block"></i>
-              <h5 class="fw-bold mb-1">Drag &amp; Drop Report Document</h5>
-              <p class="text-muted small mb-0">PDF or Word file, max 15 MB</p>
-              <input type="file" ref="fileInputRef" class="d-none" accept=".pdf,.doc,.docx" @change="onFileChange" />
-            </div>
-          </div>
-          <div v-if="uploadState === 'uploading'" class="text-center py-4">
-            <div class="spinner-ring mx-auto mb-3"></div>
-            <div class="fw-bold">[[ uploadFileName ]]</div>
-            <div class="text-muted small mt-1">[[ uploadStatusText ]]</div>
-            <div class="dp-progress-wrap mt-2">
-              <div class="dp-progress-bar" :style="{width: uploadProgress + '%'}"></div>
-            </div>
-          </div>
-          <div v-if="uploadState === 'done'">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="badge bg-success"><i class="bi bi-check-circle"></i> Document Ready</span>
-              <button class="btn btn-sm btn-outline-secondary" @click="resetUpload">
-                <i class="bi bi-arrow-repeat"></i> Replace
-              </button>
-            </div>
-            <iframe class="preview-iframe" :src="previewSrc" v-if="previewSrc"></iframe>
-          </div>
-        </template>
-
-        <!-- REPORTED REPORT TAB -->
-        <template v-if="modalTab === 'report' && activeCaseType === 'reported'">
+        <!-- REPORT TAB (Pending OR Reported: 2 Clean Modes — Paste/Type Report OR Upload File) -->
+        <template v-if="modalTab === 'report'">
           <div v-if="reportLoading" class="text-center py-5">
             <div class="spinner-ring mx-auto"></div>
             <div class="text-muted mt-2 small">Loading report...</div>
           </div>
-          <div v-else-if="existingReportUrl">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="badge bg-success px-3 py-2"><i class="bi bi-check-circle"></i> Report On File</span>
-              <button class="btn btn-sm btn-outline-primary" @click="showReplaceZone=!showReplaceZone">
-                <i class="bi bi-cloud-arrow-up"></i> Update Report
-              </button>
-            </div>
-            <div v-if="showReplaceZone">
-              <div v-if="uploadState === 'idle'" class="drag-drop-zone mb-3"
-                @click="triggerFileInput"
-                @dragover.prevent="isDragging=true"
-                @dragleave="isDragging=false"
-                @drop.prevent="onFileDrop"
-                :class="{dragover: isDragging}">
-                <i class="bi bi-cloud-upload mb-2 d-block"></i>
-                <h6 class="fw-bold mb-1">Upload Replacement Document</h6>
-                <p class="text-muted small mb-0">PDF or Word, max 15 MB</p>
-                <input type="file" ref="fileInputRef" class="d-none" accept=".pdf,.doc,.docx" @change="onFileChange" />
+
+          <div v-else>
+            <!-- Mode Switcher -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <div class="seg-control">
+                <button type="button" class="seg-btn" :class="{active: reportInputMode === 'rich_text'}"
+                  @click="switchReportInputMode('rich_text')">
+                  <i class="bi bi-pencil-square me-1"></i>Paste / Type Report
+                </button>
+                <button type="button" class="seg-btn" :class="{active: reportInputMode === 'file'}"
+                  @click="switchReportInputMode('file')">
+                  <i class="bi bi-file-earmark-arrow-up me-1"></i>Upload File
+                </button>
               </div>
-              <div v-if="uploadState === 'uploading'" class="text-center py-3">
-                <div class="spinner-ring mx-auto mb-2"></div>
-                <div class="text-muted small">[[ uploadStatusText ]]</div>
-                <div class="dp-progress-wrap mt-2">
-                  <div class="dp-progress-bar" :style="{width: uploadProgress+'%'}"></div>
+              <a v-if="activeCaseType === 'reported' && activeCase.report_details_id && !existingReportUrl"
+                :href="'/reports/view-patient-report/' + activeCase.report_details_id" target="_blank"
+                class="btn btn-sm btn-outline-primary fw-semibold">
+                <i class="bi bi-printer me-1"></i>Preview / Print A4 PDF
+              </a>
+            </div>
+
+            <!-- MODE 1: IN-PORTAL PASTE / TYPE RICH-TEXT EDITOR -->
+            <div v-show="reportInputMode === 'rich_text'">
+              <!-- Pre-formatted Patient Header Preview -->
+              <div v-if="showAutoHeader" class="p-2 px-3 mb-2 rounded border bg-light small" style="font-size:.77rem;">
+                <div class="row g-1">
+                  <div class="col-md-6"><strong>I.D #:</strong> [[ activeCase.display_booking_id || activeCase.booking_id ]]</div>
+                  <div class="col-md-6"><strong>Exam Date:</strong> [[ activeCaseScanDate || '-' ]]</div>
+                  <div class="col-md-6"><strong>Patient:</strong> [[ activeCase.patient_name ]]</div>
+                  <div class="col-md-6"><strong>Age / Sex:</strong> [[ activeCase.age || '-' ]] Y / [[ (activeCase.gender || '-').toUpperCase() ]]</div>
+                  <div class="col-md-6"><strong>Exam:</strong> <span class="text-primary fw-bold">[[ activeCaseTestName ]]</span></div>
+                  <div class="col-md-6"><strong>Ref By:</strong> [[ activeCase.referred_by || 'Self' ]]</div>
                 </div>
               </div>
+
+              <!-- Disclaimer Toggle + Auto Header Toggle + Formatting Toolbar -->
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 p-2 rounded border" style="background:#f8fafc;">
+                <div class="d-flex flex-wrap gap-1">
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Bold" @mousedown.prevent="execFormat('bold')"><b>B</b></button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Italic" @mousedown.prevent="execFormat('italic')"><i>I</i></button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Underline" @mousedown.prevent="execFormat('underline')"><u>U</u></button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Bullet List" @mousedown.prevent="execFormat('insertUnorderedList')"><i class="bi bi-list-ul"></i></button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Numbered List" @mousedown.prevent="execFormat('insertOrderedList')"><i class="bi bi-list-ol"></i></button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Remove formatting / highlights" @mousedown.prevent="execFormat('removeFormat')"><i class="bi bi-eraser"></i></button>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                  <label class="form-check form-check-inline mb-0 small d-flex align-items-center gap-1" style="cursor:pointer;"
+                    title="Turn OFF if you are pasting the entire report including Patient ID, Name &amp; Title from Word.">
+                    <input class="form-check-input mt-0" type="checkbox" v-model="showAutoHeader">
+                    <span>Auto Patient Header</span>
+                  </label>
+                  <label class="form-check form-check-inline mb-0 small d-flex align-items-center gap-1" style="cursor:pointer;">
+                    <input class="form-check-input mt-0" type="checkbox" v-model="showScreeningDisclaimer">
+                    <span>Screening Disclaimer Box</span>
+                  </label>
+                  <label class="form-check form-check-inline mb-0 small d-flex align-items-center gap-1" style="cursor:pointer;"
+                    title="Turn OFF if your pasted report already includes your signature at the bottom.">
+                    <input class="form-check-input mt-0" type="checkbox" v-model="showSignature">
+                    <span>Include Signature</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Editable Paste / Type Box -->
+              <div ref="richEditorRef" contenteditable="true"
+                class="form-control p-3 dp-rich-editor"
+                style="min-height:260px; max-height:380px; overflow-y:auto;"
+                placeholder="Paste (Ctrl+V) from Word or type findings here..."
+                @input="onRichInput"
+                @paste="onRichPaste"></div>
+              <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+                <span>Tip: Copy directly from Word (<code>Ctrl+C</code>) and paste (<code>Ctrl+V</code>) above &mdash; bold, underline, lists &amp; tables are kept, yellow highlights are cleaned.</span>
+                <span v-if="showSignature" class="text-nowrap ms-2"><strong>Signed:</strong> {{ (session_doctor_signature or {}).get('name') or session.get('user_name') or 'Radiologist' }}</span>
+              </div>
             </div>
-            <iframe class="preview-iframe" :src="previewSrc || existingReportUrl"></iframe>
-          </div>
-          <div v-else class="text-center py-5 text-muted">
-            <i class="bi bi-file-earmark-text" style="font-size:2.5rem;opacity:.4;"></i>
-            <p class="mt-2">No document on file yet.</p>
-            <div class="drag-drop-zone mt-3"
-              @click="triggerFileInput"
-              @dragover.prevent="isDragging=true"
-              @dragleave="isDragging=false"
-              @drop.prevent="onFileDrop"
-              :class="{dragover:isDragging}">
-              <i class="bi bi-cloud-arrow-up mb-1 d-block"></i>
-              <p class="small mb-0">Drag &amp; Drop or click to browse</p>
-              <input type="file" ref="fileInputRef" class="d-none" accept=".pdf,.doc,.docx" @change="onFileChange" />
+
+            <!-- MODE 2: SINGLE FILE UPLOAD (Existing R2 Flow Preserved) -->
+            <div v-show="reportInputMode === 'file'">
+              <template v-if="activeCaseType === 'pending'">
+                <div v-if="uploadState === 'idle'">
+                  <div class="drag-drop-zone"
+                    @click="triggerFileInput"
+                    @dragover.prevent="isDragging=true"
+                    @dragleave="isDragging=false"
+                    @drop.prevent="onFileDrop"
+                    :class="{dragover: isDragging}">
+                    <i class="bi bi-file-earmark-arrow-up mb-2 d-block"></i>
+                    <h5 class="fw-bold mb-1">Drag &amp; Drop Report Document</h5>
+                    <p class="text-muted small mb-0">PDF or Word file, max 15 MB</p>
+                    <input type="file" ref="fileInputRef" class="d-none" accept=".pdf,.doc,.docx" @change="onFileChange" />
+                  </div>
+                </div>
+                <div v-if="uploadState === 'uploading'" class="text-center py-4">
+                  <div class="spinner-ring mx-auto mb-3"></div>
+                  <div class="fw-bold">[[ uploadFileName ]]</div>
+                  <div class="text-muted small mt-1">[[ uploadStatusText ]]</div>
+                  <div class="dp-progress-wrap mt-2">
+                    <div class="dp-progress-bar" :style="{width: uploadProgress + '%'}"></div>
+                  </div>
+                </div>
+                <div v-if="uploadState === 'done'">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge bg-success"><i class="bi bi-check-circle"></i> Document Ready</span>
+                    <button class="btn btn-sm btn-outline-secondary" @click="resetUpload">
+                      <i class="bi bi-arrow-repeat"></i> Replace
+                    </button>
+                  </div>
+                  <iframe class="preview-iframe" :src="previewSrc" v-if="previewSrc"></iframe>
+                </div>
+              </template>
+
+              <template v-else>
+                <div v-if="existingReportUrl">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge bg-success px-3 py-2"><i class="bi bi-check-circle"></i> Report On File</span>
+                    <button class="btn btn-sm btn-outline-primary" @click="showReplaceZone=!showReplaceZone">
+                      <i class="bi bi-cloud-arrow-up"></i> Update Report File
+                    </button>
+                  </div>
+                  <div v-if="showReplaceZone">
+                    <div v-if="uploadState === 'idle'" class="drag-drop-zone mb-3"
+                      @click="triggerFileInput"
+                      @dragover.prevent="isDragging=true"
+                      @dragleave="isDragging=false"
+                      @drop.prevent="onFileDrop"
+                      :class="{dragover: isDragging}">
+                      <i class="bi bi-cloud-upload mb-2 d-block"></i>
+                      <h6 class="fw-bold mb-1">Upload Replacement Document</h6>
+                      <p class="text-muted small mb-0">PDF or Word, max 15 MB</p>
+                      <input type="file" ref="fileInputRef" class="d-none" accept=".pdf,.doc,.docx" @change="onFileChange" />
+                    </div>
+                    <div v-if="uploadState === 'uploading'" class="text-center py-3">
+                      <div class="spinner-ring mx-auto mb-2"></div>
+                      <div class="text-muted small">[[ uploadStatusText ]]</div>
+                      <div class="dp-progress-wrap mt-2">
+                        <div class="dp-progress-bar" :style="{width: uploadProgress+'%'}"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <iframe class="preview-iframe" :src="previewSrc || existingReportUrl"></iframe>
+                </div>
+                <div v-else class="text-center py-4 text-muted">
+                  <p class="small mb-2">This report is currently saved as in-portal text. Upload a PDF/Word file below to replace it with a file.</p>
+                  <div class="drag-drop-zone mt-2"
+                    @click="triggerFileInput"
+                    @dragover.prevent="isDragging=true"
+                    @dragleave="isDragging=false"
+                    @drop.prevent="onFileDrop"
+                    :class="{dragover:isDragging}">
+                    <i class="bi bi-cloud-arrow-up mb-1 d-block"></i>
+                    <p class="small mb-0">Drag &amp; Drop or click to browse</p>
+                    <input type="file" ref="fileInputRef" class="d-none" accept=".pdf,.doc,.docx" @change="onFileChange" />
+                  </div>
+                </div>
+              </template>
             </div>
           </div>
         </template>
 
-        <!-- COMMENTS TAB (read-only) -->
+        <!-- COMMENTS TAB -->
         <template v-if="modalTab === 'comments'">
           <div v-if="chatLoading" class="text-center py-5">
             <div class="spinner-ring mx-auto"></div>
             <div class="text-muted mt-2 small">Loading notes...</div>
           </div>
           <div v-else>
-            <div class="chat-area" v-if="chatMessages.length > 0">
+            <div class="chat-area" ref="chatAreaRef" v-if="chatMessages.length > 0">
               <div class="chat-msg" v-for="(msg, idx) in chatMessages" :key="idx">
                 <div class="chat-avatar">[[ msg.user_name ? msg.user_name[0].toUpperCase() : '?' ]]</div>
                 <div class="chat-bubble">
@@ -628,7 +709,10 @@
                   </div>
                   <div class="chat-text" v-html="(msg.message || '').replace(/\n/g, '<br>')"></div>
                   <div class="media-grid" v-if="msg.media && msg.media.length">
-                    <a v-for="att in msg.media" :href="att.url" target="_blank"
+                    <a v-for="att in msg.media"
+                      :href="(att.type && att.type.includes('image')) ? att.url : buildDownloadUrl(att.url, att.name)"
+                      :target="(att.type && att.type.includes('image')) ? '_blank' : '_self'"
+                      :title="att.name || 'Download file'"
                       class="media-tile" :class="att.type && att.type.includes('image') ? '' : 'doc'">
                       <img v-if="att.type && att.type.includes('image')" :src="att.url" />
                       <template v-else>
@@ -640,9 +724,29 @@
                 </div>
               </div>
             </div>
-            <div v-else class="empty-state" style="padding:30px 0;">
+            <div v-else class="empty-state" style="padding:24px 0;">
               <i class="bi bi-chat-left" style="font-size:2rem;"></i>
-              <p>No technician notes for this booking.</p>
+              <p>No notes yet for this booking.</p>
+            </div>
+
+            <!-- Radiologist Comment Composer -->
+            <div class="mt-3 pt-3 border-top">
+              <label class="form-label fw-bold small text-dark mb-1">
+                <i class="bi bi-chat-square-text me-1 text-primary"></i>Add Doctor Comment / Note to Docket
+              </label>
+              <div class="d-flex gap-2 align-items-end">
+                <textarea v-model="newCommentText" rows="2" class="form-control form-control-sm"
+                  placeholder="Write a comment or instruction for technician / reception... (Ctrl+Enter to send)"
+                  @keydown.ctrl.enter.prevent="submitDoctorComment"
+                  :disabled="commentSubmitting"></textarea>
+                <button type="button" class="btn-action primary flex-shrink-0"
+                  style="height:46px; padding:0 16px;"
+                  :disabled="commentSubmitting || !newCommentText.trim()"
+                  @click="submitDoctorComment">
+                  <i class="bi" :class="commentSubmitting ? 'bi-hourglass-split' : 'bi-send-fill'"></i>
+                  [[ commentSubmitting ? 'Sending...' : 'Send' ]]
+                </button>
+              </div>
             </div>
           </div>
         </template>
@@ -663,12 +767,12 @@
             @click="closeModal">Close</button>
           <button class="btn-submit"
             v-if="activeCaseType === 'pending' && modalTab === 'report'"
-            :disabled="uploadState !== 'done'"
+            :disabled="reportInputMode === 'rich_text' ? !richHasText : uploadState !== 'done'"
             @click="submitReport">
             <i class="bi bi-save"></i> Submit Report
           </button>
           <button class="btn-submit"
-            v-if="activeCaseType === 'reported' && modalTab === 'report' && uploadState === 'done'"
+            v-if="activeCaseType === 'reported' && modalTab === 'report' && (reportInputMode === 'rich_text' ? richHasText : uploadState === 'done')"
             @click="updateReport">
             <i class="bi bi-save"></i> Save Changes
           </button>
@@ -726,8 +830,16 @@
         showReplaceZone: false,
         chatMessages: [],
         chatLoading: false,
+        newCommentText: '',
+        commentSubmitting: false,
         copiedHeader: false,
         copiedField: '',
+        reportInputMode: 'rich_text',
+        richHtmlContent: '',
+        richHasText: false,
+        showAutoHeader: true,
+        showScreeningDisclaimer: false,
+        showSignature: true,
       };
     },
 
@@ -896,6 +1008,20 @@
         this.reportLoading     = false;
         this.showReplaceZone   = false;
         this.chatMessages      = [];
+        this.newCommentText    = '';
+        this.commentSubmitting = false;
+        this.reportInputMode   = 'rich_text';
+        this.richHtmlContent   = '';
+        this.richHasText       = false;
+        this.showAutoHeader    = true;
+        this.showSignature     = true;
+        const tName = caseType === 'pending'
+          ? (caseItem.test_name || '')
+          : ((caseItem.tests && caseItem.tests.test_name) || '');
+        this.showScreeningDisclaimer = tName.toLowerCase().includes('screening');
+        this.$nextTick(() => {
+          if (this.$refs.richEditorRef) this.$refs.richEditorRef.innerHTML = '';
+        });
         if (initialTab === 'report' && caseType === 'reported')
           this.loadExistingReport(caseItem.report_details_id);
         if (initialTab === 'comments')
@@ -923,9 +1049,116 @@
           if (d.report_file_url) {
             this.existingReportUrl = d.report_file_url;
             this.previewSrc = this.buildPreviewSrc(d.report_file_url, d.report_file_name);
+            this.reportInputMode = 'file';
+          } else {
+            this.reportInputMode = 'rich_text';
+            const flags = String(d.scanning_protocols || '').split(',');
+            this.showScreeningDisclaimer = flags.includes('screening_disclaimer');
+            this.showAutoHeader = !flags.includes('no_auto_header');
+            this.showSignature = !flags.includes('no_signature');
+            const htmlBody = d.findings || '';
+            this.richHtmlContent = htmlBody;
+            this.$nextTick(() => {
+              if (this.$refs.richEditorRef) {
+                this.$refs.richEditorRef.innerHTML = htmlBody;
+                this.onRichInput();
+              }
+            });
           }
         } catch(e) { console.error(e); }
         finally { this.reportLoading = false; }
+      },
+      switchReportInputMode(mode) {
+        this.reportInputMode = mode;
+        if (mode === 'rich_text') {
+          this.$nextTick(() => {
+            if (this.$refs.richEditorRef && !this.$refs.richEditorRef.innerHTML && this.richHtmlContent) {
+              this.$refs.richEditorRef.innerHTML = this.richHtmlContent;
+            }
+            this.onRichInput();
+          });
+        }
+      },
+      execFormat(cmd) {
+        document.execCommand(cmd, false, null);
+        this.onRichInput();
+      },
+      onRichInput() {
+        const el = this.$refs.richEditorRef;
+        if (!el) return;
+        this.richHtmlContent = el.innerHTML;
+        this.richHasText = (el.innerText || '').trim().length > 0;
+      },
+      onRichPaste(e) {
+        const cd = e.clipboardData || window.clipboardData;
+        if (!cd) return;
+        const html = cd.getData('text/html');
+        if (html) {
+          e.preventDefault();
+          const tmp = document.createElement('div');
+          tmp.innerHTML = html.replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '');
+          tmp.querySelectorAll('script,style,meta,link,xml').forEach(n => n.remove());
+          tmp.querySelectorAll('o\\:p').forEach(n => {
+            while (n.firstChild) n.parentNode.insertBefore(n.firstChild, n);
+            n.remove();
+          });
+          // Collapse Word HTML source newlines & indentation into clean single spaces
+          const walker = document.createTreeWalker(tmp, NodeFilter.SHOW_TEXT, null);
+          let txtNode;
+          while ((txtNode = walker.nextNode())) {
+            txtNode.nodeValue = txtNode.nodeValue.replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ');
+          }
+          tmp.querySelectorAll('*').forEach(el => {
+            const st = el.style;
+            const keepAlign = st && st.textAlign ? `text-align:${st.textAlign};` : '';
+            const keepBold = st && st.fontWeight ? `font-weight:${st.fontWeight};` : '';
+            const keepItalic = st && st.fontStyle ? `font-style:${st.fontStyle};` : '';
+            const keepDeco = st && st.textDecoration ? `text-decoration:${st.textDecoration};` : '';
+            for (const a of Array.from(el.attributes)) {
+              if (!['colspan', 'rowspan'].includes(a.name.toLowerCase())) {
+                el.removeAttribute(a.name);
+              }
+            }
+            const kept = keepAlign + keepBold + keepItalic + keepDeco;
+            if (kept) el.setAttribute('style', kept);
+          });
+          // Collapse consecutive blank paragraphs, remove blank lines right after headings, and strip trailing blanks
+          let prevWasBlank = true;
+          let prevWasHeading = false;
+          const children = Array.from(tmp.children);
+          children.forEach(el => {
+            const tag = el.tagName;
+            if (tag === 'P' || tag === 'DIV' || /^H[1-4]$/.test(tag)) {
+              const txt = el.textContent.replace(/\u00a0/g, ' ').trim();
+              const isBlank = !el.querySelector('table,img,ul,ol') && txt === '';
+              if (isBlank) {
+                if (prevWasBlank || prevWasHeading) {
+                  el.remove();
+                } else {
+                  el.innerHTML = '<br>';
+                  prevWasBlank = true;
+                }
+              } else {
+                prevWasBlank = false;
+                prevWasHeading = txt.length <= 60 && txt.endsWith(':');
+              }
+            } else {
+              prevWasBlank = false;
+              prevWasHeading = false;
+            }
+          });
+          // Trim trailing blank paragraphs
+          while (tmp.lastElementChild) {
+            const last = tmp.lastElementChild;
+            if ((last.tagName === 'P' || last.tagName === 'DIV') && !last.querySelector('table,img,ul,ol') && last.textContent.replace(/\u00a0/g, ' ').trim() === '') {
+              last.remove();
+            } else {
+              break;
+            }
+          }
+          document.execCommand('insertHTML', false, tmp.innerHTML);
+          this.onRichInput();
+        }
       },
       buildPreviewSrc(url, name) {
         const lower = (url + (name||'')).toLowerCase();
@@ -1004,15 +1237,34 @@
 
       // ── SUBMIT (Pending) ─────────────────────────────────────────
       async submitReport() {
-        if (!this.finalUploadedUrl || !this.activeCase || !this.selectedFile) return;
         const c = this.activeCase;
-        const payload = {
-          booking_id: c.booking_id, doctor_id: this.doctorId,
-          patient_name: c.patient_name||'Unknown', gender: c.gender||'Unknown', age: c.age||0,
-          test_id: c.test_id, report_file_url: this.finalUploadedUrl,
-          report_file_name: this.selectedFile.name, file_mime_type: this.selectedFile.type,
-          file_size_bytes: this.selectedFile.size
-        };
+        if (!c) return;
+        let payload;
+        if (this.reportInputMode === 'rich_text') {
+          this.onRichInput();
+          if (!this.richHasText) return;
+          payload = {
+            booking_id: c.booking_id, doctor_id: this.doctorId,
+            patient_name: c.patient_name||'Unknown', gender: c.gender||'Unknown', age: c.age||0,
+            referred_doctor: c.referred_by || '',
+            test_id: c.test_id,
+            report_mode: 'rich_text',
+            report_html: this.richHtmlContent,
+            show_auto_header: Boolean(this.showAutoHeader),
+            show_screening_disclaimer: Boolean(this.showScreeningDisclaimer),
+            show_signature: Boolean(this.showSignature)
+          };
+        } else {
+          if (!this.finalUploadedUrl || !this.selectedFile) return;
+          payload = {
+            booking_id: c.booking_id, doctor_id: this.doctorId,
+            patient_name: c.patient_name||'Unknown', gender: c.gender||'Unknown', age: c.age||0,
+            referred_doctor: c.referred_by || '',
+            test_id: c.test_id, report_file_url: this.finalUploadedUrl,
+            report_file_name: this.selectedFile.name, file_mime_type: this.selectedFile.type,
+            file_size_bytes: this.selectedFile.size
+          };
+        }
         try {
           this.globalLoading = true;
           await axios.post('/reports/api/save-report', payload);
@@ -1025,12 +1277,26 @@
 
       // ── UPDATE (Reported) ────────────────────────────────────────
       async updateReport() {
-        if (!this.finalUploadedUrl || !this.activeCase || !this.selectedFile) return;
-        const reportId = this.activeCase.report_details_id;
-        const payload  = {
-          report_file_url: this.finalUploadedUrl, report_file_name: this.selectedFile.name,
-          file_mime_type: this.selectedFile.type, file_size_bytes: this.selectedFile.size
-        };
+        const reportId = this.activeCase && this.activeCase.report_details_id;
+        if (!reportId) return;
+        let payload;
+        if (this.reportInputMode === 'rich_text') {
+          this.onRichInput();
+          if (!this.richHasText) return;
+          payload = {
+            report_mode: 'rich_text',
+            report_html: this.richHtmlContent,
+            show_auto_header: Boolean(this.showAutoHeader),
+            show_screening_disclaimer: Boolean(this.showScreeningDisclaimer),
+            show_signature: Boolean(this.showSignature)
+          };
+        } else {
+          if (!this.finalUploadedUrl || !this.selectedFile) return;
+          payload = {
+            report_file_url: this.finalUploadedUrl, report_file_name: this.selectedFile.name,
+            file_mime_type: this.selectedFile.type, file_size_bytes: this.selectedFile.size
+          };
+        }
         try {
           this.globalLoading = true;
           await axios.put('/reports/api/update-report/' + reportId, payload);
@@ -1060,14 +1326,41 @@
         } finally { this.globalLoading = false; }
       },
 
-      // ── CHAT (read-only) ─────────────────────────────────────────
+      // ── CHAT & COMMENTS ──────────────────────────────────────────
+      buildDownloadUrl(url, name) {
+        if (!url) return '#';
+        return '/uploads/api/file/download?url=' + encodeURIComponent(url) + (name ? '&filename=' + encodeURIComponent(name) : '');
+      },
       async loadChat(bookingId) {
         this.chatLoading = true; this.chatMessages = [];
         try {
           const res = await axios.get('/booking/api/v1/bookings/' + bookingId + '/chat');
           this.chatMessages = res.data.messages || [];
+          this.$nextTick(() => {
+            const area = this.$refs.chatAreaRef;
+            if (area) area.scrollTop = area.scrollHeight;
+          });
         } catch(e) { console.error(e); }
         finally { this.chatLoading = false; }
+      },
+      async submitDoctorComment() {
+        const text = (this.newCommentText || '').trim();
+        if (!text || !this.activeCase || !this.activeCase.booking_id || this.commentSubmitting) return;
+        this.commentSubmitting = true;
+        try {
+          await axios.post('/booking/api/v1/bookings/' + this.activeCase.booking_id + '/chat', {
+            message: text,
+            media: [],
+            mark_done: false
+          });
+          this.newCommentText = '';
+          this.activeCase.technician_comments = true;
+          await this.loadChat(this.activeCase.booking_id);
+        } catch (err) {
+          Swal.fire('Error', err.response?.data?.error || 'Failed to post comment.', 'error');
+        } finally {
+          this.commentSubmitting = false;
+        }
       },
 
       countInCurrentLabMonth(list, dateFn) {
@@ -1092,9 +1385,8 @@
         zips.forEach((z, idx) => {
           setTimeout(() => {
             const a = document.createElement('a');
-            a.href = z.url;
+            a.href = this.buildDownloadUrl(z.url, z.name || `scan_${idx + 1}.zip`);
             a.download = z.name || `scan_${idx + 1}.zip`;
-            a.target = '_blank';
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -1136,9 +1428,8 @@
         }
         const target = zips[0];
         const a = document.createElement('a');
-        a.href = target.url;
+        a.href = this.buildDownloadUrl(target.url, target.name || 'scan.zip');
         a.download = target.name || 'scan.zip';
-        a.target = '_blank';
         document.body.appendChild(a);
         a.click();
         a.remove();

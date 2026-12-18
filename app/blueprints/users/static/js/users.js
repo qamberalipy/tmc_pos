@@ -97,9 +97,14 @@ function getAllUsers() {
                     </label>
                 `;
                 let editBtn = `
-                    <button class="border btn edit-user" data-id="${user.id}">
-                        <i class="bi-pencil-fill text-success"></i>
-                    </button>
+                    <div class="d-inline-flex gap-1">
+                        <button class="border btn edit-user" data-id="${user.id}" title="Edit User">
+                            <i class="bi-pencil-fill text-success"></i>
+                        </button>
+                        <button class="border btn force-logout-user" data-id="${user.id}" data-name="${String(user.name || '').replace(/"/g, '&quot;')}" title="Force Logout &amp; 10m Lock">
+                            <i class="bi bi-box-arrow-right text-danger"></i>
+                        </button>
+                    </div>
                 `;
                 dtable.row.add([
                     `U#${user.id}`,
@@ -321,5 +326,31 @@ if (typeof axios !== 'undefined') {
         return Promise.reject(err);
     });
 }
+
+$(document).on('click', '.force-logout-user', function () {
+    const userId = $(this).data('id');
+    const userName = $(this).data('name') || 'this user';
+    Swal.fire({
+        title: `Force Logout ${userName}?`,
+        text: 'This immediately ends their session and active shift, and blocks them from logging in for 10 minutes so you can deactivate their ID.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        confirmButtonText: 'Yes, Force Logout (10m Lock)',
+        showLoaderOnConfirm: true,
+        preConfirm: () => {
+            return axios.post(`${baseUrl}/admin/api/users/${userId}/force-logout`, {})
+                .then(res => res.data)
+                .catch(err => {
+                    Swal.showValidationMessage(err.response?.data?.error || err.message || 'Failed to force logout user.');
+                });
+        },
+        allowOutsideClick: () => !Swal.isLoading()
+    }).then(result => {
+        if (result.isConfirmed && result.value) {
+            showToastMessage('success', result.value.message || 'User force-logged out for 10 minutes.');
+        }
+    });
+});
 
 
