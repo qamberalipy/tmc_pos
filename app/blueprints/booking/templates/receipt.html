@@ -10,13 +10,14 @@
 *{box-sizing:border-box}
 @media print{
   .no-print{display:none!important}
+  html,body{margin:0!important;padding:0!important;background:#fff!important}
   body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .receipt{height:140mm;overflow:hidden}
+  .receipt{height:148mm;width:210mm;margin:0!important;box-shadow:none!important;background:#fff!important;overflow:hidden}
 }
-body{margin:0;background:#f2f2f2;font-family:'Segoe UI',Arial,sans-serif;font-size:11px;
-  display:flex;justify-content:center;padding:8px;color:#1c1c1c}
+body{margin:0;background:#fff;font-family:'Segoe UI',Arial,sans-serif;font-size:11px;
+  display:flex;justify-content:center;padding:0;color:#1c1c1c}
 .receipt{width:210mm;height:140mm;box-sizing:border-box;padding:5mm 10mm;background:#fff;
-  display:flex;flex-direction:column;box-shadow:0 2px 6px rgba(0,0,0,.12);line-height:1.25;
+  display:flex;flex-direction:column;box-shadow:none;line-height:1.25;
   position:relative;page-break-inside:avoid}
 
 /* space reserved for pre-printed letterhead — locked, never shrinks */
