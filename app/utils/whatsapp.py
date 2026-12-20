@@ -30,6 +30,148 @@ logger = logging.getLogger(__name__)
 DEFAULT_TIMEOUT = (5, 10)  # (connect timeout: 5s, read timeout: 10s)
 BRAND_NAME = "TMC Diagnostic Center"
 
+DEFAULT_REFERRAL_TEMPLATE = (
+    "Dear {doctor_name},\n\n"
+    "Thank you for referring your patient to *TMC Diagnostic Center*.\n\n"
+    "We are committed to providing the highest quality diagnostic care.\n\n"
+    "Please contact us at 0308-2112767 for any sort of issues.\n\n"
+    "Warm regards,\n"
+    "TMC Diagnostic Center"
+)
+_SETTINGS_TABLE_READY = False
+
+
+def _ensure_settings_table():
+    global _SETTINGS_TABLE_READY
+    if _SETTINGS_TABLE_READY:
+        return
+    from sqlalchemy import text
+    from app.extensions import db
+    db.session.execute(text("""
+        CREATE TABLE IF NOT EXISTS whatsapp_template_settings (
+            id INTEGER PRIMARY KEY DEFAULT 1,
+            template_body TEXT NOT NULL,
+            include_case_info BOOLEAN NOT NULL DEFAULT FALSE,
+            updated_by INTEGER NULL,
+            updated_at TIMESTAMPTZ NULL
+        )
+    """))
+    db.session.commit()
+    _SETTINGS_TABLE_READY = True
+
+
+def get_whatsapp_template_settings() -> dict[str, str | bool]:
+    """Return saved default referring-doctor WhatsApp template and include_case_info flag."""
+    try:
+        from sqlalchemy import text
+        from app.extensions import db
+        _ensure_settings_table()
+        row = db.session.execute(text(
+            "SELECT template_body, include_case_info FROM whatsapp_template_settings WHERE id = 1"
+        )).mappings().first()
+        if row:
+            return {
+                "template_body": (row["template_body"] or "").strip() or DEFAULT_REFERRAL_TEMPLATE,
+                "include_case_info": bool(row["include_case_info"]),
+                "default_template": DEFAULT_REFERRAL_TEMPLATE,
+            }
+    except Exception as exc:
+        logger.warning("Could not load whatsapp_template_settings: %s", exc)
+    return {
+        "template_body": DEFAULT_REFERRAL_TEMPLATE,
+        "include_case_info": False,
+        "default_template": DEFAULT_REFERRAL_TEMPLATE,
+    }
+
+
+def save_whatsapp_template_settings(template_body: str, include_case_info: bool, user_id=None) -> dict[str, str | bool]:
+    """Persist default referring-doctor WhatsApp template and include_case_info flag."""
+    from datetime import datetime, timezone
+    from sqlalchemy import text
+    from app.extensions import db
+
+    _ensure_settings_table()
+    clean_body = (template_body or "").strip() or DEFAULT_REFERRAL_TEMPLATE
+    inc_flag = bool(include_case_info)
+    now_utc = datetime.now(timezone.utc)
+
+    db.session.execute(text("""
+        INSERT INTO whatsapp_template_settings (id, template_body, include_case_info, updated_by, updated_at)
+        VALUES (1, :body, :inc, :uid, :ts)
+        ON CONFLICT (id) DO UPDATE SET
+            template_body = EXCLUDED.template_body,
+            include_case_info = EXCLUDED.include_case_info,
+            updated_by = EXCLUDED.updated_by,
+            updated_at = EXCLUDED.updated_at
+    """), {
+        "body": clean_body,
+        "inc": inc_flag,
+        "uid": int(user_id) if user_id else None,
+        "ts": now_utc,
+    })
+    db.session.commit()
+    return {
+        "template_body": clean_body,
+        "include_case_info": inc_flag,
+        "default_template": DEFAULT_REFERRAL_TEMPLATE,
+    }
+
+
+def _format_doc_name(doctor_name: str) -> str:
+    d_name = doctor_name.strip() if doctor_name else "Doctor"
+    if not d_name.lower().startswith("dr.") and not d_name.lower().startswith("dr "):
+        d_name = f"Dr. {d_name}"
+    return d_name
+
+
+def render_referral_whatsapp_message(
+    doctor_name: str,
+    patient_name: str = "",
+    mr_no: str = "",
+    branch_name: str = "",
+    test_names: Sequence[str] | str = "",
+    booking_date: str = "",
+    is_appointment: bool = False,
+    settings: dict | None = None,
+) -> str:
+    """Render the referring-doctor WhatsApp message using Admin's saved default & case-info toggle."""
+    cfg = settings or get_whatsapp_template_settings()
+    d_name = _format_doc_name(doctor_name)
+    b_name = (branch_name or "").strip() or BRAND_NAME
+
+    body = str(cfg.get("template_body") or DEFAULT_REFERRAL_TEMPLATE)
+    body = (
+        body.replace("{doctor_name}", d_name)
+        .replace("{branch_name}", b_name)
+        .replace("{brand_name}", BRAND_NAME)
+    ).strip()
+
+    if bool(cfg.get("include_case_info")):
+        if isinstance(test_names, (list, tuple, set)):
+            t_str = ", ".join(str(x).strip() for x in test_names if str(x).strip()) or "Diagnostic Scan"
+        else:
+            t_str = str(test_names or "").strip() or "Diagnostic Scan"
+
+        case_lines = [
+            "*Case Details:*",
+            f"• Patient: {patient_name or 'Patient'}" + (f" (MR: {mr_no})" if mr_no and mr_no != "—" else ""),
+            f"• Test(s): {t_str}",
+        ]
+        if b_name:
+            case_lines.append(f"• Branch: {b_name}")
+        if booking_date:
+            case_lines.append(f"• Date: {booking_date}")
+        case_block = "\n".join(case_lines)
+
+        signoff_match = re.search(r"\n\n(?=Warm regards,|Regards,|Best regards,)", body, re.IGNORECASE)
+        if signoff_match:
+            idx = signoff_match.start()
+            body = body[:idx] + "\n\n" + case_block + body[idx:]
+        else:
+            body = body + "\n\n" + case_block
+
+    return body
+
 
 def get_whatsapp_config() -> dict[str, str | bool]:
     """Retrieve WhatsApp / OpenWA settings from environment variables."""
@@ -182,21 +324,15 @@ def build_referral_booking_message(
     booking_date: str = "",
     is_appointment: bool = False,
 ) -> str:
-    """
-    Build a general notification for referring doctors on new booking creation.
-    Short and general (not detailed).
-    """
-    d_name = doctor_name.strip() if doctor_name else "Doctor"
-    if not d_name.lower().startswith("dr.") and not d_name.lower().startswith("dr "):
-        d_name = f"Dr {d_name}"
-
-    return (
-        f"Dear {d_name},\n\n"
-        f"Thank you for referring your patient to *{BRAND_NAME}* .\n\n"
-        f"We are committed to providing the highest quality diagnostic care.\n\n"
-        f"Please contact us at 0308-2112767 for any sort of issues.\n\n"
-        f"Warm regards,\n"
-        f"{BRAND_NAME}"
+    """Build notification for referring doctors on new booking creation."""
+    return render_referral_whatsapp_message(
+        doctor_name=doctor_name,
+        patient_name=patient_name,
+        mr_no=mr_no,
+        branch_name=branch_name,
+        test_names=test_names,
+        booking_date=booking_date,
+        is_appointment=is_appointment,
     )
 
 
@@ -209,20 +345,14 @@ def build_referral_change_message(
     booking_date: str = "",
     is_appointment: bool = False,
 ) -> str:
-    """
-    Build a general notification for referring doctors when a referral/share is assigned to them.
-    Short and general (not detailed).
-    """
-    d_name = doctor_name.strip() if doctor_name else "Doctor"
-    if not d_name.lower().startswith("dr.") and not d_name.lower().startswith("dr "):
-        d_name = f"Dr {d_name}"
-
-    return (
-        f"Dear {d_name},\n\n"
-        f"Thank you for referring your patient to *{BRAND_NAME}* .\n\n"
-        f"We are committed to providing the highest quality diagnostic care.\n\n"
-        f"Please contact us at 0308-2112767 for any sort of issues.\n\n"
-        f"Warm regards,\n"
-        f"{BRAND_NAME}"
+    """Build notification for referring doctors when a referral/share is assigned to them."""
+    return render_referral_whatsapp_message(
+        doctor_name=doctor_name,
+        patient_name=patient_name,
+        mr_no=mr_no,
+        branch_name=branch_name,
+        test_names=test_names,
+        booking_date=booking_date,
+        is_appointment=is_appointment,
     )
 

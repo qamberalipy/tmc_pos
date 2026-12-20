@@ -2,6 +2,119 @@
 
 {% block stylesheets %}
 <style>
+    .nf-kpi-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 14px 16px;
+        height: 100%;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .nf-kpi-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+    }
+    .nf-kpi-value {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: #0f172a;
+        font-variant-numeric: tabular-nums;
+        margin-top: 4px;
+    }
+    .nf-filter-pill {
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.84rem;
+        padding: 7px 14px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .nf-filter-pill.active {
+        background: #021a71;
+        color: #ffffff;
+        border-color: #021a71;
+        box-shadow: 0 2px 8px rgba(2, 26, 113, 0.22);
+    }
+    .nf-section-title {
+        font-size: 0.82rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: #475569;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .nf-flow-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 13px;
+        padding: 16px 18px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+        border-left: 4px solid #10b981;
+    }
+    .nf-flow-card.is-paused {
+        border-left-color: #ef4444;
+        background: #fffafa;
+    }
+    .nf-flow-badge {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #334155;
+    }
+    .nf-channel-email { background: #eff6ff; color: #1d4ed8; }
+    .nf-channel-whatsapp { background: #ecfdf5; color: #047857; }
+    .nf-status-pill {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 3px 10px;
+        border-radius: 999px;
+    }
+    .nf-status-on { background: #dcfce7; color: #15803d; }
+    .nf-status-off { background: #fee2e2; color: #b91c1c; }
+    .nf-meta-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 9px;
+        padding: 8px 12px;
+        font-size: 0.80rem;
+    }
+    .nf-switch {
+        width: 3.1rem !important;
+        height: 1.65rem !important;
+        cursor: pointer;
+    }
+    .ss-option-card {
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 14px 16px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        background: #ffffff;
+    }
+    .ss-option-card:hover {
+        border-color: #93c5fd;
+        background: #f8fafc;
+    }
+    .ss-option-card.active {
+        border-color: #021a71;
+        background: #eff6ff;
+        box-shadow: 0 2px 10px rgba(2, 26, 113, 0.12);
+    }
     .appr-kpi-card {
         border-radius: 10px;
         border: 1px solid #e2e8f0;
@@ -242,7 +355,7 @@
                 <span class="badge bg-warning text-dark rounded-pill" id="tabBadgePending">0</span>
             </button>
             <button type="button" class="appr-tab-pill" id="tabRefundRequests" data-tab="refund_requests">
-                <i class="bi bi-shield-lock-fill text-danger"></i> Remote Refund Requests
+                <i class="bi bi-shield-lock-fill text-danger"></i> Refund Reviewals
                 <span class="badge bg-danger rounded-pill" id="tabBadgeRefundRequests">0</span>
             </button>
             <button type="button" class="appr-tab-pill" id="tabDoctorMessages" data-tab="doctor_messages">
@@ -264,6 +377,12 @@
             <button type="button" class="appr-tab-pill" id="tabRefundApprovals" data-tab="refunds">
                 <i class="bi bi-arrow-counterclockwise text-secondary"></i> Refund Approvals Audit
                 <span class="badge bg-secondary rounded-pill" id="tabBadgeRefunds">0</span>
+            </button>
+            <button type="button" class="appr-tab-pill" id="tabEmailsWhatsapp" data-tab="emails_whatsapp">
+                <i class="bi bi-envelope-check-fill text-primary"></i> Emails &amp; WhatsApp
+            </button>
+            <button type="button" class="appr-tab-pill" id="tabStickerSizes" data-tab="sticker_sizes">
+                <i class="bi bi-aspect-ratio-fill text-dark"></i> Sticker Sizes
             </button>
             <button type="button" class="appr-tab-pill border-danger text-danger" id="tabSystemReset" data-tab="system_reset">
                 <i class="bi bi-exclamation-octagon-fill text-danger"></i> System Reset
@@ -364,8 +483,8 @@
         <div id="paneRefundRequests" style="display:none;">
             <div class="alert alert-primary py-2 px-3 small mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
-                    <i class="bi bi-wifi me-1"></i>
-                    <strong>Remote Refund Authorization:</strong> When you are off-site, branch staff can submit a refund approval request instead of entering your PIN. Clicking <strong>Approve &amp; Process</strong> executes the refund immediately on that branch's cash drawer.
+                    <i class="bi bi-shield-check me-1"></i>
+                    <strong>Post-Refund Admin Review:</strong> Staff refunds execute immediately at the counter and appear here for your audit sign-off. Click <strong>Approve Review</strong> to sign off, or <strong>Flag / Reject</strong> to mark for follow-up.
                 </div>
                 <span class="badge bg-danger text-white px-3 py-2" id="reqPendingTotalBadge">Pending Total: Rs. 0</span>
             </div>
@@ -414,7 +533,7 @@
                         </tr>
                     </thead>
                     <tbody id="refundRequestsBody">
-                        <tr><td colspan="8" class="text-center py-4 text-muted">Loading remote refund requests...</td></tr>
+                        <tr><td colspan="8" class="text-center py-4 text-muted">Loading refund reviewals...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -440,6 +559,41 @@
                 </div>
             </div>
 
+            <!-- Default WhatsApp Template & Case Info Settings -->
+            <div class="card p-3 mb-3 border shadow-none" id="dmTemplateBox">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="fw-bold small text-success">
+                        <i class="bi bi-sliders2 me-1"></i>Default WhatsApp Message Settings
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="dmIncludeCaseInfo">
+                        <label class="form-check-label small fw-semibold" for="dmIncludeCaseInfo">
+                            Include Case Information (Patient, MR#, Tests, Branch &amp; Date)
+                        </label>
+                    </div>
+                </div>
+                <textarea id="dmDefaultTemplate" class="form-control form-control-sm font-monospace mb-2" rows="4" placeholder="Default message sent to referring doctors..."></textarea>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <span class="text-muted" style="font-size:0.74rem;">
+                            Placeholders: <code>{doctor_name}</code>, <code>{branch_name}</code>
+                        </span>
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" id="dmApplyToPending" checked>
+                            <label class="form-check-label small text-muted" for="dmApplyToPending">
+                                Also update currently Pending messages
+                            </label>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnResetDmTemplate">Reset Default</button>
+                        <button type="button" class="btn btn-success btn-sm fw-semibold" id="btnSaveDmTemplate">
+                            <i class="bi bi-save me-1"></i>Save Template
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div class="card p-3 mb-3 border bg-light shadow-none">
                 <div class="row g-2 align-items-center">
                     <div class="col-12 col-md-auto">
@@ -450,6 +604,11 @@
                             <button type="button" class="btn btn-outline-secondary dm-status-chip" data-st="Failed">Failed (<span id="dmCntFailed">0</span>)</button>
                             <button type="button" class="btn btn-outline-secondary dm-status-chip" data-st="all">All (<span id="dmCntAll">0</span>)</button>
                         </div>
+                    </div>
+                    <div class="col-auto">
+                        <button type="button" class="btn btn-outline-primary btn-sm fw-semibold" id="btnDmTodayFilter" data-active="0" title="Show only requests generated today">
+                            <i class="bi bi-calendar-event me-1"></i>Today
+                        </button>
                     </div>
                     <div class="col-6 col-md-2">
                         <select id="dmFilterBranch" class="form-select form-select-sm">
@@ -813,6 +972,112 @@
             </div>
         </div>
 
+        <!-- =====================================================
+             TAB 8: EMAILS & WHATSAPP FLOWS
+             ===================================================== -->
+        <div id="paneEmailsWhatsapp" style="display:none;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h6 class="fw-bold mb-0"><i class="bi bi-envelope-check-fill text-primary me-2"></i>Automated Emails &amp; WhatsApp Flows</h6>
+                    <div class="text-muted small">Toggle automated email &amp; WhatsApp notifications across the portal.</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="nfRefreshBtn" onclick="loadNotificationFlows()">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                </button>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-md-3">
+                    <div class="nf-kpi-card">
+                        <div class="nf-kpi-label">Email Flows Active</div>
+                        <div class="nf-kpi-value" id="kpiEmailActive">-</div>
+                        <div class="small mt-1" id="kpiEmailEnv">Checking SMTP...</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="nf-kpi-card">
+                        <div class="nf-kpi-label">WhatsApp Flows Active</div>
+                        <div class="nf-kpi-value" id="kpiWaActive">-</div>
+                        <div class="small mt-1" id="kpiWaEnv">Checking OpenWA...</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="nf-kpi-card">
+                        <div class="nf-kpi-label">Total Active</div>
+                        <div class="nf-kpi-value" id="kpiTotalActive">-</div>
+                        <div class="small text-muted mt-1">Across all channels</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="nf-kpi-card">
+                        <div class="nf-kpi-label">Paused Flows</div>
+                        <div class="nf-kpi-value text-danger" id="kpiPausedCount">-</div>
+                        <div class="small text-muted mt-1">Currently disabled</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="nf-filter-pill active" data-filter="all" onclick="setChannelFilter('all', this)">
+                    <i class="bi bi-grid-fill"></i> All Flows <span class="badge bg-secondary-subtle text-dark" id="badgeAll">0</span>
+                </button>
+                <button type="button" class="nf-filter-pill" data-filter="email" onclick="setChannelFilter('email', this)">
+                    <i class="bi bi-envelope-fill text-primary"></i> Email Flows <span class="badge bg-secondary-subtle text-dark" id="badgeEmail">0</span>
+                </button>
+                <button type="button" class="nf-filter-pill" data-filter="whatsapp" onclick="setChannelFilter('whatsapp', this)">
+                    <i class="bi bi-whatsapp text-success"></i> WhatsApp Flows <span class="badge bg-secondary-subtle text-dark" id="badgeWa">0</span>
+                </button>
+            </div>
+
+            <div id="nfFlowsContainer">
+                <div class="text-center py-5 text-muted">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                    Loading notification flows...
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             TAB 9: STICKER SIZES (CENTRALIZED ADMIN SETTING)
+             ===================================================== -->
+        <div id="paneStickerSizes" style="display:none;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h6 class="fw-bold mb-0"><i class="bi bi-aspect-ratio-fill text-primary me-2"></i>Centralized Sticker Size Settings</h6>
+                    <div class="text-muted small">Choose print dimensions for all branches. Height is 4" and width can be 4", 5", or 6".</div>
+                </div>
+                <span class="badge bg-light text-dark border" id="stickerUpdatedBadge">Loading...</span>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-12 col-lg-6">
+                    <div class="card border h-100 shadow-none">
+                        <div class="card-body">
+                            <h6 class="fw-bold mb-1"><i class="bi bi-person-badge me-2 text-primary"></i>Patient Sticker Size</h6>
+                            <p class="text-muted small mb-3">Used when printing patient booking labels (<code>sticker.html</code>).</p>
+                            <div class="d-flex flex-column gap-2" id="patientStickerOptions"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-6">
+                    <div class="card border h-100 shadow-none">
+                        <div class="card-body">
+                            <h6 class="fw-bold mb-1"><i class="bi bi-receipt-cutoff me-2 text-success"></i>Day Closing Sticker Size</h6>
+                            <p class="text-muted small mb-3">Used when printing end-of-day closing stickers (<code>STICKER_Day_End.html</code>).</p>
+                            <div class="d-flex flex-column gap-2" id="dayClosingStickerOptions"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 d-flex align-items-center gap-3">
+                <button type="button" class="btn btn-primary fw-semibold px-4" id="btnSaveStickerSettings" onclick="saveStickerSettings()">
+                    <i class="bi bi-check2-circle me-1"></i>Save Sticker Sizes
+                </button>
+                <span class="small text-muted" id="stickerSaveStatus"></span>
+            </div>
+        </div>
+
     </div>
 </div>
 
@@ -971,7 +1236,7 @@ $(document).ready(function () {
         $(".appr-tab-pill").removeClass("active");
         $(this).addClass("active");
         const tab = $(this).data("tab");
-        $("#paneSettlements, #paneRefundRequests, #paneDoctorMessages, #paneDiscountReviews, #paneOvertimeReviews, #paneInventoryOut, #paneRefundApprovals, #paneSystemReset").hide();
+        $("#paneSettlements, #paneRefundRequests, #paneDoctorMessages, #paneDiscountReviews, #paneOvertimeReviews, #paneInventoryOut, #paneRefundApprovals, #paneEmailsWhatsapp, #paneStickerSizes, #paneSystemReset").hide();
         if (tab === "settlements") {
             $("#paneSettlements").show();
             loadSettlements();
@@ -990,6 +1255,12 @@ $(document).ready(function () {
         } else if (tab === "inventory_out") {
             $("#paneInventoryOut").show();
             loadInventoryOutRequests();
+        } else if (tab === "emails_whatsapp") {
+            $("#paneEmailsWhatsapp").show();
+            loadNotificationFlows();
+        } else if (tab === "sticker_sizes") {
+            $("#paneStickerSizes").show();
+            loadStickerSettings();
         } else if (tab === "system_reset") {
             $("#paneSystemReset").show();
         } else {
@@ -1658,7 +1929,14 @@ $(document).ready(function () {
                     $("#refundApprovalsBody").html('<tr><td colspan="7" class="text-center py-4 text-muted fst-italic">No refund approvals recorded yet.</td></tr>');
                     return;
                 }
-                $("#refundApprovalsBody").html(items.map(r => `
+                $("#refundApprovalsBody").html(items.map(r => {
+                    const src = r.approval_source || '';
+                    const srcBadge = src === 'Pending Admin Review'
+                        ? '<span class="badge bg-warning text-dark mt-1" style="font-size:0.65rem;">Pending Review</span>'
+                        : (src === 'Admin Flagged'
+                            ? '<span class="badge bg-danger mt-1" style="font-size:0.65rem;">Flagged</span>'
+                            : (src ? `<span class="badge bg-success-subtle text-success border border-success-subtle mt-1" style="font-size:0.65rem;">${src}</span>` : ''));
+                    return `
                     <tr>
                         <td>
                             <span class="badge bg-danger-subtle text-danger border border-danger-subtle font-monospace">${r.ref}</span>
@@ -1675,10 +1953,12 @@ $(document).ready(function () {
                         <td>
                             <div style="font-size:0.74rem;"><strong class="text-danger">Initiated:</strong> ${r.initiated_by}</div>
                             <div style="font-size:0.74rem;"><strong class="text-primary">Approved:</strong> ${r.approved_by}</div>
+                            ${srcBadge}
                         </td>
                         <td style="max-width:260px;" class="text-break">${r.reason}</td>
                     </tr>
-                `).join(''));
+                `;
+                }).join(''));
             })
             .catch(err => {
                 console.error(err);
@@ -1765,20 +2045,23 @@ $(document).ready(function () {
                 $("#reqPendingTotalBadge").text("Pending Total: " + fmtRs(d.pending_total_amount || 0));
 
                 if (items.length === 0) {
-                    $("#refundRequestsBody").html('<tr><td colspan="8" class="text-center py-4 text-muted fst-italic">No remote refund requests found for the selected filter.</td></tr>');
+                    $("#refundRequestsBody").html('<tr><td colspan="8" class="text-center py-4 text-muted fst-italic">No refund reviewals found for the selected filter.</td></tr>');
                     return;
                 }
 
                 $("#refundRequestsBody").html(items.map(r => {
+                    const isAlreadyRefunded = Boolean(r.already_refunded);
                     let stHtml = "";
                     if (r.status === "Pending") {
-                        stHtml = '<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-hourglass-split me-1"></i>Pending Approval</span>';
+                        stHtml = isAlreadyRefunded
+                            ? '<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-hourglass-split me-1"></i>Refunded · Pending Review</span>'
+                            : '<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-hourglass-split me-1"></i>Pending Approval</span>';
                     } else if (r.status === "Approved") {
-                        stHtml = `<span class="badge bg-success px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i>Approved &amp; Refunded</span>
+                        stHtml = `<span class="badge bg-success px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i>${isAlreadyRefunded ? 'Reviewed &amp; Approved' : 'Approved &amp; Refunded'}</span>
                                   <div class="text-muted mt-1" style="font-size:0.68rem;">By: <strong>${r.reviewed_by || 'Admin'}</strong></div>
                                   <div class="text-muted font-monospace" style="font-size:0.66rem;">${r.reviewed_at || ''}</div>`;
                     } else if (r.status === "Rejected") {
-                        stHtml = `<span class="badge bg-danger px-2 py-1"><i class="bi bi-x-circle-fill me-1"></i>Rejected</span>
+                        stHtml = `<span class="badge bg-danger px-2 py-1"><i class="bi bi-x-circle-fill me-1"></i>${isAlreadyRefunded ? 'Flagged' : 'Rejected'}</span>
                                   <div class="text-muted mt-1" style="font-size:0.68rem;">By: <strong>${r.reviewed_by || 'Admin'}</strong></div>
                                   <div class="text-muted font-monospace" style="font-size:0.66rem;">${r.reviewed_at || ''}</div>`;
                     } else {
@@ -1787,6 +2070,8 @@ $(document).ready(function () {
 
                     let actHtml = '<span class="text-muted">—</span>';
                     if (r.status === "Pending") {
+                        const appBtnLabel = isAlreadyRefunded ? '<i class="bi bi-check-lg me-1"></i>Approve Review' : '<i class="bi bi-check-lg me-1"></i>Approve &amp; Refund';
+                        const rejBtnLabel = isAlreadyRefunded ? '<i class="bi bi-flag me-1"></i>Flag / Reject' : '<i class="bi bi-x-lg me-1"></i>Reject';
                         actHtml = `
                             <div class="d-flex flex-column gap-1 align-items-center">
                                 <button type="button" class="btn btn-sm btn-success fw-semibold text-nowrap w-100 shadow-sm btn-approve-refund-req"
@@ -1794,12 +2079,14 @@ $(document).ready(function () {
                                         data-patient="${(r.patient_name || '').replace(/"/g, '&quot;')}"
                                         data-branch="${(r.branch_name || '').replace(/"/g, '&quot;')}"
                                         data-amount="${r.refund_amount}"
+                                        data-already-refunded="${isAlreadyRefunded ? 1 : 0}"
                                         data-reason="${(r.reason || '').replace(/"/g, '&quot;')}">
-                                    <i class="bi bi-check-lg me-1"></i>Approve &amp; Refund
+                                    ${appBtnLabel}
                                 </button>
                                 <button type="button" class="btn btn-sm btn-outline-danger text-nowrap w-100 btn-reject-refund-req"
-                                        data-id="${r.id}" data-ref="${r.ref}" data-booking="${r.booking_id}">
-                                    <i class="bi bi-x-lg me-1"></i>Reject
+                                        data-id="${r.id}" data-ref="${r.ref}" data-booking="${r.booking_id}"
+                                        data-already-refunded="${isAlreadyRefunded ? 1 : 0}">
+                                    ${rejBtnLabel}
                                 </button>
                             </div>`;
                     }
@@ -1838,7 +2125,7 @@ $(document).ready(function () {
             })
             .catch(err => {
                 console.error(err);
-                $("#refundRequestsBody").html('<tr><td colspan="8" class="text-center py-4 text-danger">Failed to load remote refund requests.</td></tr>');
+                $("#refundRequestsBody").html('<tr><td colspan="8" class="text-center py-4 text-danger">Failed to load refund reviewals.</td></tr>');
             });
     }
 
@@ -1851,15 +2138,23 @@ $(document).ready(function () {
         const branch = $(this).data("branch");
         const amt = Number($(this).data("amount") || 0);
         const reason = $(this).data("reason");
+        const alreadyRefunded = Number($(this).data("already-refunded") || 0) === 1;
+
+        const warnHtml = alreadyRefunded
+            ? `<div class="alert alert-info py-2 px-3 small mb-3">
+                   <i class="bi bi-info-circle-fill me-1"></i>
+                   This refund of <strong>${fmtRs(amt)}</strong> was already processed by Staff on <strong>${branch}</strong>. Approving signs off your Admin review.
+               </div>`
+            : `<div class="alert alert-warning py-2 px-3 small mb-3">
+                   <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                   Approving will <strong>immediately cancel Booking #${bk}</strong> and record a cash refund expense of <strong>${fmtRs(amt)}</strong> on <strong>${branch}'s cash drawer</strong>.
+               </div>`;
 
         Swal.fire({
-            title: `<span class="text-success"><i class="bi bi-shield-check me-1"></i>Approve Refund ${ref}?</span>`,
+            title: `<span class="text-success"><i class="bi bi-shield-check me-1"></i>${alreadyRefunded ? 'Approve Review' : 'Approve Refund'} ${ref}?</span>`,
             html: `
                 <div class="text-start small">
-                    <div class="alert alert-warning py-2 px-3 small mb-3">
-                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                        Approving will <strong>immediately cancel Booking #${bk}</strong> and record a cash refund expense of <strong>${fmtRs(amt)}</strong> on <strong>${branch}'s cash drawer</strong>.
-                    </div>
+                    ${warnHtml}
                     <div class="bg-light border rounded p-2 mb-3">
                         <div class="d-flex justify-content-between mb-1"><span class="text-muted">Patient:</span><strong>${patient}</strong></div>
                         <div class="d-flex justify-content-between mb-1"><span class="text-muted">Counter Branch:</span><strong class="text-primary">${branch}</strong></div>
@@ -1868,13 +2163,13 @@ $(document).ready(function () {
                     </div>
                     <div class="mb-1">
                         <label class="form-label fw-bold mb-1">Admin Note (Optional)</label>
-                        <input type="text" id="swalRemoteApproveNote" class="form-control form-control-sm" placeholder="e.g. Approved remotely via phone verification">
+                        <input type="text" id="swalRemoteApproveNote" class="form-control form-control-sm" placeholder="e.g. Reviewed and verified">
                     </div>
                 </div>
             `,
             showCancelButton: true,
             confirmButtonColor: "#198754",
-            confirmButtonText: '<i class="bi bi-check2-circle me-1"></i>Approve &amp; Process Refund',
+            confirmButtonText: alreadyRefunded ? '<i class="bi bi-check2-circle me-1"></i>Approve Review' : '<i class="bi bi-check2-circle me-1"></i>Approve &amp; Process Refund',
             showLoaderOnConfirm: true,
             preConfirm: () => {
                 return axios.post(`/admin/api/approvals/refund-requests/${id}/approve`, {
@@ -1905,19 +2200,22 @@ $(document).ready(function () {
         const id = $(this).data("id");
         const ref = $(this).data("ref");
         const bk = $(this).data("booking");
+        const alreadyRefunded = Number($(this).data("already-refunded") || 0) === 1;
 
         Swal.fire({
-            title: `<span class="text-danger"><i class="bi bi-x-circle me-1"></i>Reject ${ref}?</span>`,
+            title: `<span class="text-danger"><i class="bi bi-x-circle me-1"></i>${alreadyRefunded ? 'Flag' : 'Reject'} ${ref}?</span>`,
             html: `
                 <div class="text-start small">
-                    <p class="mb-2 text-muted">Booking <strong>#${bk}</strong> will remain active and no cash will be refunded.</p>
-                    <label class="form-label fw-bold mb-1">Rejection Reason / Note for Staff</label>
-                    <input type="text" id="swalRejectNote" class="form-control form-control-sm" placeholder="e.g. Scan already started / call Admin first">
+                    <p class="mb-2 text-muted">${alreadyRefunded
+                        ? `Refund for Booking <strong>#${bk}</strong> was already paid out by Staff. Flagging marks it for Admin follow-up in the audit log.`
+                        : `Booking <strong>#${bk}</strong> will remain active and no cash will be refunded.`}</p>
+                    <label class="form-label fw-bold mb-1">${alreadyRefunded ? 'Flag Reason / Follow-up Note' : 'Rejection Reason / Note for Staff'}</label>
+                    <input type="text" id="swalRejectNote" class="form-control form-control-sm" placeholder="${alreadyRefunded ? 'e.g. Missing patient receipt / verify with cashier' : 'e.g. Scan already started / call Admin first'}">
                 </div>
             `,
             showCancelButton: true,
             confirmButtonColor: "#dc3545",
-            confirmButtonText: "Confirm Reject",
+            confirmButtonText: alreadyRefunded ? "Confirm Flag" : "Confirm Reject",
             showLoaderOnConfirm: true,
             preConfirm: () => {
                 return axios.post(`/admin/api/approvals/refund-requests/${id}/reject`, {
@@ -1937,7 +2235,60 @@ $(document).ready(function () {
 
     // Tab 3: Referring Doctor WhatsApp Approvals
     let currentDmStatusFilter = "Pending";
+    let currentDmDateFilter = "all";
+    let dmDefaultTemplateFallback = "";
     let dmById = {};
+
+    function loadDmTemplateSettings() {
+        axios.get("/admin/api/approvals/doctor-messages/template")
+            .then(res => {
+                const d = res.data || {};
+                dmDefaultTemplateFallback = d.default_template || "";
+                $("#dmDefaultTemplate").val(d.template_body || "");
+                $("#dmIncludeCaseInfo").prop("checked", Boolean(d.include_case_info));
+            })
+            .catch(err => console.warn("Failed to load WhatsApp template settings:", err));
+    }
+
+    $("#btnResetDmTemplate").on("click", function () {
+        if (dmDefaultTemplateFallback) {
+            $("#dmDefaultTemplate").val(dmDefaultTemplateFallback);
+        }
+        $("#dmIncludeCaseInfo").prop("checked", false);
+    });
+
+    $("#btnSaveDmTemplate").on("click", function () {
+        const $btn = $(this);
+        $btn.prop("disabled", true);
+        axios.post("/admin/api/approvals/doctor-messages/template", {
+            template_body: $("#dmDefaultTemplate").val() || "",
+            include_case_info: $("#dmIncludeCaseInfo").is(":checked"),
+            apply_to_pending: $("#dmApplyToPending").is(":checked")
+        }).then(res => {
+            if (typeof showToastMessage === "function") {
+                showToastMessage("success", (res.data && res.data.message) || "Template saved!");
+            }
+            loadDoctorMessages();
+        }).catch(err => {
+            if (typeof showToastMessage === "function") {
+                showToastMessage("error", err.response?.data?.error || err.message || "Failed to save template.");
+            }
+        }).finally(() => {
+            $btn.prop("disabled", false);
+        });
+    });
+
+    $("#btnDmTodayFilter").on("click", function () {
+        const isActive = $(this).attr("data-active") === "1";
+        if (isActive) {
+            $(this).attr("data-active", "0").removeClass("btn-primary").addClass("btn-outline-primary");
+            currentDmDateFilter = "all";
+        } else {
+            $(this).attr("data-active", "1").removeClass("btn-outline-primary").addClass("btn-primary");
+            currentDmDateFilter = "today";
+        }
+        loadDoctorMessages();
+    });
 
     $(".dm-status-chip").on("click", function () {
         $(".dm-status-chip").removeClass("active btn-success").addClass("btn-outline-secondary");
@@ -1975,7 +2326,8 @@ $(document).ready(function () {
         const params = {
             status: currentDmStatusFilter,
             branch_id: $("#dmFilterBranch").val() || "",
-            q: ($("#dmFilterSearch").val() || "").trim()
+            q: ($("#dmFilterSearch").val() || "").trim(),
+            date_filter: currentDmDateFilter
         };
         axios.get("/admin/api/approvals/doctor-messages", { params })
             .then(res => {
@@ -2929,6 +3281,7 @@ $(document).ready(function () {
     loadSettlements();
     loadRefundRequests();
     loadDoctorMessages();
+    loadDmTemplateSettings();
     loadDiscountReviews();
     loadOvertimeReviews();
     loadInventoryOutRequests();
@@ -2939,7 +3292,269 @@ $(document).ready(function () {
         $("#tabInventoryOut").trigger("click");
     } else if (window.location.hash === "#tab-overtime-reviews") {
         $("#tabOvertimeReviews").trigger("click");
+    } else if (window.location.hash === "#tab-emails-whatsapp") {
+        $("#tabEmailsWhatsapp").trigger("click");
+    } else if (window.location.hash === "#tab-sticker-sizes") {
+        $("#tabStickerSizes").trigger("click");
     }
 });
+
+// =====================================================
+// EMAILS & WHATSAPP FLOWS (IN APPROVALS TAB)
+// =====================================================
+let _nfAllFlows = [];
+let _nfConfig = {};
+let _nfFilter = 'all';
+
+function _nfEscapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function setChannelFilter(filter, btn) {
+    _nfFilter = filter;
+    document.querySelectorAll('.nf-filter-pill').forEach(el => el.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderNotificationFlows();
+}
+
+async function loadNotificationFlows() {
+    const btn = document.getElementById('nfRefreshBtn');
+    if (btn) btn.disabled = true;
+    try {
+        const resp = await fetch('/admin/api/notification-flows', { credentials: 'same-origin' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Failed to load flows');
+        _nfAllFlows = data.flows || [];
+        _nfConfig = data.config || {};
+        updateNfKpis();
+        renderNotificationFlows();
+    } catch (err) {
+        const c = document.getElementById('nfFlowsContainer');
+        if (c) {
+            c.innerHTML = `<div class="alert alert-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>${_nfEscapeHtml(err.message)}</div>`;
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function updateNfKpis() {
+    const emailFlows = _nfAllFlows.filter(f => f.channel === 'email');
+    const waFlows = _nfAllFlows.filter(f => f.channel === 'whatsapp');
+    const emailOn = emailFlows.filter(f => f.is_enabled).length;
+    const waOn = waFlows.filter(f => f.is_enabled).length;
+    const totalOn = emailOn + waOn;
+    const total = _nfAllFlows.length;
+
+    document.getElementById('kpiEmailActive').textContent = `${emailOn} / ${emailFlows.length}`;
+    document.getElementById('kpiWaActive').textContent = `${waOn} / ${waFlows.length}`;
+    document.getElementById('kpiTotalActive').textContent = `${totalOn} / ${total}`;
+    document.getElementById('kpiPausedCount').textContent = `${total - totalOn}`;
+
+    document.getElementById('badgeAll').textContent = total;
+    document.getElementById('badgeEmail').textContent = emailFlows.length;
+    document.getElementById('badgeWa').textContent = waFlows.length;
+
+    const emailEnvEl = document.getElementById('kpiEmailEnv');
+    if (_nfConfig.email_configured) {
+        emailEnvEl.innerHTML = `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>SMTP Ready</span> <span class="text-muted">(${_nfEscapeHtml(_nfConfig.email_sender)})</span>`;
+    } else {
+        emailEnvEl.innerHTML = `<span class="text-warning fw-semibold"><i class="bi bi-exclamation-circle-fill me-1"></i>SMTP credentials missing in .env</span>`;
+    }
+
+    const waEnvEl = document.getElementById('kpiWaEnv');
+    if (_nfConfig.whatsapp_env_enabled) {
+        waEnvEl.innerHTML = `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>OpenWA Enabled</span>`;
+    } else {
+        waEnvEl.innerHTML = `<span class="text-danger fw-semibold"><i class="bi bi-slash-circle-fill me-1"></i>WHATSAPP_ENABLED=false in .env</span>`;
+    }
+}
+
+function buildFlowCardHtml(flow) {
+    const isOn = !!flow.is_enabled;
+    const isEmail = flow.channel === 'email';
+    const channelBadge = isEmail
+        ? `<span class="nf-flow-badge nf-channel-email"><i class="bi bi-envelope-fill me-1"></i>Email</span>`
+        : `<span class="nf-flow-badge nf-channel-whatsapp"><i class="bi bi-whatsapp me-1"></i>WhatsApp</span>`;
+    const statusPill = isOn
+        ? `<span class="nf-status-pill nf-status-on"><i class="bi bi-check-circle-fill me-1"></i>Active</span>`
+        : `<span class="nf-status-pill nf-status-off"><i class="bi bi-pause-circle-fill me-1"></i>Paused</span>`;
+
+    const updatedInfo = flow.updated_at
+        ? `Last updated by <strong>${_nfEscapeHtml(flow.updated_by_name || 'Admin')}</strong> on ${_nfEscapeHtml(flow.updated_at)}`
+        : `Default state (not modified yet)`;
+
+    return `
+    <div class="nf-flow-card ${isOn ? '' : 'is-paused'} mb-3" id="flow-card-${_nfEscapeHtml(flow.key)}">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div class="flex-grow-1" style="min-width: 260px;">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="nf-flow-badge">Flow ${flow.flow_number}</span>
+                    ${channelBadge}
+                    ${statusPill}
+                </div>
+                <h6 class="fw-bold mb-1">${_nfEscapeHtml(flow.name)}</h6>
+                <p class="text-muted small mb-2">${_nfEscapeHtml(flow.description)}</p>
+                <div class="nf-meta-box row g-2">
+                    <div class="col-12 col-md-6"><span class="text-muted fw-semibold">Trigger:</span> ${_nfEscapeHtml(flow.trigger)}</div>
+                    <div class="col-12 col-md-6"><span class="text-muted fw-semibold">Recipients:</span> ${_nfEscapeHtml(flow.recipients)}</div>
+                </div>
+                <div class="text-muted mt-2" style="font-size: 0.74rem;"><i class="bi bi-clock-history me-1"></i>${updatedInfo}</div>
+            </div>
+            <div class="d-flex flex-column align-items-end justify-content-center pt-1">
+                <div class="form-check form-switch m-0">
+                    <input class="form-check-input nf-switch" type="checkbox" role="switch" id="switch-${_nfEscapeHtml(flow.key)}" ${isOn ? 'checked' : ''} onchange="toggleFlow('${_nfEscapeHtml(flow.key)}', this)">
+                </div>
+                <label class="small fw-semibold mt-1 ${isOn ? 'text-success' : 'text-danger'}" for="switch-${_nfEscapeHtml(flow.key)}">${isOn ? 'ON' : 'OFF'}</label>
+            </div>
+        </div>
+    </div>`;
+}
+
+function renderNotificationFlows() {
+    const container = document.getElementById('nfFlowsContainer');
+    if (!container) return;
+    const emailFlows = _nfAllFlows.filter(f => f.channel === 'email');
+    const waFlows = _nfAllFlows.filter(f => f.channel === 'whatsapp');
+
+    let html = '';
+    if (_nfFilter === 'all' || _nfFilter === 'email') {
+        html += `<div class="mb-4"><div class="nf-section-title"><i class="bi bi-envelope-paper-fill text-primary"></i><span>Email Flows (${emailFlows.length})</span></div>${emailFlows.map(buildFlowCardHtml).join('')}</div>`;
+    }
+    if (_nfFilter === 'all' || _nfFilter === 'whatsapp') {
+        html += `<div class="mb-4"><div class="nf-section-title"><i class="bi bi-whatsapp text-success"></i><span>WhatsApp Flows (${waFlows.length})</span></div>${waFlows.map(buildFlowCardHtml).join('')}</div>`;
+    }
+    container.innerHTML = html;
+}
+
+async function toggleFlow(flowKey, checkboxEl) {
+    const desired = !!checkboxEl.checked;
+    checkboxEl.disabled = true;
+    try {
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrfMeta) headers['X-CSRFToken'] = csrfMeta.getAttribute('content');
+        const resp = await fetch(`/admin/api/notification-flows/${encodeURIComponent(flowKey)}/toggle`, {
+            method: 'POST',
+            headers: headers,
+            credentials: 'same-origin',
+            body: JSON.stringify({ is_enabled: desired })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Failed to update flow');
+        if (data.flow) {
+            const idx = _nfAllFlows.findIndex(f => f.key === flowKey);
+            if (idx !== -1) _nfAllFlows[idx] = data.flow;
+        }
+        updateNfKpis();
+        renderNotificationFlows();
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({ toast: true, position: 'top-end', icon: desired ? 'success' : 'info', title: data.message || 'Updated', showConfirmButton: false, timer: 2200, timerProgressBar: true });
+        }
+    } catch (err) {
+        checkboxEl.checked = !desired;
+        if (typeof Swal !== 'undefined') Swal.fire('Error', err.message, 'error');
+        else alert(err.message);
+    } finally {
+        checkboxEl.disabled = false;
+    }
+}
+
+// =====================================================
+// STICKER SIZES (IN APPROVALS TAB)
+// =====================================================
+let _stickerState = {
+    patient_sticker_size: '4x5',
+    day_closing_sticker_size: '4x5',
+    options: [
+        { code: '4x6', label: '4" H × 6" W', width_in: 6.0, height_in: 4.0 },
+        { code: '4x5', label: '4" H × 5" W', width_in: 5.0, height_in: 4.0 },
+        { code: '4x4', label: '4" H × 4" W', width_in: 4.0, height_in: 4.0 }
+    ]
+};
+
+function renderStickerOptionGroup(containerId, targetKey, selectedCode) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.innerHTML = (_stickerState.options || []).map(opt => {
+        const isActive = opt.code === selectedCode;
+        return `
+        <div class="ss-option-card ${isActive ? 'active' : ''}" onclick="selectStickerSize('${targetKey}', '${opt.code}')">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-bold text-dark">${_nfEscapeHtml(opt.label)}</div>
+                    <div class="text-muted small">Height: ${opt.height_in}" &bull; Width: ${opt.width_in}"</div>
+                </div>
+                <span class="badge ${isActive ? 'bg-primary' : 'bg-light text-dark border'}">${opt.code.toUpperCase()}</span>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function selectStickerSize(targetKey, code) {
+    _stickerState[targetKey] = code;
+    renderStickerOptionGroup('patientStickerOptions', 'patient_sticker_size', _stickerState.patient_sticker_size);
+    renderStickerOptionGroup('dayClosingStickerOptions', 'day_closing_sticker_size', _stickerState.day_closing_sticker_size);
+}
+
+async function loadStickerSettings() {
+    try {
+        const resp = await fetch('/admin/api/sticker-settings', { credentials: 'same-origin' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Failed to load sticker settings');
+        _stickerState.patient_sticker_size = data.patient_sticker_size || '4x5';
+        _stickerState.day_closing_sticker_size = data.day_closing_sticker_size || '4x5';
+        if (Array.isArray(data.options) && data.options.length) _stickerState.options = data.options;
+        renderStickerOptionGroup('patientStickerOptions', 'patient_sticker_size', _stickerState.patient_sticker_size);
+        renderStickerOptionGroup('dayClosingStickerOptions', 'day_closing_sticker_size', _stickerState.day_closing_sticker_size);
+        const badge = document.getElementById('stickerUpdatedBadge');
+        if (badge) {
+            badge.textContent = data.updated_at ? `Last saved: ${data.updated_at}` : 'Default (4x5)';
+        }
+    } catch (err) {
+        const st = document.getElementById('stickerSaveStatus');
+        if (st) st.textContent = err.message;
+    }
+}
+
+async function saveStickerSettings() {
+    const btn = document.getElementById('btnSaveStickerSettings');
+    const st = document.getElementById('stickerSaveStatus');
+    if (btn) btn.disabled = true;
+    if (st) st.textContent = 'Saving...';
+    try {
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrfMeta) headers['X-CSRFToken'] = csrfMeta.getAttribute('content');
+        const resp = await fetch('/admin/api/sticker-settings', {
+            method: 'POST',
+            headers: headers,
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                patient_sticker_size: _stickerState.patient_sticker_size,
+                day_closing_sticker_size: _stickerState.day_closing_sticker_size
+            })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Failed to save');
+        if (st) st.textContent = 'Saved! All branches will now print using these dimensions.';
+        const badge = document.getElementById('stickerUpdatedBadge');
+        if (badge && data.updated_at) badge.textContent = `Last saved: ${data.updated_at}`;
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Sticker sizes updated', showConfirmButton: false, timer: 2200, timerProgressBar: true });
+        }
+    } catch (err) {
+        if (st) st.textContent = err.message;
+        if (typeof Swal !== 'undefined') Swal.fire('Error', err.message, 'error');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
 </script>
 {% endblock %}

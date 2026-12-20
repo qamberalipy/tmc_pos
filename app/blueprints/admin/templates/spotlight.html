@@ -445,6 +445,119 @@
     animation: spSkelP 1.4s ease-in-out infinite;
   }
   @keyframes spSkelP { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* ── Activity Log Feed ── */
+  .sp-act-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    background: var(--sp-surface-subtle);
+    border-bottom: 1px solid var(--sp-border);
+  }
+  .sp-act-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .sp-act-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.26rem 0.62rem;
+    border-radius: 999px;
+    border: 1px solid var(--sp-border);
+    background: var(--sp-surface);
+    color: var(--sp-muted);
+    font-size: 0.73rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .sp-act-chip:hover { color: var(--sp-text); border-color: var(--sp-accent); }
+  .sp-act-chip.active {
+    background: var(--sp-accent);
+    color: #fff;
+    border-color: var(--sp-accent);
+  }
+  .sp-act-chip .sp-act-cnt {
+    font-size: 0.68rem;
+    opacity: 0.85;
+    font-variant-numeric: tabular-nums;
+  }
+  .sp-act-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .sp-act-row {
+    display: grid;
+    grid-template-columns: 92px 135px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.68rem 1rem;
+    border-bottom: 1px solid var(--sp-border);
+    font-size: 0.81rem;
+    transition: background-color 0.12s ease;
+  }
+  .sp-act-row:last-child { border-bottom: none; }
+  .sp-act-row:hover { background: var(--sp-surface-hover); }
+  .sp-act-time {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--sp-muted);
+    white-space: nowrap;
+    padding-top: 2px;
+  }
+  .sp-act-head {
+    font-weight: 600;
+    color: var(--sp-text);
+    line-height: 1.35;
+  }
+  .sp-act-detail {
+    font-size: 0.73rem;
+    color: var(--sp-muted);
+    margin-top: 2px;
+  }
+  .sp-act-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    white-space: nowrap;
+  }
+  .sp-cat-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.70rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .sp-cat-booking { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+  .sp-cat-tech { background: rgba(14, 165, 233, 0.14); color: #0284c7; }
+  .sp-cat-inventory { background: rgba(124, 58, 237, 0.12); color: #7c3aed; }
+  .sp-cat-money { background: rgba(5, 150, 105, 0.12); color: #059669; }
+  .sp-cat-refund { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
+  .sp-cat-transfer { background: rgba(217, 119, 6, 0.14); color: #d97706; }
+  .sp-cat-shift { background: rgba(100, 116, 139, 0.15); color: #475569; }
+  .sp-cat-report { background: rgba(79, 70, 229, 0.12); color: #4f46e5; }
+  [data-bs-theme="dark"] .sp-cat-booking { color: #60a5fa; }
+  [data-bs-theme="dark"] .sp-cat-tech { color: #38bdf8; }
+  [data-bs-theme="dark"] .sp-cat-inventory { color: #a78bfa; }
+  [data-bs-theme="dark"] .sp-cat-money { color: #34d399; }
+  [data-bs-theme="dark"] .sp-cat-refund { color: #f87171; }
+  [data-bs-theme="dark"] .sp-cat-transfer { color: #fbbf24; }
+  [data-bs-theme="dark"] .sp-cat-shift { color: #cbd5e1; }
+  [data-bs-theme="dark"] .sp-cat-report { color: #818cf8; }
+  @media (max-width: 768px) {
+    .sp-act-row { grid-template-columns: 1fr; gap: 0.35rem; }
+    .sp-act-meta { align-items: flex-start; flex-direction: row; gap: 0.5rem; }
+  }
 </style>
 {% endblock stylesheets %}
 
@@ -655,6 +768,9 @@
         <button type="button" class="sp-tab-btn" data-sp-tab="films">
           <span>Films &amp; Transfers</span><span class="sp-tab-cnt" id="spTabCntFilms">0</span>
         </button>
+        <button type="button" class="sp-tab-btn" data-sp-tab="activity">
+          <span><i class="bi bi-activity me-1"></i>Activity Log</span><span class="sp-tab-cnt" id="spTabCntActivity">0</span>
+        </button>
       </div>
       <input type="text" id="spLedgerSearch" class="form-control form-control-sm" placeholder="Filter records…" style="max-width:210px;">
     </div>
@@ -669,5 +785,5 @@
 {% block javascript %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
-<script src="{{ url_for('admin.static', filename='js/spotlight.js') }}?v=2.5"></script>
+<script src="{{ url_for('admin.static', filename='js/spotlight.js') }}?v=2.6"></script>
 {% endblock %}

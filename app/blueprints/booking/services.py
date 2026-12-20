@@ -370,6 +370,7 @@ def _evaluate_and_log_discount_review(booking, test_details_list, creator_role=N
         total_floor = 0.0
         breakdown = []
         test_names = []
+        any_line_below_floor = False
         for item in (test_details_list or []):
             try:
                 tid = int(item.get("test_id"))
@@ -381,10 +382,14 @@ def _evaluate_and_log_discount_review(booking, test_details_list, creator_role=N
             qty = int(item.get("quantity") or 1)
             unit_charge = float(t_obj.charges or 0.0)
             line_gross = round(unit_charge * qty, 2)
+            line_disc = min(line_gross, max(0.0, round(float(item.get("discount_amount") or 0.0), 2)))
+            line_net = round(max(0.0, line_gross - line_disc), 2)
             if t_obj.max_discounted_price is not None:
                 unit_floor = min(unit_charge, max(0.0, float(t_obj.max_discounted_price)))
                 line_floor = round(unit_floor * qty, 2)
                 allowed_disc = round(max(0.0, line_gross - line_floor), 2)
+                if line_disc > 0 and line_net < (line_floor - 0.01):
+                    any_line_below_floor = True
             else:
                 unit_floor = None
                 line_floor = line_gross
@@ -398,6 +403,8 @@ def _evaluate_and_log_discount_review(booking, test_details_list, creator_role=N
                 "qty": qty,
                 "unit_charge": unit_charge,
                 "line_gross": line_gross,
+                "line_discount": line_disc,
+                "line_net": line_net,
                 "max_discounted_price": unit_floor,
                 "line_floor": line_floor,
                 "allowed_discount": allowed_disc,
@@ -410,7 +417,7 @@ def _evaluate_and_log_discount_review(booking, test_details_list, creator_role=N
         actual_discount = round(max(0.0, gross_total - actual_net), 2)
         excess_discount = round(allowed_floor_price - actual_net, 2)
 
-        if actual_net >= (allowed_floor_price - 0.01):
+        if actual_net >= (allowed_floor_price - 0.01) and not any_line_below_floor:
             return False, None
 
         from app.models.test_booking import DiscountReviewRequest
@@ -561,11 +568,21 @@ def create_test_booking(data):
                 films_count = int(test.get("no_of_films") or 0)
                 total_initial_films += films_count
 
+                line_amt = to_decimal(test.get("amount"), f"tests[{idx}].amount")
+                raw_disc = to_decimal(test.get("discount_amount", 0) or 0, f"tests[{idx}].discount_amount")
+                if raw_disc < Decimal("0"):
+                    raw_disc = Decimal("0")
+                if raw_disc > line_amt:
+                    raw_disc = line_amt
+                if len(data["tests"]) == 1 and raw_disc == Decimal("0") and booking.total_amount > booking.net_receivable:
+                    raw_disc = min(line_amt, max(Decimal("0"), booking.total_amount - booking.net_receivable))
+
                 details.append(TestBookingDetails(
                     booking_id=booking.id,
                     test_id=test["test_id"],
                     quantity=test.get("quantity", 1),
-                    amount=to_decimal(test.get("amount"), f"tests[{idx}].amount"),
+                    amount=line_amt,
+                    discount_amount=raw_disc,
                     no_of_films=test.get("no_of_films"),
                     required_days=test.get("required_days"),
                     reporting_date=reporting_date,
@@ -1565,9 +1582,12 @@ def get_inventory_summary(from_date, to_date, branch_id=None):
 
 
 def get_film_inventory_report(branch_id=None, from_date=None, to_date=None):
-    print("Generating report for:", branch_id, from_date, to_date)
-    from_date_obj = datetime.strptime(from_date, "%Y-%m-%d").date()
-    to_date_obj = datetime.strptime(to_date, "%Y-%m-%d").date()
+    today_local = datetime.now(timezone.utc).date()
+    try:
+        from_date_obj = datetime.strptime(from_date, "%Y-%m-%d").date() if from_date else today_local
+        to_date_obj = datetime.strptime(to_date, "%Y-%m-%d").date() if to_date else from_date_obj
+    except ValueError:
+        return {"error": "Invalid date format. Expected YYYY-MM-DD."}, 400
 
     start_utc, end_utc, local_tz = _get_continuous_lab_bounds(from_date_obj, to_date_obj, branch_id)
 
@@ -2141,9 +2161,13 @@ def _format_test_booking(row, extra_data=None):
     if is_tr_out and not local_doc_info and dest_info.get("assigned_doctor_name"):
         assigned_doc_name = dest_info.get("assigned_doctor_name")
         doc_report_status = dest_info.get("doctor_report_status")
+        doc_report_details_id = dest_info.get("report_details_id")
+        doc_report_file_url = dest_info.get("report_file_url")
     else:
         assigned_doc_name = local_doc_info.get("doctor_name")
         doc_report_status = local_doc_info.get("status")
+        doc_report_details_id = local_doc_info.get("report_details_id")
+        doc_report_file_url = local_doc_info.get("report_file_url")
 
     pm_map = extra.get("payment_methods_map", {})
 
@@ -2236,6 +2260,8 @@ def _format_test_booking(row, extra_data=None):
         "is_assigned_to_doctor": bool(row.sent_to_doctor or (b_id in extra.get("assigned_booking_ids", set()))),
         "assigned_doctor_name": assigned_doc_name,
         "doctor_report_status": doc_report_status,
+        "report_details_id": doc_report_details_id,
+        "report_file_url": doc_report_file_url,
         "destination_is_assigned": bool(dest_info.get("is_assigned_to_doctor", False)),
         "test_booking_details": details,
         "has_no_tests": len(details) == 0,
@@ -2586,27 +2612,35 @@ def get_all_test_bookings(branch_id=None, from_date=None, to_date=None, booking_
                     "transferred_cash_held": float(tl.transferred_cash_held or 0)
                 }
 
-        # Collect local active doctor assignments (with doctor name & reported/pending status)
+        # Collect local active doctor assignments (with doctor name, reported/pending status, and report pointer)
+        from app.models.doctor_reporting_details import DoctorReportData
         local_reports = (
             db.session.query(
                 DoctorReportingdetails.booking_id,
                 DoctorReportingdetails.status,
+                DoctorReportingdetails.report_details_id,
+                DoctorReportData.report_file_url,
                 User.name.label("dr_name")
             )
+            .outerjoin(DoctorReportData, DoctorReportData.id == DoctorReportingdetails.report_details_id)
             .outerjoin(User, db.cast(User.id, db.String) == DoctorReportingdetails.doctor_id)
             .filter(DoctorReportingdetails.booking_id.in_([str(r.id) for r in rows]), DoctorReportingdetails.is_active == True)
+            .order_by(DoctorReportingdetails.id.asc())
             .all()
         )
         assigned_bids = set()
         local_doc_acc = {}
-        for lr_bid, lr_st, lr_nm in local_reports:
+        for lr_bid, lr_st, lr_rep_id, lr_file_url, lr_nm in local_reports:
             try:
                 bid_i = int(lr_bid)
                 assigned_bids.add(bid_i)
-                ent = local_doc_acc.setdefault(bid_i, {"names": [], "statuses": []})
+                ent = local_doc_acc.setdefault(bid_i, {"names": [], "statuses": [], "report_details_id": None, "report_file_url": None})
                 if lr_nm and lr_nm not in ent["names"]:
                     ent["names"].append(lr_nm)
                 ent["statuses"].append(lr_st or "Pending")
+                if lr_rep_id:
+                    ent["report_details_id"] = lr_rep_id
+                    ent["report_file_url"] = lr_file_url
             except Exception:
                 pass
         doctor_assign_map = {}
@@ -2614,7 +2648,9 @@ def get_all_test_bookings(branch_id=None, from_date=None, to_date=None, booking_
             all_rep = bool(info_d["statuses"]) and all(st == "Reported" for st in info_d["statuses"])
             doctor_assign_map[bid_i] = {
                 "doctor_name": ", ".join(info_d["names"]) if info_d["names"] else "Doctor",
-                "status": "Reported" if all_rep else "Pending"
+                "status": "Reported" if all_rep else "Pending",
+                "report_details_id": info_d["report_details_id"],
+                "report_file_url": info_d["report_file_url"],
             }
 
         # Batch load latest DueClearance transaction across all bookings & linked transferred bookings
@@ -2901,7 +2937,7 @@ def get_all_test_bookings(branch_id=None, from_date=None, to_date=None, booking_
                         "refunded_date": to_local(rlog.created_at, "%d-%m-%Y") if rlog.created_at else "-",
                         "refunded_time": to_local(rlog.created_at, "%I:%M:%S %p") if rlog.created_at else "-",
                         "refunded_by": init_nm or "Staff",
-                        "approved_by": app_nm or "Admin",
+                        "approved_by": "Pending Admin Review" if appr_src == "Pending Admin Review" else (f"{app_nm or 'Admin'} (Flagged)" if appr_src == "Admin Flagged" else (app_nm or "Admin")),
                         "refund_branch_id": rlog.branch_id,
                         "refund_branch_name": refund_br_name,
                         "reason": raw_reason,
@@ -3634,7 +3670,7 @@ def _get_or_create_refund_expense_head_id():
     return head.id
 
 
-def process_refund_service(booking_id, user_id, branch_id, refund_reason="", admin_password=None, admin_id=None, remote_approved_admin=None, approval_source="On-Site PIN", skip_request_id=None, refund_method="Cash"):
+def process_refund_service(booking_id, user_id, branch_id, refund_reason="", admin_password=None, admin_id=None, remote_approved_admin=None, approval_source="On-Site PIN", skip_request_id=None, refund_method="Cash", require_admin_review=False):
     try:
         from app.models.user import User
         from app.models.role import Role
@@ -3687,8 +3723,13 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
             User.is_active == True
         ).all()
 
-        if remote_approved_admin is not None:
+        if require_admin_review:
+            authorizing_admin = None
+            actor_user_id = user_id
+            approval_source = "Pending Admin Review"
+        elif remote_approved_admin is not None:
             authorizing_admin = remote_approved_admin
+            actor_user_id = authorizing_admin.id
         else:
             if not admin_password:
                 return {"error": "Admin authorization PIN or password is required to process a refund."}, 401
@@ -3704,6 +3745,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
 
             if not authorizing_admin:
                 return {"error": "Invalid Admin PIN or password. Refund requires authorization from an active Admin account."}, 401
+            actor_user_id = authorizing_admin.id
 
         # Fetch Initiating User & Branch details
         initiator = db.session.query(User).get(user_id)
@@ -3794,9 +3836,11 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
             if dest_cash > 0:
                 parts.append(f"{dest_b_name} collected Rs. {dest_cash:,.0f}")
             breakdown = " + ".join(parts) if parts else "Rs. 0 paid"
+            cash_breakdown_text = breakdown
             annotated_reason = f"{refund_reason} [Full refund paid out from {branch_name} cash drawer; original collections: {breakdown}]"
         else:
             refund_amount = float(booking.paid_amount or 0)
+            cash_breakdown_text = None
             annotated_reason = refund_reason
 
         from app.helper import is_same_lab_day
@@ -3850,7 +3894,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
             refund_amount=refund_amount,
             reason=annotated_reason,
             tests_summary=tests_summary,
-            approved_by_user_id=authorizing_admin.id,
+            approved_by_user_id=actor_user_id,
             initiated_by_user_id=user_id,
             created_at=now_utc,
             linked_booking_id=snap_linked_bk_id,
@@ -3888,7 +3932,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                 description=expense_desc,
                 payment_method=refund_method,
                 paid_to=saved_patient_name,
-                created_by=authorizing_admin.id
+                created_by=actor_user_id
             )
             db.session.add(new_expense)
             db.session.flush()
@@ -3900,7 +3944,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                 direction="OUT",
                 payment_type=refund_method,
                 transaction_type="Expense",
-                created_by=authorizing_admin.id,
+                created_by=actor_user_id,
                 payment_date=now_utc
             )
             db.session.add(exp_trans)
@@ -3924,7 +3968,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                 ph.status = "Cancelled"
                 ph.settlement_note = f"Auto-cancelled because Booking #{saved_booking_id} was refunded."
                 ph.settled_at = now_utc
-                ph.settled_by = authorizing_admin.id
+                ph.settled_by = actor_user_id
                 db.session.add(ph)
 
             # Account for any TransferHeldCash already settled from Origin -> Dest before this refund
@@ -3950,7 +3994,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                     amount=Decimal(str(effective_orig_held)),
                     status="Pending",
                     description=f"{branch_name} refunded Rs. {effective_orig_held:,.0f} from its drawer on behalf of {orig_b_name} (held cash). Reason: {refund_reason}",
-                    created_by=authorizing_admin.id,
+                    created_by=actor_user_id,
                     created_at=now_utc
                 ))
             if effective_dest_held > 0 and dest_br_id and int(dest_br_id) != int(acting_branch_id):
@@ -3964,7 +4008,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                     amount=Decimal(str(effective_dest_held)),
                     status="Pending",
                     description=f"{branch_name} refunded Rs. {effective_dest_held:,.0f} from its drawer on behalf of {dest_b_name} (collected/settled cash). Reason: {refund_reason}",
-                    created_by=authorizing_admin.id,
+                    created_by=actor_user_id,
                     created_at=now_utc
                 ))
 
@@ -4007,13 +4051,36 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                 if skip_request_id and sr.id == int(skip_request_id):
                     continue
                 sr.status = "Cancelled"
-                sr.reviewed_by = authorizing_admin.id
+                sr.reviewed_by = actor_user_id
                 sr.reviewed_at = now_utc
                 sr.admin_note = f"Auto-cancelled because Booking #{saved_booking_id} was already refunded."
                 sr.processed_refund_log_id = refund_log.id
                 db.session.add(sr)
         except Exception as _sr_err:
             print("Stale refund request cleanup warning:", _sr_err)
+
+        review_req = None
+        if require_admin_review:
+            from app.models.test_booking import RefundApprovalRequest
+            req_reason = f"{refund_reason} [Refund Method: Online]" if refund_method == "Online" else refund_reason
+            review_req = RefundApprovalRequest(
+                booking_id=saved_booking_id,
+                linked_booking_id=snap_linked_bk_id,
+                mr_no=saved_mr_no,
+                patient_name=saved_patient_name,
+                contact_no=saved_contact_no,
+                branch_id=acting_branch_id,
+                refund_amount=Decimal(str(refund_amount)),
+                cash_breakdown=cash_breakdown_text,
+                tests_summary=tests_summary,
+                reason=req_reason or "Refund processed by staff",
+                requested_by=user_id,
+                requested_at=now_utc,
+                status="Pending",
+                processed_refund_log_id=refund_log.id,
+            )
+            db.session.add(review_req)
+            db.session.flush()
 
         # Delete the linked booking and current booking
         if linked_booking:
@@ -4031,7 +4098,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                     a.email.strip() for a in active_admins
                     if a.email and a.email.strip() and "@" in a.email
                 ]
-                if authorizing_admin.email and authorizing_admin.email.strip() not in admin_emails:
+                if authorizing_admin and authorizing_admin.email and authorizing_admin.email.strip() not in admin_emails:
                     admin_emails.append(authorizing_admin.email.strip())
 
                 if admin_emails:
@@ -4043,7 +4110,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                         refund_amount=refund_amount,
                         reason=annotated_reason,
                         branch_name=branch_name,
-                        approver_name=authorizing_admin.name,
+                        approver_name=authorizing_admin.name if authorizing_admin else "Pending Admin Review",
                         initiator_name=initiator_name,
                         refund_time_str=refund_time_str,
                         tests_summary=tests_summary
@@ -4058,10 +4125,16 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
         except Exception as email_err:
             print("Failed to dispatch refund email alert:", email_err)
 
+        msg = (
+            f"Booking #{saved_booking_id} refunded (Rs. {refund_amount:,.2f}) and sent to Admin Portal for review (REQ-{review_req.id})."
+            if review_req
+            else f"Booking #{saved_booking_id} successfully refunded (Rs. {refund_amount:,.2f}) and logged in Case Status ledger."
+        )
         return {
-            "message": f"Booking #{saved_booking_id} successfully refunded (Rs. {refund_amount:,.2f}) and logged in Case Status ledger.",
+            "message": msg,
             "refund_amount": refund_amount,
             "refund_log_id": refund_log.id,
+            "review_request_id": review_req.id if review_req else None,
             "same_day_void": is_same_day_void,
             "refund_method": refund_method
         }, 200
@@ -4135,6 +4208,7 @@ def transfer_and_rebook_service(old_booking_id, target_branch_id, due_amount=0, 
             {
                 "test_id": d.test_id,
                 "amount": d.amount,
+                "discount_amount": getattr(d, "discount_amount", 0) or 0,
                 "quantity": d.quantity if d.quantity else 1,
                 "no_of_films": d.no_of_films if d.no_of_films else 0
             }
@@ -4312,6 +4386,7 @@ def transfer_and_rebook_service(old_booking_id, target_branch_id, due_amount=0, 
                 booking_id=new_booking.id,
                 test_id=t["test_id"],
                 amount=Decimal(str(t["amount"])),
+                discount_amount=Decimal(str(t.get("discount_amount") or 0)),
                 quantity=t["quantity"],
                 no_of_films=films_count
             )

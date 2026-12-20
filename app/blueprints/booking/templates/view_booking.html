@@ -1048,7 +1048,8 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p class="text-muted mb-3">You are assigning <strong id="modalSelectedCount">0</strong> booking(s) to a doctor.</p>
+                <p class="text-muted mb-2">You are assigning <strong id="modalSelectedCount">0</strong> booking(s) to a doctor:</p>
+                <div id="assignSelectedList" class="border rounded-3 bg-light p-2 mb-3" style="max-height:175px; overflow-y:auto;"></div>
                 
                 <div class="alert alert-warning small">
                     <i class="bi bi-exclamation-triangle me-1"></i> Only <b>PENDING</b> (not yet issued) tests will be sent.
@@ -1064,6 +1065,38 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" id="btnConfirmAssignment">Assign Now</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="assignSentSummaryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-check-circle-fill text-success me-2"></i>Cases Sent to Doctor</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted mb-2">
+                    Successfully sent <strong id="assignSentCount">0</strong> case(s) to <strong id="assignSentDoctorName">—</strong>:
+                </p>
+                <div class="border rounded-3 overflow-hidden" style="max-height:240px; overflow-y:auto;">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Patient Name</th>
+                                <th>Test Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="assignSentTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="assignSentSkippedNote" class="alert alert-warning small py-2 px-3 mt-2 mb-0 d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Done</button>
             </div>
         </div>
     </div>
@@ -1705,5 +1738,5 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
-<script src="{{ url_for('booking.static', filename='js/view_booking.js') }}?v=5.10"></script>
+<script src="{{ url_for('booking.static', filename='js/view_booking.js') }}?v=5.14"></script>
 {% endblock %}

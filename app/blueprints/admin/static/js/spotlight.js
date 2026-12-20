@@ -5,6 +5,8 @@
     branchId: 'all',
     hourlyMetric: 'collected',
     activeTab: 'bookings',
+    activityCat: 'all',
+    activitySort: 'desc',
     searchQuery: '',
     autoSyncEnabled: true,
     autoTimer: null,
@@ -430,12 +432,14 @@
     var shifts = L.shifts || [];
     var films = L.films || [];
     var transfers = L.transfers || [];
+    var activity = d.activity_feed || [];
 
     document.getElementById('spTabCntBookings').textContent = bookings.length;
     document.getElementById('spTabCntExpenses').textContent = expenses.length;
     document.getElementById('spTabCntRefunds').textContent = refunds.length;
     document.getElementById('spTabCntShifts').textContent = shifts.length;
     document.getElementById('spTabCntFilms').textContent = films.length + transfers.length;
+    document.getElementById('spTabCntActivity').textContent = activity.length;
 
     var q = (state.searchQuery || '').trim().toLowerCase();
     var match = function (vals) {
@@ -589,6 +593,81 @@
           }).join('') + '</tbody></table>';
       }
       container.innerHTML = outHtml;
+      return;
+    }
+
+    if (state.activeTab === 'activity') {
+      var catDefs = [
+        { key: 'all', label: 'All Events' },
+        { key: 'booking', label: 'Bookings' },
+        { key: 'tech', label: 'Tech & Scans' },
+        { key: 'inventory', label: 'Films & Inv' },
+        { key: 'money', label: 'Money & Shares' },
+        { key: 'refund', label: 'Refunds' },
+        { key: 'transfer', label: 'Transfers' },
+        { key: 'shift', label: 'Shifts' },
+        { key: 'report', label: 'Reports' }
+      ];
+      var catCounts = { all: activity.length };
+      activity.forEach(function (ev) {
+        catCounts[ev.category] = (catCounts[ev.category] || 0) + 1;
+      });
+
+      var toolbarHtml = '<div class="sp-act-toolbar"><div class="sp-act-chips">' +
+        catDefs.map(function (c) {
+          var cnt = catCounts[c.key] || 0;
+          if (c.key !== 'all' && cnt === 0) return '';
+          return '<button type="button" class="sp-act-chip ' + (state.activityCat === c.key ? 'active' : '') + '" data-act-cat="' + c.key + '">' +
+            esc(c.label) + ' <span class="sp-act-cnt">(' + cnt + ')</span></button>';
+        }).join('') +
+        '</div>' +
+        '<button type="button" class="btn btn-sm btn-outline-secondary" id="spActSortBtn" style="font-size:0.74rem;">' +
+        '<i class="bi bi-arrow-down-up me-1"></i>' + (state.activitySort === 'desc' ? 'Newest First' : 'Oldest First') +
+        '</button></div>';
+
+      var filtered = activity.filter(function (ev) {
+        if (state.activityCat !== 'all' && ev.category !== state.activityCat) return false;
+        return match([ev.time, ev.event_type, ev.actor, ev.actor_role, ev.branch_name, ev.headline, ev.detail, ev.ref_id, ev.subject]);
+      });
+
+      if (state.activitySort === 'asc') {
+        filtered = filtered.slice().reverse();
+      }
+
+      if (!filtered.length) {
+        container.innerHTML = toolbarHtml + '<div class="sp-empty"><i class="bi bi-activity"></i>No portal events match this filter for the selected day</div>';
+        return;
+      }
+
+      var catIcons = {
+        booking: 'bi-calendar2-plus',
+        tech: 'bi-camera-reels',
+        inventory: 'bi-upc-scan',
+        money: 'bi-cash-coin',
+        refund: 'bi-arrow-counterclockwise',
+        transfer: 'bi-arrow-left-right',
+        shift: 'bi-person-badge',
+        report: 'bi-file-earmark-medical'
+      };
+
+      var listHtml = '<div class="sp-act-list">' + filtered.map(function (ev) {
+        var ic = catIcons[ev.category] || 'bi-dot';
+        var cls = 'sp-cat-' + (ev.category || 'booking');
+        return '<div class="sp-act-row">' +
+          '<div class="sp-act-time">' + esc(ev.time) + '</div>' +
+          '<div><span class="sp-cat-badge ' + cls + '"><i class="bi ' + ic + '"></i>' + esc(ev.event_type) + '</span></div>' +
+          '<div>' +
+            '<div class="sp-act-head">' + esc(ev.headline) + '</div>' +
+            (ev.detail ? '<div class="sp-act-detail">' + esc(ev.detail) + '</div>' : '') +
+          '</div>' +
+          '<div class="sp-act-meta">' +
+            '<span class="sp-pill sp-pill-muted">' + esc(ev.actor_role) + '</span>' +
+            '<span class="text-muted" style="font-size:0.70rem;">' + esc(ev.branch_name) + '</span>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+
+      container.innerHTML = toolbarHtml + listHtml;
     }
   }
 
@@ -887,6 +966,19 @@
   document.getElementById('spLedgerSearch').addEventListener('input', function () {
     state.searchQuery = this.value || '';
     renderLedgers();
+  });
+
+  document.getElementById('spLedgerContainer').addEventListener('click', function (e) {
+    var chip = e.target.closest('.sp-act-chip');
+    if (chip) {
+      state.activityCat = chip.getAttribute('data-act-cat') || 'all';
+      renderLedgers();
+      return;
+    }
+    if (e.target.closest('#spActSortBtn')) {
+      state.activitySort = state.activitySort === 'desc' ? 'asc' : 'desc';
+      renderLedgers();
+    }
   });
 
   // Dark mode chart re-theme

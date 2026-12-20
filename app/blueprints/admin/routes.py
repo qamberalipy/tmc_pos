@@ -192,6 +192,19 @@ def api_admin_staff_shifts():
     return jsonify(data), 200
 
 
+@admin_bp.route("/api/tech-stats", methods=["GET"])
+@login_required
+def api_admin_tech_stats():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    data = admin_services.get_tech_queue_stats_service(
+        date_str=request.args.get("date"),
+        branch_id=session.get("branch_id"),
+        scope=request.args.get("scope", "branch"),
+    )
+    return jsonify(data), 200
+
+
 # =========================================================
 # ADMIN SPOTLIGHT — DAY IN FOCUS (Admin Only)
 # =========================================================
@@ -367,10 +380,36 @@ def api_get_doctor_messages():
     status_filter = request.args.get('status', 'Pending')
     branch_id = request.args.get('branch_id')
     search_query = request.args.get('q')
+    date_filter = request.args.get('date_filter', 'all')
     res, code = admin_services.get_doctor_message_approvals(
         status_filter=status_filter,
         branch_id=branch_id,
-        search_query=search_query
+        search_query=search_query,
+        date_filter=date_filter,
+    )
+    return jsonify(res), code
+
+
+@admin_bp.route('/api/approvals/doctor-messages/template', methods=['GET'])
+@login_required
+def api_get_doctor_message_template():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.utils.whatsapp import get_whatsapp_template_settings
+    return jsonify(get_whatsapp_template_settings()), 200
+
+
+@admin_bp.route('/api/approvals/doctor-messages/template', methods=['POST'])
+@login_required
+def api_save_doctor_message_template():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    data = request.get_json() or {}
+    res, code = admin_services.update_doctor_whatsapp_template(
+        template_body=data.get("template_body", ""),
+        include_case_info=bool(data.get("include_case_info", False)),
+        admin_user_id=session.get("user_id"),
+        apply_to_pending=bool(data.get("apply_to_pending", True)),
     )
     return jsonify(res), code
 
@@ -859,7 +898,36 @@ def view_role_manuals():
 def view_notification_flows():
     if session.get("user_role") != "admin":
         return redirect(url_for('main.error_page'))
-    return render_template('notification_flows.html')
+    return redirect(url_for('admin.view_approvals') + '#tab-emails-whatsapp')
+
+
+@admin_bp.route('/api/sticker-settings', methods=['GET'])
+@login_required
+def api_get_sticker_settings():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    from app.utils.sticker_settings import get_sticker_size_settings
+    return jsonify(get_sticker_size_settings()), 200
+
+
+@admin_bp.route('/api/sticker-settings', methods=['POST'])
+@login_required
+def api_save_sticker_settings():
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    patient_size = data.get("patient_sticker_size")
+    day_closing_size = data.get("day_closing_sticker_size")
+    from app.utils.sticker_settings import save_sticker_size_settings
+    try:
+        updated = save_sticker_size_settings(
+            patient_size=patient_size,
+            day_closing_size=day_closing_size,
+            user_id=session.get("user_id"),
+        )
+        return jsonify({"success": True, **updated}), 200
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
 
 @admin_bp.route('/api/notification-flows', methods=['GET'])
@@ -887,3 +955,29 @@ def api_toggle_notification_flow(flow_key):
         user_name=session.get("user_name"),
     )
     return jsonify(res), code
+
+
+@admin_bp.route('/api/users/<int:user_id>/force-logout', methods=['POST'])
+@login_required
+def api_force_logout_user(user_id):
+    if session.get("user_role") != "admin":
+        return jsonify({"error": "Unauthorized"}), 403
+    if int(user_id) == int(session.get("user_id")):
+        return jsonify({"error": "You cannot force-logout your own active Admin session."}), 400
+
+    from app.models.user import User
+    from app.utils.force_logout import force_logout_user
+
+    target = User.query.get(user_id)
+    if not target:
+        return jsonify({"error": "User not found."}), 404
+
+    data = request.get_json(silent=True) or {}
+    res = force_logout_user(
+        target_user_id=user_id,
+        admin_user_id=session.get("user_id"),
+        lock_minutes=10,
+        reason=data.get("reason"),
+    )
+    res["message"] = f"{target.name} was force-logged out and blocked from logging in for 10 minutes."
+    return jsonify(res), 200

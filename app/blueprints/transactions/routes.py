@@ -1,7 +1,9 @@
 from flask import redirect, render_template,request,jsonify,session, url_for
 from . import transaction_bp
 from app.blueprints.transactions import services as transactions_services
-from app.decorators import login_required
+from app.decorators import login_required, require_authenticated_blueprint
+
+transaction_bp.before_request(require_authenticated_blueprint)
 from app.models.branch import Branch
 from app.models.expense_head import Expense_head
 

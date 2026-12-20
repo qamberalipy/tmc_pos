@@ -183,11 +183,17 @@ function getAssignedReports() {
                 // Actions based on status
                 let actionBtn = "";
                 if (item.status === "Reported") {
+                    const docxBtn = (!item.report_file_url && item.report_details_id)
+                        ? `<button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="downloadWordReport(${item.report_details_id}, ${item.balance})" title="Download Word (.docx)"><i class="bi bi-file-earmark-word"></i> Word</button>`
+                        : '';
                     actionBtn = `
                         <div class="d-flex flex-column align-items-center">
-                            <button class="btn btn-sm btn-primary shadow-sm" onclick="printReport(${item.report_details_id}, ${item.balance})" title="View / Print Document">
-                                <i class="bi bi-printer"></i> View
-                            </button>
+                            <div class="d-flex align-items-center gap-1">
+                                <button class="btn btn-sm btn-primary shadow-sm" onclick="printReport(${item.report_details_id}, ${item.balance})" title="View / Print / Save PDF">
+                                    <i class="bi bi-printer"></i> View / PDF
+                                </button>
+                                ${docxBtn}
+                            </div>
                             <div class="text-muted mt-1 text-center" style="font-size: 0.70rem; line-height: 1.25;">
                                 <div class="fw-semibold text-dark">${item.assign_to || '-'}</div>
                                 <div>${item.reported_at || ''}</div>
@@ -372,6 +378,14 @@ function printAllFilteredReports() {
 // =======================================================
 // 2. PRINT / VIEW REPORT (CLOUD AWARE)
 // =======================================================
+function downloadWordReport(reportDetailsId, dueAmount) {
+    const isAdmin = (typeof userRole !== 'undefined' && String(userRole).toLowerCase() === 'admin');
+    if (!isAdmin && parseFloat(dueAmount) > 0) {
+        return Swal.fire("Action Blocked", "Cannot download report. Please clear patient dues first.", "warning");
+    }
+    window.location.href = `${baseUrl}/reports/download-patient-report-docx/${reportDetailsId}`;
+}
+
 function printReport(reportDetailsId, dueAmount) {
     if (parseFloat(dueAmount) > 0) {
         return Swal.fire("Action Blocked", "Cannot print report. Please clear patient dues first.", "warning");

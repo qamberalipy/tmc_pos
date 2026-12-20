@@ -13,6 +13,18 @@ def _is_api_request():
     )
 
 
+def require_authenticated_blueprint():
+    """Blueprint-level before_request guard: require an active session on all non-static routes."""
+    if request.endpoint and request.endpoint.endswith('.static'):
+        return None
+    if 'user_id' not in session:
+        if _is_api_request() or request.method != 'GET':
+            return jsonify({"error": "authentication_required", "message": "Please sign in."}), 401
+        flash('Please log in to access this page.', 'warning')
+        return redirect(url_for('main.login'))
+    return None
+
+
 def login_required(f):
     """Require user to be logged in to access a route."""
     @wraps(f)

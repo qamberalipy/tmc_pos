@@ -83,12 +83,6 @@ MENU = {
             "css_class": "nav-group-approvals"
         },
         {
-            "label": "Emails & WhatsApp",
-            "icon": "bi-envelope-check-fill",
-            "endpoint": "admin.view_notification_flows",
-            "css_class": "nav-group-approvals"
-        },
-        {
             "label": "Financials",
             "icon": "bi-bank",
             "endpoint": "admin.view_financials",

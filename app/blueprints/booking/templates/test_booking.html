@@ -223,6 +223,8 @@
               <th class="w-auto">Qty</th>
               <th>Rate</th>
               <th>Total</th>
+              <th>Discount</th>
+              <th>Net</th>
               <th>Days</th>
               <th>Sample</th>
               <th class="d-none">No. of Films</th>
@@ -238,7 +240,7 @@
           <div class="col-lg-6 col-md-6 col-sm-12">
             <div class="mb-2">
               <label class="form-label">Discount:</label>
-              <div class="d-flex mb-2">
+              <div class="d-flex mb-1">
                 <select id="discount_type" class="form-select me-2">
                   <option value="None" disabled>Discount</option>
                   <option value="Percentage">Percentage</option>
@@ -246,6 +248,7 @@
                 </select>
                 <input type="number" id="discount_value" class="form-control" placeholder="Discount Amount" min="0">
               </div>
+              <small id="discount_mode_hint" class="text-muted d-none">Enter discount per test in the table above.</small>
             </div>
 
             <div class="mb-2">
@@ -383,5 +386,5 @@
 
 {% block javascript %}
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="{{ url_for('booking.static', filename='js/test_booking.js') }}?v=2.3"></script>
+<script src="{{ url_for('booking.static', filename='js/test_booking.js') }}?v=2.4"></script>
 {% endblock %}

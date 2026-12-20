@@ -16,7 +16,7 @@
             margin: 0;
             padding: 0;
             background-color: #f0f0f0;
-            font-family: Arial, Helvetica, sans-serif;
+            font-family: 'Arial MT', Arial, Helvetica, sans-serif;
             font-size: 9.6pt;
             color: #000;
         }
@@ -24,29 +24,24 @@
         /* PRINT CONFIGURATION */
         @page {
             size: A4 portrait;
-            margin: 0;
+            margin: 2.5in 14mm 26mm 14mm;
         }
 
         @media print {
-
-            html,
-            body {
-                height: 100%;
-                overflow: hidden;
-                /* Prevents scrollbars triggering pages */
-            }
-
-            body {
-                background-color: white;
+            html, body {
+                height: auto !important;
+                overflow: visible !important;
+                background-color: white !important;
             }
 
             .page-container {
-                box-shadow: none;
-                margin: 0;
-                width: 100%;
-                /* CHANGED: 'auto' prevents forcing a 2nd page */
-                height: auto;
-                overflow: hidden;
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                height: auto !important;
+                min-height: 0 !important;
+                overflow: visible !important;
             }
 
             .no-print {
@@ -54,17 +49,17 @@
             }
         }
 
-        /* PAGE CONTAINER */
+        /* PAGE CONTAINER (SCREEN VIEW) */
         .page-container {
             width: 210mm;
-            height: 297mm;
-            /* Keep fixed height for SCREEN view only */
+            min-height: 297mm;
+            height: auto;
             background: white;
             margin: 20px auto;
             position: relative;
 
-            /* YOUR EXACT PADDING PREFERENCES */
-            padding-top: 62mm;
+            /* EXACT LETTERHEAD PADDING FOR SCREEN PREVIEW */
+            padding-top: 2.5in;
             padding-bottom: 26mm;
             padding-left: 14mm;
             padding-right: 14mm;
@@ -76,10 +71,10 @@
         .patient-header {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 4px 35px;
-            margin-bottom: 15px;
+            gap: 3px 30px;
+            margin-bottom: 8px;
             border-bottom: 2px solid #000;
-            padding-bottom: 10px;
+            padding-bottom: 6px;
         }
 
         .info-row {
@@ -93,7 +88,7 @@
         }
 
         .value {
-            font-weight: normal;
+            font-weight: bold;
             text-transform: uppercase;
         }
 
@@ -107,10 +102,36 @@
             font-size: 10pt;
             text-decoration: underline;
             margin-top: 0;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
             font-weight: bold;
             text-transform: uppercase;
         }
+
+        .screening-disclaimer {
+            border: 1px solid #000;
+            padding: 4px 8px;
+            font-size: 8.5pt;
+            font-style: italic;
+            margin-bottom: 8px;
+            line-height: 1.25;
+        }
+
+        .rich-report-body {
+            font-family: 'Arial MT', Arial, Helvetica, sans-serif;
+            white-space: normal;
+            line-height: 1.32;
+            font-size: 9.6pt;
+        }
+        .rich-report-body p, .rich-report-body div { margin: 0 0 2px 0; }
+        .rich-report-body h1, .rich-report-body h2, .rich-report-body h3, .rich-report-body h4 {
+            margin: 12px 0 2px 0;
+            font-size: 9.6pt;
+            font-weight: bold;
+            text-decoration: underline;
+        }
+        .rich-report-body ul, .rich-report-body ol { margin: 2px 0 6px 20px; padding-left: 8px; }
+        .rich-report-body table { width: 100%; border-collapse: collapse; margin: 6px 0 10px 0; border: none; }
+        .rich-report-body th, .rich-report-body td { border: 1px solid #000; padding: 4px 8px; font-size: 8.8pt; }
 
         .section {
             margin-bottom: 10px;
@@ -132,7 +153,7 @@
 
         /* SIGNATURE BLOCK */
         .signature-section {
-            margin-top: 20px;
+            margin-top: 12px;
             display: flex;
             justify-content: flex-start;
             page-break-inside: avoid;
@@ -144,12 +165,11 @@
         }
 
         .sig-image {
-            height: 35px;
-            margin-bottom: 5px;
+            height: auto;
+            margin-bottom: 3px;
+            font-size: 8.8pt;
             font-style: italic;
             color: #555;
-            display: flex;
-            align-items: end;
         }
 
         .doctor-name {
@@ -191,12 +211,18 @@
 
 <body>
 
-    <div class="ui-controls no-print">
-        <button onclick="window.print()">🖨️ Print Report</button>
+    <div class="ui-controls no-print" style="display:flex; gap:8px; align-items:center;">
+        <button onclick="window.print()">&#128424;&#65039; Print / Save as PDF</button>
+        <a href="{{ url_for('reports.download_patient_report_docx', report_id=report.id) }}"
+           style="background:#0f766e; color:#fff; padding:8px 14px; border-radius:4px; text-decoration:none; font-weight:bold; font-size:13.3px;">
+            &#128196; Download Word (.docx)
+        </a>
     </div>
 
+    {% set proto_flags = (report.scanning_protocols or '').split(',') %}
     <div class="page-container">
 
+        {% if 'no_auto_header' not in proto_flags %}
         <div class="patient-header">
             <div class="info-row">
                 <span class="label">I.D #:</span>
@@ -204,7 +230,7 @@
             </div>
             <div class="info-row">
                 <span class="label">Reporting Date:</span>
-                <span class="value">{{ report.reported_at.split(' ')[0] if report.reported_at else '-' }}</span>
+                <span class="value">{{ report.reporting_date_formatted or (report.reported_at.split(' ')[0] if report.reported_at else '-') }}</span>
             </div>
 
             <div class="info-row">
@@ -213,7 +239,7 @@
             </div>
             <div class="info-row">
                 <span class="label">Examination Date:</span>
-                <span class="value">{{ report.assigned_at.split(' ')[0] if report.assigned_at else '-' }}</span>
+                <span class="value">{{ report.examination_date_formatted or (report.assigned_at.split(' ')[0] if report.assigned_at else '-') }}</span>
             </div>
 
             <div class="info-row">
@@ -225,13 +251,28 @@
                 <span class="value">{{ report.referred_doctor or 'Self' }}</span>
             </div>
         </div>
+        {% endif %}
 
         <div class="report-body">
 
+            {% if 'screening_disclaimer' in proto_flags %}
+            <div class="screening-disclaimer">
+                This is a limited study conducted on the advice of the referring physician to rule out any gross pathology.
+                Further information if required may be available from a complete study of the region in question.
+            </div>
+            {% endif %}
+
+            {% if 'no_auto_header' not in proto_flags %}
             <h1 class="report-title">
                 {{ report.test_name }}
             </h1>
+            {% endif %}
 
+            {% if report.file_mime_type == 'text/html' %}
+            <div class="rich-report-body">
+                {{ report.findings | safe }}
+            </div>
+            {% else %}
             {% if report.clinical_info %}
             <div class="section">
                 <span class="section-title">Clinical Information:</span>
@@ -267,7 +308,9 @@
                 </div>
             </div>
             {% endif %}
+            {% endif %}
 
+            {% if 'no_signature' not in proto_flags %}
             <div class="signature-section">
                 <div class="signature-box">
                     <div class="sig-image">Electronically signed by</div>
@@ -282,10 +325,23 @@
                     </div>
                 </div>
             </div>
+            {% endif %}
 
         </div>
     </div>
 
+    <script>
+        (function () {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('autoprint') === '1') {
+                    window.addEventListener('load', function () {
+                        setTimeout(function () { window.print(); }, 250);
+                    });
+                }
+            } catch (e) {}
+        })();
+    </script>
 </body>
 
 </html>

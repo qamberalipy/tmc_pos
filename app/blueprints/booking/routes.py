@@ -1,9 +1,11 @@
 from flask import redirect, render_template,request,jsonify,session, url_for
 from . import booking_bp
 from app.blueprints.booking import services as booking_services
-from app.decorators import login_required
+from app.decorators import login_required, require_authenticated_blueprint
 from app.extensions import db
 from datetime import datetime, timedelta,timezone
+
+booking_bp.before_request(require_authenticated_blueprint)
 
 @booking_bp.route('/view/test-booking')
 @login_required
@@ -60,8 +62,7 @@ def view_booking_result():
 @booking_bp.route("/receipts")
 @login_required
 def views_receipt():
-
-    return render_template('receipt.html')
+    return redirect(url_for('booking.view_view_booking'))
     
 @booking_bp.route('/transfer/<int:booking_id>')
 @login_required
@@ -99,7 +100,6 @@ def view_receipt(booking_id):
         if status != 200:
             # handle gracefully
             return render_template("error.html", message=data.get("error", "Unknown error")), status
-        print("Receipt Data:", data)
         return render_template("receipt.html", booking=data)
 
     except Exception as e:
@@ -113,7 +113,9 @@ def print_sticker(booking_id):
         booking, status = booking_services.get_booking_details(booking_id)
         if status != 200:
             return render_template("error.html", message=booking.get("error", "Booking not found")), status
-        return render_template('sticker.html', booking=booking)
+        from app.utils.sticker_settings import get_sticker_size_settings
+        sticker_cfg = get_sticker_size_settings()["patient"]
+        return render_template('sticker.html', booking=booking, sticker_cfg=sticker_cfg)
     except Exception as e:
         print(f"Error in print_sticker: {str(e)}")
         return redirect(url_for("main.error_page"))
@@ -143,7 +145,6 @@ def get_test_booking(booking_id):
     try:
         print("Fetching booking details for ID:", booking_id)
         result, status = booking_services.get_booking_details(booking_id)
-        print("Single Booking Data:", result)
         return jsonify(result), status
     except Exception as e:
         print(f"Error in get_test_booking: {str(e)}")
@@ -480,7 +481,6 @@ def list_referral_shares():
     }
     
     response, status = booking_services.get_referral_shares_service(filters)
-    print("Referral Shares List Response:", response)
     return jsonify(response), status
 
 @booking_bp.route('/referral-shares/<int:share_id>/toggle-payment', methods=['POST'])
@@ -563,11 +563,10 @@ def search_patient_api():
 def refund_booking_route(booking_id):
     user_id = session.get("user_id")
     branch_id = session.get("branch_id")
+    user_role = (session.get("user_role") or "").lower()
 
     data = request.get_json() or {}
     reason = (data.get("reason") or "").strip()
-    admin_password = (data.get("admin_password") or "").strip()
-    admin_id = data.get("admin_id")
     refund_method = (data.get("refund_method") or "Cash").strip()
 
     if not user_id:
@@ -576,56 +575,37 @@ def refund_booking_route(booking_id):
     if not reason:
         return jsonify({"error": "Reason is required to process refund."}), 400
 
-    # Unified single-page flow:
-    # - If Admin PIN/password is provided and valid -> process refund instantly.
-    # - If Admin PIN is blank OR invalid -> submit as Pending Remote Approval Request to Admin Portal.
-    if admin_password:
+    if user_role == "admin":
+        from app.models.user import User
+        admin_user = User.query.get(user_id)
+        if not admin_user:
+            return jsonify({"error": "Admin account not found"}), 401
         result, status = booking_services.process_refund_service(
             booking_id=booking_id,
             user_id=user_id,
             branch_id=branch_id,
             refund_reason=reason,
-            admin_password=admin_password,
-            admin_id=admin_id,
+            remote_approved_admin=admin_user,
+            approval_source="Admin Direct",
             refund_method=refund_method
         )
         if status == 200:
             result["mode"] = "instant"
-            return jsonify(result), 200
-        if status != 401:
-            return jsonify(result), status
+        return jsonify(result), status
 
-        # PIN did not match -> fall back to remote approval request for Admin Portal
-        req_res, req_status = booking_services.create_refund_approval_request_service(
-            booking_id=booking_id,
-            user_id=user_id,
-            branch_id=branch_id,
-            reason=reason,
-            pin_mismatch=True,
-            refund_method=refund_method
-        )
-        if req_status == 201:
-            req_res["mode"] = "remote_request"
-            req_res["pin_mismatch"] = True
-            req_res["message"] = (
-                f"Admin PIN was not matched — submitted as Remote Refund Request REQ-{req_res.get('request_id')} "
-                f"to the Admin Portal for approval."
-            )
-            return jsonify(req_res), 202
-        return jsonify(req_res), req_status
-
-    # PIN left blank -> create remote approval request directly
-    req_res, req_status = booking_services.create_refund_approval_request_service(
+    # Staff / non-admin: refund executes immediately and queues for Admin review
+    result, status = booking_services.process_refund_service(
         booking_id=booking_id,
         user_id=user_id,
         branch_id=branch_id,
-        reason=reason,
+        refund_reason=reason,
+        require_admin_review=True,
+        approval_source="Pending Admin Review",
         refund_method=refund_method
     )
-    if req_status == 201:
-        req_res["mode"] = "remote_request"
-        req_res["pin_mismatch"] = False
-    return jsonify(req_res), req_status
+    if status == 200:
+        result["mode"] = "instant_pending_review"
+    return jsonify(result), status
 
 @booking_bp.route("/api/active-admins", methods=["GET"])
 @login_required

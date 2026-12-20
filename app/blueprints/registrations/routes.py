@@ -1,7 +1,9 @@
 from flask import redirect, render_template,request,jsonify,session, url_for
 from . import registrations_bp
 from app.blueprints.registrations import services as registrations_services
-from app.decorators import login_required
+from app.decorators import login_required, require_authenticated_blueprint
+
+registrations_bp.before_request(require_authenticated_blueprint)
 
 
 @registrations_bp.route('/add-test')

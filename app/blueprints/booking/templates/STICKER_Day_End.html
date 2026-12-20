@@ -5,8 +5,11 @@
 <title>Cash Envelope Sticker — {{ d.meta.branch_name }}</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
+{% set s_w = (sticker_cfg.width_in if sticker_cfg else 5.0) %}
+{% set s_h = (sticker_cfg.height_in if sticker_cfg else 4.0) %}
+{% set s_code = (sticker_cfg.code if sticker_cfg else '4x5') %}
 @page {
-    size: 5in 4in landscape;
+    size: {{ s_w }}in {{ s_h }}in landscape;
     margin: 0;
 }
 
@@ -25,8 +28,8 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body { 
-    width: 5in; 
-    height: 4in; 
+    width: {{ s_w }}in; 
+    height: {{ s_h }}in; 
     background: #d9dee5;
     display: flex;
     align-items: center;
@@ -44,8 +47,8 @@ body {
 
 /* STICKER CONTAINER */
 .sticker {
-    width: 5in;
-    height: 4in;
+    width: {{ s_w }}in;
+    height: {{ s_h }}in;
     background: #fff;
     border: 2.5px solid var(--navy);
     border-radius: 8px;
@@ -182,10 +185,10 @@ body {
     background: #fbfcfe;
     border: 1.5px solid var(--rule-2);
     border-radius: 4px;
-    padding: 10px 14px;
+    padding: 7px 14px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     flex: 1;
     justify-content: center;
 }
@@ -195,22 +198,23 @@ body {
     justify-content: space-between;
     align-items: baseline;
 }
-.fin-row .k { font-size: 12px; font-weight: 700; color: var(--ink2); }
+.fin-row .k { font-size: 11.5px; font-weight: 700; color: var(--ink2); }
 .fin-row .v { 
     font-family: 'JetBrains Mono', monospace; 
-    font-size: 15px; 
+    font-size: 14px; 
     font-weight: 900; 
     color: var(--ink); 
 }
+.fin-row.online .v { color: #0369a1; }
 .fin-row.expense .v { color: var(--red); }
 
 .fin-row.total {
     border-top: 2px dashed var(--navy);
-    padding-top: 8px;
-    margin-top: 4px;
+    padding-top: 6px;
+    margin-top: 2px;
 }
-.fin-row.total .k { color: var(--navy); font-size: 15px; font-weight: 900; }
-.fin-row.total .v { color: var(--navy); font-size: 24px; font-weight: 900; }
+.fin-row.total .k { color: var(--navy); font-size: 14px; font-weight: 900; }
+.fin-row.total .v { color: var(--navy); font-size: 21px; font-weight: 900; }
 
 /* BOTTOM PANE */
 .bottom-pane {
@@ -299,19 +303,33 @@ body {
     cursor: text;
 }
 
+/* SIZE-SPECIFIC ADAPTIVE SCALING */
+.sticker.size-4x4 { font-size: 90%; }
+.sticker.size-4x4 .sticker-top { padding: 6px 10px; }
+.sticker.size-4x4 .sticker-top .brand { font-size: 15px; }
+.sticker.size-4x4 .bag-area { padding: 4px 8px; }
+
+.sticker.size-4x6 { font-size: 12.5px; }
+.sticker.size-4x6 .sticker-top { padding: 10px 18px; }
+.sticker.size-4x6 .sticker-top .brand { font-size: 21px; }
+.sticker.size-4x6 .sticker-top .brand small { font-size: 9.5px; }
+.sticker.size-4x6 .sticker-top .badge { font-size: 11.5px; padding: 5px 12px; }
+.sticker.size-4x6 .date-strip { font-size: 13px; padding: 5px 16px; }
+.sticker.size-4x6 .bag-area .k { font-size: 11.5px; }
+
 /* PRINT SETTINGS */
 @media print {
     html, body {
-        width: 5in;
-        height: 4in;
+        width: {{ s_w }}in;
+        height: {{ s_h }}in;
         background: #fff !important;
         margin: 0;
         padding: 0;
         display: block;
     }
     .sticker {
-        width: 5in;
-        height: 4in;
+        width: {{ s_w }}in;
+        height: {{ s_h }}in;
         border-radius: 8px;
         border: 2.5px solid var(--navy);
         page-break-inside: avoid;
@@ -322,7 +340,7 @@ body {
 </head>
 <body>
 
-<div class="sticker">
+<div class="sticker size-{{ s_code }}">
 
     <!-- HEADER -->
     <div class="sticker-top">
@@ -361,6 +379,11 @@ body {
             <div class="fin-row">
                 <span class="k">Total Income</span>
                 <span class="v">Rs. {{ num(d.summary.total_income) }}</span>
+            </div>
+            {% set online_transferred = (d.summary.online_income or 0) + (d.summary.card_income or 0) + (d.summary.other_income or 0) %}
+            <div class="fin-row online">
+                <span class="k">Online Transferred</span>
+                <span class="v">Rs. {{ num(online_transferred) }}</span>
             </div>
             <div class="fin-row expense">
                 <span class="k">(−) Expenses</span>

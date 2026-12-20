@@ -73,7 +73,10 @@ def start_multipart_upload(filename, content_type, target_folder=None, file_size
     bucket = os.environ.get('R2_BUCKET_NAME')
     
     try:
-        response = s3.create_multipart_upload(Bucket=bucket, Key=file_key, ContentType=content_type)
+        mp_kwargs = {'Bucket': bucket, 'Key': file_key, 'ContentType': content_type}
+        if safe_filename:
+            mp_kwargs['ContentDisposition'] = f'attachment; filename="{safe_filename}"'
+        response = s3.create_multipart_upload(**mp_kwargs)
         return response['UploadId'], file_key
     except ClientError as e:
         print(f"[R2 Init Error]: {e.response['Error']['Message']}")
@@ -148,7 +151,7 @@ def finish_multipart_upload(file_key, upload_id, parts):
         raise Exception("Storage integration failed during chunk assembly.")
 
 
-def generate_presigned_download_url(file_key_or_url, expires_in=600):
+def generate_presigned_download_url(file_key_or_url, expires_in=600, filename=None):
     """Return a short-lived presigned GET URL for a stored R2 object."""
     raw = str(file_key_or_url or '').strip()
     if not raw:
@@ -169,8 +172,42 @@ def generate_presigned_download_url(file_key_or_url, expires_in=600):
     ttl = max(60, min(int(expires_in or 600), 900))
     s3 = get_r2_client()
     bucket = os.environ.get('R2_BUCKET_NAME')
+    params = {'Bucket': bucket, 'Key': clean_key}
+    if filename:
+        raw_name = os.path.basename(str(filename).strip()).replace('"', '').replace('\r', '').replace('\n', '')
+        safe_name = raw_name or secure_filename(str(filename)) or 'download'
+        params['ResponseContentDisposition'] = f'attachment; filename="{safe_name}"'
     return s3.generate_presigned_url(
         ClientMethod='get_object',
-        Params={'Bucket': bucket, 'Key': clean_key},
+        Params=params,
         ExpiresIn=ttl,
     )
+
+
+def upload_bytes_to_r2(file_bytes, filename, content_type='application/pdf', target_folder='doctor_reports'):
+    """Directly upload an in-memory bytes buffer to Cloudflare R2 and return its public URL."""
+    if not file_bytes:
+        raise ValueError("Cannot upload empty file.")
+    size_int = len(file_bytes)
+    if size_int > MAX_UPLOAD_BYTES:
+        raise ValueError(f"File size exceeds maximum limit ({MAX_UPLOAD_BYTES} bytes).")
+
+    safe_filename = secure_filename(filename or 'report.pdf') or 'report.pdf'
+    file_extension = os.path.splitext(safe_filename)[1].lower() or '.pdf'
+    unique_filename = f"{uuid.uuid4().hex}{file_extension}"
+
+    category_folder = ALLOWED_MIME_TYPES.get(content_type, 'documents')
+    safe_target = secure_filename(target_folder) if target_folder else 'misc'
+    file_key = f"{safe_target}/{category_folder}/{unique_filename}"
+
+    s3 = get_r2_client()
+    bucket = os.environ.get('R2_BUCKET_NAME')
+    s3.put_object(
+        Bucket=bucket,
+        Key=file_key,
+        Body=file_bytes,
+        ContentType=content_type,
+        ContentDisposition=f'attachment; filename="{safe_filename}"',
+    )
+    base_url = PUBLIC_DOMAIN.rstrip('/')
+    return f"{base_url}/{file_key}"

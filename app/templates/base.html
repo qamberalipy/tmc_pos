@@ -6,9 +6,17 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <script>
     (function () {
-      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-      var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
-      if (csrfToken && window.fetch) {
+      function readCookie(name) {
+        var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return m ? decodeURIComponent(m[1]) : '';
+      }
+      window.getLiveCsrfToken = function () {
+        var fromCookie = readCookie('tmc_csrf_token');
+        if (fromCookie) return fromCookie;
+        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        return csrfMeta ? (csrfMeta.getAttribute('content') || '') : '';
+      };
+      if (window.fetch) {
         var origFetch = window.fetch.bind(window);
         window.fetch = function (input, init) {
           init = init || {};
@@ -16,7 +24,8 @@
           var isStateChanging = ['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(method) !== -1;
           var urlStr = typeof input === 'string' ? input : (input && input.url) || '';
           var isSameOrigin = !/^https?:\/\//i.test(urlStr) || urlStr.indexOf(window.location.origin) === 0;
-          if (isStateChanging && isSameOrigin) {
+          var csrfToken = window.getLiveCsrfToken();
+          if (csrfToken && isStateChanging && isSameOrigin) {
             if (init.headers instanceof Headers) {
               if (!init.headers.has('X-CSRFToken')) init.headers.set('X-CSRFToken', csrfToken);
             } else {
@@ -267,8 +276,14 @@
       </a>
       {% endif %}
       {% if session.get('user_role') == 'admin' %}
-      <a href="{{ url_for('booking.view_case_statuses') }}"
+      <a href="{{ url_for('booking.view_view_booking') }}"
          class="admin-header-action-btn d-inline-flex align-items-center gap-2 ms-3"
+         title="View Bookings">
+        <i class="bi bi-list-check"></i>
+        <span class="d-none d-md-inline">View Booking</span>
+      </a>
+      <a href="{{ url_for('booking.view_case_statuses') }}"
+         class="admin-header-action-btn d-inline-flex align-items-center gap-2 ms-2"
          title="Open Master Case Status Directory">
         <i class="bi bi-clipboard2-pulse"></i>
         <span class="d-none d-md-inline">Case Statuses</span>
@@ -290,6 +305,19 @@
         <kbd class="ags-kbd d-none d-xl-inline-flex">Ctrl K</kbd>
         <div class="admin-global-search-dropdown d-none" id="adminGlobalSearchDropdown" role="listbox"></div>
       </div>
+      {% elif session.get('user_role') == 'staff' %}
+      <a href="{{ url_for('booking.view_test_booking') }}"
+         class="admin-header-action-btn d-inline-flex align-items-center gap-2 ms-3"
+         title="New Test Booking">
+        <i class="bi bi-clipboard-plus"></i>
+        <span class="d-none d-md-inline">Test Booking</span>
+      </a>
+      <a href="{{ url_for('booking.view_view_booking') }}"
+         class="admin-header-action-btn d-inline-flex align-items-center gap-2 ms-2"
+         title="View Bookings">
+        <i class="bi bi-list-check"></i>
+        <span class="d-none d-md-inline">View Booking</span>
+      </a>
       {% endif %}
     </div>
 
@@ -514,15 +542,34 @@
   <script src="{{ url_for('static', filename='vendor/axios/axios.min.js') }}"></script>
   <script>
     (function () {
-      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-      var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
-      if (csrfToken) {
-        if (window.axios) {
-          window.axios.defaults.headers.common['X-CSRFToken'] = csrfToken;
-        }
-        if (window.jQuery) {
-          window.jQuery.ajaxSetup({ headers: { 'X-CSRFToken': csrfToken } });
-        }
+      var getTok = window.getLiveCsrfToken || function () {
+        var m = document.querySelector('meta[name="csrf-token"]');
+        return m ? (m.getAttribute('content') || '') : '';
+      };
+      if (window.axios) {
+        window.axios.defaults.headers.common['X-CSRFToken'] = getTok();
+        window.axios.interceptors.request.use(function (config) {
+          var method = (config.method || 'get').toUpperCase();
+          if (['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(method) !== -1) {
+            var tok = getTok();
+            if (tok) {
+              config.headers = config.headers || {};
+              config.headers['X-CSRFToken'] = tok;
+            }
+          }
+          return config;
+        });
+      }
+      if (window.jQuery) {
+        window.jQuery.ajaxSetup({
+          beforeSend: function (xhr, settings) {
+            var method = (settings.type || 'GET').toUpperCase();
+            if (['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(method) !== -1) {
+              var tok = getTok();
+              if (tok) xhr.setRequestHeader('X-CSRFToken', tok);
+            }
+          }
+        });
       }
     })();
   </script>
