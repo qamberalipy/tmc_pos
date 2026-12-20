@@ -2145,6 +2145,108 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
             "duration": dur_str
         })
 
+    # 10a. Technician Attendance & Waiting Times (Box 09a + First/Last Box on Page 2)
+    def _fmt_wait_words(avg_sec):
+        if avg_sec is None:
+            return "No attended patients today"
+        total_s = max(0, int(round(avg_sec)))
+        hrs, rem = divmod(total_s, 3600)
+        mins, secs = divmod(rem, 60)
+        if hrs > 0:
+            return f"{hrs} hr{'s' if hrs != 1 else ''} {mins} min{'s' if mins != 1 else ''}"
+        if mins > 0:
+            return f"{mins} min{'s' if mins != 1 else ''}" + (f" {secs} sec{'s' if secs != 1 else ''}" if secs > 0 else "")
+        return f"{secs} sec{'s' if secs != 1 else ''}"
+
+    branch_tech_rows = (
+        db.session.query(User.id, User.name)
+        .join(Role, User.role_id == Role.id)
+        .filter(
+            func.lower(Role.role) == "techician",
+            User.branch_id == branch_id,
+            or_(User.is_active == True, User.is_active.is_(None)),
+        )
+        .order_by(User.id.asc())
+        .all()
+    )
+    tech_name_by_id = {int(uid): (uname or f"Tech #{uid}") for uid, uname in branch_tech_rows}
+
+    attended_q = (
+        db.session.query(
+            TestBooking.id,
+            TestBooking.patient_name,
+            TestBooking.create_at,
+            TestBooking.tech_done_at,
+            TestBooking.tech_done_by,
+        )
+        .filter(
+            TestBooking.branch_id == branch_id,
+            TestBooking.tech_work_status == "Done",
+            TestBooking.tech_done_at.isnot(None),
+            TestBooking.tech_done_at >= start_utc,
+            TestBooking.tech_done_at < end_utc,
+            or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out.is_(None)),
+        )
+        .order_by(TestBooking.tech_done_at.asc())
+    )
+    attended_rows = attended_q.all()
+
+    missing_tech_ids = {
+        int(r.tech_done_by)
+        for r in attended_rows
+        if r.tech_done_by is not None and int(r.tech_done_by) not in tech_name_by_id
+    }
+    if missing_tech_ids:
+        for uid, uname in db.session.query(User.id, User.name).filter(User.id.in_(missing_tech_ids)).all():
+            tech_name_by_id[int(uid)] = uname or f"Tech #{uid}"
+
+    tech_attended_counts = {uid: 0 for uid in tech_name_by_id.keys()}
+    wait_seconds_list = []
+    for r in attended_rows:
+        if r.tech_done_by is not None:
+            tid = int(r.tech_done_by)
+            tech_attended_counts[tid] = tech_attended_counts.get(tid, 0) + 1
+        if r.create_at and r.tech_done_at:
+            c_dt = r.create_at if r.create_at.tzinfo else r.create_at.replace(tzinfo=timezone.utc)
+            d_dt = r.tech_done_at if r.tech_done_at.tzinfo else r.tech_done_at.replace(tzinfo=timezone.utc)
+            diff_s = (d_dt - c_dt).total_seconds()
+            if 0 <= diff_s <= 86400:
+                wait_seconds_list.append(diff_s)
+
+    tech_list_rows = [
+        {
+            "tech_id": uid,
+            "name": tech_name_by_id.get(uid, f"Tech #{uid}"),
+            "attended_count": tech_attended_counts.get(uid, 0),
+        }
+        for uid in sorted(tech_attended_counts.keys(), key=lambda x: (-tech_attended_counts.get(x, 0), x))
+    ]
+    avg_wait_sec = (sum(wait_seconds_list) / len(wait_seconds_list)) if wait_seconds_list else None
+
+    def _build_edge_patient(row):
+        if not row:
+            return None
+        t_local = to_local(row.tech_done_at)
+        t_str = t_local.strftime("%I:%M %p").lstrip("0") if t_local else "—"
+        tid = int(row.tech_done_by) if row.tech_done_by is not None else None
+        tname = tech_name_by_id.get(tid, f"Tech #{tid}") if tid is not None else "Unassigned"
+        return {
+            "booking_id": row.id,
+            "patient_name": row.patient_name or "Patient",
+            "attended_time": t_str,
+            "tech_id": tid,
+            "tech_name": tname,
+        }
+
+    technician_attendance = {
+        "technicians": tech_list_rows,
+        "total_attended": len(attended_rows),
+        "avg_wait_text": _fmt_wait_words(avg_wait_sec),
+        "wait_sample_count": len(wait_seconds_list),
+        "first_patient": _build_edge_patient(attended_rows[0]) if attended_rows else None,
+        "last_patient": _build_edge_patient(attended_rows[-1]) if attended_rows else None,
+    }
+
     # 11. Activity Summary (for Shift Sheet Box 05 & Sticker)
     activity_summary = [
         {"category": "Contrast", "cases": mri_contrast["cases"], "amount": mri_contrast["amount"]},
@@ -2246,6 +2348,7 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
             "contrast": contrast_data
         },
         "working_staff": working_staff_list,
+        "technician_attendance": technician_attendance,
         "activity_summary": activity_summary,
         "reconciliation": reconciliation,
         "fn": {

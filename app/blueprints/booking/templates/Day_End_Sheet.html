@@ -677,6 +677,16 @@ table.grid tr.unassigned td {
     [contenteditable="true"]:hover {
         background: transparent !important;
     }
+    body.print-only-page-1 #sheetPage2 { display: none !important; }
+    body.print-only-page-1 #sheetPage1 {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+    body.print-only-page-2 #sheetPage1 { display: none !important; }
+    body.print-only-page-2 #sheetPage2 {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
 }
 
 /* Compact Cash Reconciliation (Extra / Short Cash) & Month-End Memo */
@@ -701,14 +711,16 @@ table.grid tr.unassigned td {
 </head>
 <body>
 
-<div class="toolbar">
-    <button class="btn-print" onclick="window.print()">🖨️ Print (2 sheets, A4)</button>
+<div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+    <button class="btn-print" onclick="printClosingPage(1)">🖨️ Print Page 1</button>
+    <button class="btn-print" onclick="printClosingPage(2)" style="background:#0f766e;">🖨️ Print Page 2</button>
+    <button class="btn-print" onclick="printClosingPage(0)" style="background:#475569;">🖨️ Print Both (2 sheets)</button>
 </div>
 
 <!-- ═══════════════════════════════════════════ -->
 <!-- SHEET 1 — PAGE 1 -->
 <!-- ═══════════════════════════════════════════ -->
-<div class="sheet">
+<div class="sheet" id="sheetPage1">
 
     <div class="masthead">
         <div class="masthead-badge">DAY<small>Closing</small></div>
@@ -1026,7 +1038,7 @@ table.grid tr.unassigned td {
 <!-- ═══════════════════════════════════════════ -->
 <!-- SHEET 2 — PAGE 2 -->
 <!-- ═══════════════════════════════════════════ -->
-<div class="sheet">
+<div class="sheet" id="sheetPage2">
 
     <div class="masthead">
         <div class="masthead-badge">DAY<small>Closing</small></div>
@@ -1181,6 +1193,87 @@ table.grid tr.unassigned td {
                         {% endfor %}
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <!-- ═══ 09a TECHNICIAN ATTENDANCE & FIRST/LAST PATIENT BOX ═══ -->
+        {% set ta = d.technician_attendance or {} %}
+        <div class="cols-2">
+            <div class="sec">
+                <div class="sec-hd">
+                    <span class="num">09a</span>
+                    <h2>Technician Attendance &amp; Wait Time</h2>
+                    <span class="rule"></span>
+                </div>
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th style="width:52px;">Tech ID</th>
+                            <th>Technician</th>
+                            <th class="num">Patients Attended</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in ta.technicians or [] %}
+                        <tr>
+                            <td class="mono" style="font-weight:700;color:var(--navy);">#{{ t.tech_id }}</td>
+                            <td>{{ t.name }}</td>
+                            <td class="num"><span class="pill tech">{{ num(t.attended_count) }}</span></td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" style="text-align:center;color:var(--muted);padding:6px 0;">No technicians found for this branch</td></tr>
+                        {% endfor %}
+                        <tr class="total">
+                            <td colspan="2">Total Attended</td>
+                            <td class="num">{{ num(ta.total_attended or 0) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div style="margin-top:6px;padding:6px 8px;background:#f8fafc;border:1px solid #cbd5e1;border-left:3px solid var(--navy);border-radius:4px;font-size:9px;line-height:1.35;color:var(--ink);">
+                    {% if (ta.wait_sample_count or 0) > 0 %}
+                    Average patient waiting time today was <strong>{{ ta.avg_wait_text }}</strong> across <strong>{{ num(ta.wait_sample_count) }}</strong> attended {{ 'patient' if ta.wait_sample_count == 1 else 'patients' }}.
+                    {% else %}
+                    Average patient waiting time: <strong>{{ ta.avg_wait_text or 'No attended patients today' }}</strong>.
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="sec">
+                <div class="sec-hd">
+                    <span class="num">09b</span>
+                    <h2>First &amp; Last Patient Attended</h2>
+                    <span class="rule"></span>
+                </div>
+                <div class="inv-stack">
+                    <div class="inv-card">
+                        <div class="inv-title">First Patient Attended</div>
+                        <div class="inv-body">
+                            {% if ta.first_patient %}
+                            <table>
+                                <tr><td class="k">Attended Time</td><td class="v">{{ ta.first_patient.attended_time }}</td></tr>
+                                <tr><td class="k">Booking ID</td><td class="v">#{{ ta.first_patient.booking_id }} <span style="font-weight:500;color:var(--muted);font-size:8.5px;">({{ ta.first_patient.patient_name }})</span></td></tr>
+                                <tr><td class="k">Attended By</td><td class="v">{{ ta.first_patient.tech_name }}{% if ta.first_patient.tech_id %} <span style="color:var(--muted);font-size:8.5px;">(ID #{{ ta.first_patient.tech_id }})</span>{% endif %}</td></tr>
+                            </table>
+                            {% else %}
+                            <div style="padding:6px 0;text-align:center;color:var(--muted);font-size:8.5px;">No patient attended today</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="inv-card">
+                        <div class="inv-title">Last Patient Attended</div>
+                        <div class="inv-body">
+                            {% if ta.last_patient %}
+                            <table>
+                                <tr><td class="k">Attended Time</td><td class="v">{{ ta.last_patient.attended_time }}</td></tr>
+                                <tr><td class="k">Booking ID</td><td class="v">#{{ ta.last_patient.booking_id }} <span style="font-weight:500;color:var(--muted);font-size:8.5px;">({{ ta.last_patient.patient_name }})</span></td></tr>
+                                <tr><td class="k">Attended By</td><td class="v">{{ ta.last_patient.tech_name }}{% if ta.last_patient.tech_id %} <span style="color:var(--muted);font-size:8.5px;">(ID #{{ ta.last_patient.tech_id }})</span>{% endif %}</td></tr>
+                            </table>
+                            {% else %}
+                            <div style="padding:6px 0;text-align:center;color:var(--muted);font-size:8.5px;">No patient attended today</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -1343,6 +1436,21 @@ function calcDayVariance() {
         txt.textContent = diff.toLocaleString('en-US') + ' (Short Cash)';
         row.className = 'variance short';
     }
+}
+function printClosingPage(pageNum) {
+    document.body.classList.remove('print-only-page-1', 'print-only-page-2');
+    if (pageNum === 1) {
+        document.body.classList.add('print-only-page-1');
+    } else if (pageNum === 2) {
+        document.body.classList.add('print-only-page-2');
+    }
+    const cleanup = () => {
+        document.body.classList.remove('print-only-page-1', 'print-only-page-2');
+        window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
 }
 </script>
 </body>
