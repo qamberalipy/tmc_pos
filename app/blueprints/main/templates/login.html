@@ -2,22 +2,32 @@
 <html lang="en">
 
 <head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TMC Diagnostic Center — Login</title>
   <link href="https://fonts.googleapis.com/css2?family=Cambria:wght@300;400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('main.static', filename='main/css/login.css') }}">
-  <link rel="stylesheet" href="{{ url_for('main.static', filename='main/css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('main.static', filename='main/css/login.css') }}?v=2">
   <style>
     .flash {
       position: relative;
-      padding: 10px 40px 10px 10px;
+      padding: 10px 40px 10px 12px;
       margin: 10px 0;
-      border-radius: 4px;
+      border-radius: 8px;
       font-weight: bold;
+      font-size: 0.9rem;
+      line-height: 1.35;
       text-align: center;
+      word-break: break-word;
     }
 
     .flash.success {
       background-color: #d4edda;
       color: #155724;
+    }
+
+    .flash.warning {
+      background-color: #fff3cd;
+      color: #856404;
     }
 
     .flash.error {
@@ -47,8 +57,8 @@
       <div class="img-div">
         <img src="{{ url_for('static', filename='fulllogo.png') }}" alt="Logo" />
       </div>
-      <input type="email" name="email" placeholder="Email" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" required pattern="^[^@\s]+@[^@\s]+\.[^@\s]+$" />
-      <input type="password" name="password" placeholder="Password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" required />
+      <input type="email" name="email" placeholder="Email" inputmode="email" autocapitalize="none" autocomplete="new-password" readonly ontouchstart="this.removeAttribute('readonly');" onfocus="this.removeAttribute('readonly');" required pattern="^[^@\s]+@[^@\s]+\.[^@\s]+$" />
+      <input type="password" name="password" placeholder="Password" autocomplete="new-password" readonly ontouchstart="this.removeAttribute('readonly');" onfocus="this.removeAttribute('readonly');" required />
       {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
       {% for category, message in messages %}

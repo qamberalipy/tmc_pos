@@ -4,20 +4,22 @@
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
 }
 
 body {
   display: grid;
   place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
-  padding: 0 2rem;
+  padding: 1.5rem 1rem;
+  overflow-x: hidden;
   background: #f5f5f5;
-  font-family: "Cambria";
-  animation: rotate 6s infinite alternate linear;
+  font-family: "Cambria", Georgia, serif;
 }
 
-@media (width >= 500px) {
+@media (min-width: 500px) {
   body {
     padding: 0;
   }
@@ -31,6 +33,7 @@ body {
   height: 100vmin;
   border-radius: 47% 53% 61% 39% / 45% 51% 49% 55%;
   background: #e5133a;
+  pointer-events: none;
 }
 
 .background-texture::after {
@@ -43,14 +46,17 @@ body {
   border-radius: inherit;
   background: #143d81;
 }
-.img-div{
 
+.img-div {
+  display: flex;
+  justify-content: center;
 }
-.img-div img{
-    width: 85%;
-    height: auto;
-    /* max-width: 100px; */
-    margin: 0 auto;
+
+.img-div img {
+  width: 85%;
+  max-width: 260px;
+  height: auto;
+  margin: 0 auto;
 }
 
 .card-container {
@@ -58,7 +64,8 @@ body {
   position: relative;
   z-index: 3;
   width: 100%;
-  margin: 0 1.25rem;
+  max-width: 24rem;
+  margin: 0 auto;
   padding: 10.625rem 1.875rem 3.375rem;
   border-radius: 1.25rem;
   background: #fff;
@@ -71,17 +78,18 @@ body {
   position: absolute;
   top: -55rem;
   left: 50%;
-  translate: -50% 0;
+  transform: translateX(-50%);
   width: 62.5rem;
   height: 62.5rem;
   border-radius: 50%;
   background: #216ce7;
 }
 
-@media (width >= 500px) {
+@media (min-width: 500px) {
   .card-container {
     margin: 0;
     width: 22.5rem;
+    max-width: none;
   }
 }
 
@@ -101,6 +109,7 @@ body {
 .form > input,
 .form > button {
   width: 100%;
+  min-height: 3rem;
   height: 3rem;
   border-radius: 2.25rem;
 }
@@ -108,9 +117,16 @@ body {
 .form > input {
   border: 1px solid #ebebeb;
   font-family: inherit;
-  font-size: 1rem;
-  padding: 0 1.5rem;
+  font-size: 16px;
+  padding: 0 1.35rem;
   color: #11274c;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form > input:focus {
+  border-color: #216ce7;
+  box-shadow: 0 0 0 3px rgba(33, 108, 231, 0.14);
 }
 
 .form > input::placeholder {
@@ -120,6 +136,7 @@ body {
 .form > button {
   cursor: pointer;
   width: 100%;
+  min-height: 3rem;
   height: 3rem;
   padding: 0 12px;
   background: #216ce7;
@@ -130,13 +147,59 @@ body {
   font-weight: 600;
   text-align: center;
   letter-spacing: 0.5px;
-  transition: all 0.375s;
+  transition: all 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.form > button:active {
+  transform: scale(0.985);
+  background: #1a58c2;
 }
 
 .card-container > footer {
   color: #a1a1a1;
+  font-size: 0.92rem;
 }
 
 .card-container > footer > a {
   color: #216ce7;
+}
+
+/* Mobile viewports (< 500px) */
+@media (max-width: 499px) {
+  .card-container {
+    padding: 7.75rem 1.35rem 2.25rem;
+    border-radius: 1.15rem;
+    box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 12%);
+  }
+
+  .card-container::before {
+    top: -56.5rem;
+  }
+
+  .img-div img {
+    width: 78%;
+    max-width: 240px;
+  }
+
+  .form {
+    gap: 0.85rem;
+    margin-bottom: 1.6rem;
+  }
+}
+
+/* Short / landscape mobile viewports */
+@media (max-height: 640px) {
+  body {
+    padding: 1rem;
+  }
+
+  .card-container {
+    padding-top: 5.5rem;
+    padding-bottom: 1.5rem;
+  }
+
+  .card-container::before {
+    top: -58.5rem;
+  }
 }
