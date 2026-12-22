@@ -537,6 +537,7 @@
                             <th style="min-width: 100px;">Discount</th>
                             <th class="text-center" style="min-width: 85px;">Status</th>
                             <th style="min-width: 145px;">Created By</th>
+                            <th style="min-width: 145px;">Transferred By</th>
                             <th class="text-center" style="min-width: 120px;">Action</th>
                         </tr>
                     </thead>
@@ -720,6 +721,87 @@
         </div>
     </div>
 </div>
+
+<!-- FINANCIAL STATUS MODAL (opens when clicking Paid / Partial / Unpaid pill) -->
+<div class="modal fade" id="financialStatusModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white py-2 px-3">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0" id="fsTitle">Financial Status</h6>
+                    <div class="small text-white-50" id="fsSubTitle">—</div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="fsStatusPill"></span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="modal-body p-3">
+                <div id="fsLoader" class="text-center py-4">
+                    <div class="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
+                    <span class="text-muted small">Loading financial summary...</span>
+                </div>
+                <div id="fsError" class="alert alert-danger d-none mb-0"></div>
+                <div id="fsContent" style="display:none;">
+                    <div class="row g-2 mb-3" id="fsTiles"></div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span>Collection Progress</span>
+                            <span id="fsProgressLabel" class="fw-semibold text-dark"></span>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-success" id="fsProgressBar" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div id="fsTransferBox" class="alert alert-info py-2 px-3 small mb-3 d-none"></div>
+                    <div class="mb-3">
+                        <h6 class="fw-bold small text-uppercase text-secondary mb-2">
+                            <i class="bi bi-clipboard2-pulse me-1"></i>Tests &amp; Charges
+                        </h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered mb-0 align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Test Name</th>
+                                        <th class="text-center">Qty</th>
+                                        <th class="text-end">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fsTestsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold small text-uppercase text-secondary mb-2">
+                            <i class="bi bi-cash-coin me-1"></i>Payment &amp; Clearance Ledger
+                        </h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered mb-0 align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Type</th>
+                                        <th class="text-end">Amount</th>
+                                        <th>Method</th>
+                                        <th>Date &amp; Time</th>
+                                        <th>By</th>
+                                        <th>Branch</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fsPaymentsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-primary btn-sm" id="fsOpenFullDetailsBtn">
+                    <i class="bi bi-eye me-1"></i>View Full Details
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block javascript %}
@@ -732,5 +814,5 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 
-<script src="{{ url_for('booking.static', filename='js/appointments_transfers.js') }}?v=7"></script>
+<script src="{{ url_for('booking.static', filename='js/appointments_transfers.js') }}?v=9"></script>
 {% endblock %}

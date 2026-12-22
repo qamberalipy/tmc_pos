@@ -245,7 +245,7 @@ $(document).ready(function () {
             if (data.length === 0) {
                 tbody.html(`
                     <tr>
-                        <td colspan="11" class="text-center py-5 border-0">
+                        <td colspan="12" class="text-center py-5 border-0">
                             <div class="d-flex flex-column align-items-center justify-content-center py-3">
                                 <div class="empty-state-icon-circle mb-3">
                                     <i class="bi bi-calendar-x text-secondary" style="font-size: 2rem; opacity: 0.6;"></i>
@@ -268,6 +268,7 @@ $(document).ready(function () {
             $("#tableRecordCount").text(`${data.length} record(s) found`);
 
             data.forEach(function (r) {
+                let dispBid = r.display_booking_id || r.booking_id;
                 // Type badge: softer pill shape, subordinate origin/destination branch text
                 let typeBadge = '';
                 if (r.is_transferred_out || r.type === 'Transferred Out') {
@@ -353,19 +354,28 @@ $(document).ready(function () {
                     const ri = r.refund_info || {};
                     const byLine = ri.refunded_by ? `<div class="text-muted mt-1" style="font-size:0.68rem; line-height:1.25;"><i class="bi bi-person me-1"></i>By: <strong>${escH(ri.refunded_by)}</strong></div>` : '';
                     const atLine = ri.refunded_at ? `<div class="text-muted font-monospace" style="font-size:0.66rem; line-height:1.25;"><i class="bi bi-clock me-1"></i>${escH(ri.refunded_at)}</div>` : '';
-                    const apprLine = ri.approved_by ? `<div class="text-success" style="font-size:0.67rem; line-height:1.25;"><i class="bi bi-shield-check me-1"></i>Approved: <strong>${escH(ri.approved_by)}</strong></div>` : '';
-                    statusBadge = `<span class="badge badge-pill-soft bg-danger text-white border border-danger"><i class="bi bi-arrow-counterclockwise" style="font-size: 0.65rem;"></i> Refunded</span>${byLine}${atLine}${apprLine}`;
+                    let reviewLine = '';
+                    const revSt = ri.review_status || (ri.approved_by === 'Pending Admin Review' ? 'Pending' : (String(ri.approved_by || '').includes('Flagged') ? 'Flagged' : 'Approved'));
+                    const revBy = ri.reviewer_name || ri.approved_by || '';
+                    if (revSt === 'Flagged') {
+                        reviewLine = `<div class="text-danger" style="font-size:0.67rem; line-height:1.25;"><i class="bi bi-flag-fill me-1"></i>Review: <strong>Flagged</strong>${revBy ? ' (' + escH(revBy) + ')' : ''}</div>`;
+                    } else if (revSt === 'Pending') {
+                        reviewLine = `<div class="text-warning-emphasis" style="font-size:0.67rem; line-height:1.25;"><i class="bi bi-hourglass-split me-1"></i>Review: <strong>Pending</strong></div>`;
+                    } else {
+                        reviewLine = `<div class="text-success" style="font-size:0.67rem; line-height:1.25;"><i class="bi bi-shield-check me-1"></i>Review: <strong>Approved</strong>${revBy ? ' (' + escH(revBy) + ')' : ''}</div>`;
+                    }
+                    statusBadge = `<span class="badge badge-pill-soft bg-danger text-white border border-danger"><i class="bi bi-arrow-counterclockwise" style="font-size: 0.65rem;"></i> Refunded</span>${byLine}${atLine}${reviewLine}`;
                 } else if (r.is_deleted || r.status === 'Deleted') {
                     const di = r.deleted_info || {};
                     const dMeta = di.deleted_by ? `<div class="text-muted mt-1" style="font-size:0.67rem; line-height:1.25;">By: ${escH(di.deleted_by)}<br>${escH(di.deleted_at || '')}</div>` : '';
                     statusBadge = `<span class="badge badge-pill-soft bg-dark text-white"><i class="bi bi-trash3-fill" style="font-size: 0.65rem;"></i> Deleted</span>${dMeta}`;
                 } else {
                     if (r.status === 'Paid') {
-                        statusBadge = `<span class="badge badge-pill-soft status-pill-paid"><i class="bi bi-check-circle-fill" style="font-size: 0.65rem;"></i> Paid</span>`;
+                        statusBadge = `<button type="button" class="badge badge-pill-soft status-pill-paid border-0 btn-financial-status" data-id="${r.booking_id}" data-display-id="${dispBid}" style="cursor:pointer;" title="Click to view financial status"><i class="bi bi-check-circle-fill" style="font-size: 0.65rem;"></i> Paid</button>`;
                     } else if (r.status === 'Partial') {
-                        statusBadge = `<span class="badge badge-pill-soft status-pill-partial"><i class="bi bi-pie-chart-fill" style="font-size: 0.65rem;"></i> Partial</span>`;
+                        statusBadge = `<button type="button" class="badge badge-pill-soft status-pill-partial border-0 btn-financial-status" data-id="${r.booking_id}" data-display-id="${dispBid}" style="cursor:pointer;" title="Click to view financial status"><i class="bi bi-pie-chart-fill" style="font-size: 0.65rem;"></i> Partial</button>`;
                     } else {
-                        statusBadge = `<span class="badge badge-pill-soft status-pill-unpaid"><i class="bi bi-exclamation-circle-fill" style="font-size: 0.65rem;"></i> Unpaid</span>`;
+                        statusBadge = `<button type="button" class="badge badge-pill-soft status-pill-unpaid border-0 btn-financial-status" data-id="${r.booking_id}" data-display-id="${dispBid}" style="cursor:pointer;" title="Click to view financial status"><i class="bi bi-exclamation-circle-fill" style="font-size: 0.65rem;"></i> Unpaid</button>`;
                     }
                     if (r.refund_info && r.refund_info.status === 'PendingApproval') {
                         const pi = r.refund_info;
@@ -384,7 +394,6 @@ $(document).ready(function () {
 
                 // Action buttons: Add to Queue (for pending Transferred In) + View + Convert (for normal Appointments)
                 let queueBtnHtml = '';
-                let dispBid = r.display_booking_id || r.booking_id;
                 if (r.is_transferred_in && r.is_queued === false) {
                     const safePt = String(r.patient_name || 'Patient').replace(/"/g, '&quot;');
                     queueBtnHtml = `
@@ -438,6 +447,16 @@ $(document).ready(function () {
                 let dateStr = r.date || ((r.datetime || r.created_at || '').split(' ')[0]) || '—';
                 let timeStr = r.time || ((r.datetime || r.created_at || '').split(' ').slice(1).join(' ')) || '';
 
+                let trByCell = '';
+                if (r.transferred_by || r.transferred_date) {
+                    trByCell = `
+                        <div class="small fw-semibold text-dark text-nowrap"><i class="bi bi-person me-1 text-muted"></i>${escH(r.transferred_by || '—')}</div>
+                        <div class="text-muted font-monospace text-nowrap" style="font-size:0.75rem;">${escH(r.transferred_date || '—')}</div>
+                        ${r.transferred_time ? `<div class="text-muted font-monospace text-nowrap" style="font-size:0.72rem;"><i class="bi bi-clock me-1"></i>${escH(r.transferred_time)}</div>` : ''}`;
+                } else {
+                    trByCell = `<span class="text-muted small">—</span>`;
+                }
+
                 let rowHtml = `
                     <tr data-booking-id="${r.booking_id}" data-display-booking-id="${dispBid}">
                         <td><span class="fw-bold text-dark">#${dispBid}</span></td>
@@ -457,6 +476,7 @@ $(document).ready(function () {
                             <div class="text-muted font-monospace text-nowrap" style="font-size:0.75rem;">${dateStr}</div>
                             ${timeStr ? `<div class="text-muted font-monospace text-nowrap" style="font-size:0.72rem;"><i class="bi bi-clock me-1"></i>${timeStr}</div>` : ''}
                         </td>
+                        <td data-order="${r.transferred_sort_ts || ''}">${trByCell}</td>
                         <td class="text-center">
                             <div class="d-flex justify-content-center align-items-center gap-1 flex-wrap action-btn-group" style="min-width: 140px;">
                                 ${queueBtnHtml}
@@ -1079,6 +1099,122 @@ $(document).ready(function () {
         });
 
         doc.save(fileName);
+    });
+
+    // =============================================================
+    // 6b. FINANCIAL STATUS MODAL (Paid / Partial / Unpaid pill click)
+    // =============================================================
+    let fsActiveBookingId = null;
+    $(document).on("click", ".btn-financial-status", function (e) {
+        e.preventDefault();
+        const bookingId = $(this).data("id");
+        if (!bookingId) return;
+        fsActiveBookingId = bookingId;
+
+        $("#fsTitle").text("Financial Status — #" + ($(this).data("display-id") || bookingId));
+        $("#fsSubTitle").text("Loading...");
+        $("#fsStatusPill").html("");
+        $("#fsLoader").show();
+        $("#fsError").addClass("d-none").text("");
+        $("#fsContent").hide();
+
+        const modalEl = document.getElementById("financialStatusModal");
+        if (modalEl) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+
+        axios.get(`${baseUrl}/booking/full-details/${bookingId}`)
+            .then(res => {
+                const d = res.data || {};
+                const dispBid = d.display_booking_id || d.booking_id || bookingId;
+                $("#fsTitle").text("Financial Status — #" + dispBid);
+                $("#fsSubTitle").text((d.patient_name || "Patient") + " • MR: " + (d.mr_no || "N/A") + " • " + (d.branch_name || ""));
+
+                const totalAmt = Number(d.total_amount || 0);
+                const discVal = Number(d.discount_value || 0);
+                const netRec = Number(d.net_receivable || 0);
+                const paidAmt = Number(d.paid_amount || 0);
+                const dueAmt = Number(d.due_amount || 0);
+                const discLabel = (d.discount_type && d.discount_type !== "None")
+                    ? (d.discount_type === "Percentage" ? discVal + "%" : "Rs. " + discVal.toFixed(2))
+                    : "Rs. 0.00";
+
+                if (dueAmt <= 0) {
+                    $("#fsStatusPill").html('<span class="badge bg-success">Paid</span>');
+                } else if (paidAmt > 0) {
+                    $("#fsStatusPill").html('<span class="badge bg-warning text-dark">Partial</span>');
+                } else {
+                    $("#fsStatusPill").html('<span class="badge bg-danger">Unpaid</span>');
+                }
+
+                $("#fsTiles").html(`
+                    <div class="col-6 col-md"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Total Billed</div><div class="fd-stat-value">Rs. ${totalAmt.toFixed(2)}</div></div></div>
+                    <div class="col-6 col-md"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Discount</div><div class="fd-stat-value text-warning">${escH(discLabel)}</div></div></div>
+                    <div class="col-6 col-md"><div class="fd-stat-tile bg-light border"><div class="fd-stat-label">Net Receivable</div><div class="fd-stat-value">Rs. ${netRec.toFixed(2)}</div></div></div>
+                    <div class="col-6 col-md"><div class="fd-stat-tile bg-success bg-opacity-10 border border-success"><div class="fd-stat-label text-success">Paid</div><div class="fd-stat-value text-success">Rs. ${paidAmt.toFixed(2)}</div></div></div>
+                    <div class="col-12 col-md"><div class="fd-stat-tile ${dueAmt > 0 ? 'bg-danger bg-opacity-10 border border-danger' : 'bg-light border'}"><div class="fd-stat-label ${dueAmt > 0 ? 'text-danger' : ''}">Remaining Due</div><div class="fd-stat-value ${dueAmt > 0 ? 'text-danger' : ''}">Rs. ${dueAmt.toFixed(2)}</div></div></div>
+                `);
+
+                const pct = netRec > 0 ? Math.min(100, Math.max(0, (paidAmt / netRec) * 100)) : 100;
+                $("#fsProgressBar").css("width", pct.toFixed(1) + "%");
+                $("#fsProgressLabel").text(`Rs. ${paidAmt.toFixed(2)} / Rs. ${netRec.toFixed(2)} (${pct.toFixed(0)}%)`);
+
+                const heldTxns = (d.payment_transactions || []).filter(t => t.transaction_type === "TransferOut_Held");
+                const heldTotal = heldTxns.reduce((acc, t) => acc + Number(t.amount || 0), 0);
+                if (d.is_transferred_in || d.is_transferred_out || heldTotal > 0) {
+                    const destCollected = Math.max(0, paidAmt - heldTotal);
+                    $("#fsTransferBox").removeClass("d-none").html(
+                        `<i class="bi bi-arrow-left-right me-1"></i><strong>Transfer Breakdown:</strong> Held at Origin: <strong>Rs. ${heldTotal.toFixed(2)}</strong> &bull; Collected at Destination: <strong>Rs. ${destCollected.toFixed(2)}</strong> &bull; Remaining Due: <strong>Rs. ${dueAmt.toFixed(2)}</strong>`
+                    );
+                } else {
+                    $("#fsTransferBox").addClass("d-none").html("");
+                }
+
+                let testRows = "";
+                (d.tests || []).forEach(t => {
+                    testRows += `<tr>
+                        <td class="small fw-semibold">${escH(t.test_name || "—")}</td>
+                        <td class="text-center small">${t.quantity || 1}</td>
+                        <td class="text-end small">Rs. ${Number(t.amount || 0).toFixed(2)}</td>
+                    </tr>`;
+                });
+                $("#fsTestsBody").html(testRows || '<tr><td colspan="3" class="text-muted text-center small">No test lines.</td></tr>');
+
+                let payRows = "";
+                (d.payment_transactions || []).forEach(t => {
+                    const tBadge = t.transaction_type === "Initial"
+                        ? '<span class="badge bg-primary">Initial</span>'
+                        : t.transaction_type === "TransferOut_Held"
+                            ? '<span class="badge bg-warning text-dark">Initial (Held)</span>'
+                            : '<span class="badge bg-info text-dark">Due Clearance</span>';
+                    payRows += `<tr>
+                        <td>${tBadge}</td>
+                        <td class="text-end fw-semibold small">Rs. ${Number(t.amount || 0).toFixed(2)}</td>
+                        <td><span class="badge bg-secondary">${escH(t.payment_type || "—")}</span></td>
+                        <td class="small">${escH(t.payment_date || "—")}</td>
+                        <td class="small">${escH(t.created_by_name || "—")}</td>
+                        <td class="small">${escH(t.branch_name || "—")}</td>
+                    </tr>`;
+                });
+                $("#fsPaymentsBody").html(payRows || '<tr><td colspan="6" class="text-muted text-center small">No payments recorded.</td></tr>');
+
+                $("#fsLoader").hide();
+                $("#fsContent").show();
+            })
+            .catch(err => {
+                console.error("Error loading financial status:", err);
+                $("#fsLoader").hide();
+                $("#fsError").removeClass("d-none").text(err.response?.data?.error || "Failed to load financial status.");
+            });
+    });
+
+    $("#fsOpenFullDetailsBtn").on("click", function () {
+        if (!fsActiveBookingId) return;
+        const fsModalEl = document.getElementById("financialStatusModal");
+        if (fsModalEl) {
+            bootstrap.Modal.getOrCreateInstance(fsModalEl).hide();
+        }
+        $(`.btn-view-full-details[data-id="${fsActiveBookingId}"]`).first().trigger("click");
     });
 
     // 7. Initial Setup & Load on DOM ready

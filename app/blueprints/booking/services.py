@@ -3228,6 +3228,7 @@ def get_all_film_activity_log(branch_id=None, from_date=None, to_date=None):
                 except Exception:
                     pass
 
+        _user_name_map_tr = {u.id: u.name for u in User.query.all()} if any(r.is_transferred_in for r in rows) else {}
         results = []
         for log, user_name, action_branch_name in raw_logs:
             bk = bookings_map.get(log.booking_id)
@@ -5651,6 +5652,17 @@ def get_appointments_and_transfers_service(branch_id=None, user_role=None, filte
                     )
                 ).all()
                 for rl in rlogs:
+                    appr_src = (rl.approval_source or "").strip()
+                    if appr_src == "Pending Admin Review":
+                        review_status = "Pending"
+                        reviewer_name = ""
+                    elif appr_src == "Admin Flagged":
+                        review_status = "Flagged"
+                        reviewer_name = user_name_map.get(rl.approved_by_user_id, "Admin")
+                    else:
+                        review_status = "Approved"
+                        reviewer_name = user_name_map.get(rl.approved_by_user_id, "Admin")
+
                     r_payload = {
                         "status": "Refunded",
                         "refund_amount": float(rl.refund_amount or 0),
@@ -5662,7 +5674,9 @@ def get_appointments_and_transfers_service(branch_id=None, user_role=None, filte
                         "refunded_by": user_name_map.get(rl.initiated_by_user_id, "Staff"),
                         "refunded_at": to_local(rl.created_at, "%d-%b-%Y %I:%M:%S %p") if rl.created_at else "—",
                         "approved_by": user_name_map.get(rl.approved_by_user_id, "Admin"),
-                        "approval_source": rl.approval_source or "Admin PIN",
+                        "review_status": review_status,
+                        "reviewer_name": reviewer_name,
+                        "approval_source": appr_src or "Admin PIN",
                         "refunding_branch": br_name_map.get(rl.branch_id, f"Branch #{rl.branch_id}"),
                         "reason": rl.reason or "",
                     }
@@ -5785,11 +5799,15 @@ def get_appointments_and_transfers_service(branch_id=None, user_role=None, filte
                     "refund_info": refund_info,
                     "deleted_info": d_info,
                     "type": "Transferred Out",
-                    "date": to_local(r.transferred_at, "%Y-%m-%d") if r.transferred_at else "",
+                    "date": to_local(r.transferred_at, "%d-%b-%Y") if r.transferred_at else "",
                     "time": to_local(r.transferred_at, "%I:%M:%S %p") if r.transferred_at else "",
-                    "datetime": to_local(r.transferred_at, "%Y-%m-%d %I:%M:%S %p") if r.transferred_at else "",
-                    "created_at": to_local(r.transferred_at, "%Y-%m-%d %I:%M:%S %p") if r.transferred_at else "",
+                    "datetime": to_local(r.transferred_at, "%d-%b-%Y %I:%M:%S %p") if r.transferred_at else "",
+                    "created_at": to_local(r.transferred_at, "%d-%b-%Y %I:%M:%S %p") if r.transferred_at else "",
                     "created_by": r.transferred_by_name or "",
+                    "transferred_by": r.transferred_by_name or "",
+                    "transferred_date": to_local(r.transferred_at, "%d-%b-%Y") if r.transferred_at else "",
+                    "transferred_time": to_local(r.transferred_at, "%I:%M:%S %p") if r.transferred_at else "",
+                    "transferred_sort_ts": r.transferred_at.isoformat() if r.transferred_at else "",
                     "total_amount": total_val,
                     "paid_amount": paid_val,
                     "due_amount": due_val,
@@ -5935,6 +5953,7 @@ def get_appointments_and_transfers_service(branch_id=None, user_role=None, filte
                     if bk_k:
                         active_pending_refund_map[bk_k] = p_info
 
+        _user_name_map_tr = {u.id: u.name for u in User.query.all()} if any(r.is_transferred_in for r in rows) else {}
         results = []
         for r in rows:
             # Resolved type: 'both', 'Appointment', or 'Transferred In'
@@ -5959,6 +5978,10 @@ def get_appointments_and_transfers_service(branch_id=None, user_role=None, filte
                 status = "Unpaid"
 
             transfer_log = None
+            transferred_by_name = ""
+            transferred_date_str = ""
+            transferred_time_str = ""
+            transferred_sort_ts = ""
             orig_bid = r.transferred_from_booking_id if r.is_transferred_in else None
             if r.is_transferred_in:
                 log = BookingTransferLog.query.filter_by(new_booking_id=r.id).first()
@@ -5966,11 +5989,15 @@ def get_appointments_and_transfers_service(branch_id=None, user_role=None, filte
                     if not orig_bid and log.old_booking_id:
                         orig_bid = log.old_booking_id
                     from_branch = Branch.query.get(log.from_branch_id) if log.from_branch_id else None
+                    transferred_by_name = _user_name_map_tr.get(log.transferred_by_user_id, "") if log.transferred_by_user_id else ""
+                    transferred_date_str = to_local(log.transferred_at, "%d-%b-%Y") if log.transferred_at else ""
+                    transferred_time_str = to_local(log.transferred_at, "%I:%M:%S %p") if log.transferred_at else ""
+                    transferred_sort_ts = log.transferred_at.isoformat() if log.transferred_at else ""
                     transfer_log = {
                         "log_id": log.id,
                         "from_branch_id": log.from_branch_id,
                         "from_branch_name": from_branch.branch_name if from_branch else f"Branch #{log.from_branch_id}",
-                        "transferred_at": to_local(log.transferred_at, "%Y-%m-%d %H:%M:%S") if log.transferred_at else None,
+                        "transferred_at": to_local(log.transferred_at, "%d-%b-%Y %I:%M:%S %p") if log.transferred_at else None,
                         "reason": log.reason,
                         "cash_held": float(log.transferred_cash_held or 0)
                     }
@@ -6000,10 +6027,14 @@ def get_appointments_and_transfers_service(branch_id=None, user_role=None, filte
                 "is_deleted": False,
                 "refund_info": active_pending_refund_map.get(r.id) or (active_pending_refund_map.get(orig_bid) if orig_bid else None),
                 "type": resolved_type,
-                "date": to_local(r.create_at, "%Y-%m-%d") if r.create_at else "",
+                "date": to_local(r.create_at, "%d-%b-%Y") if r.create_at else "",
                 "time": to_local(r.create_at, "%I:%M:%S %p") if r.create_at else "",
-                "datetime": to_local(r.create_at, "%Y-%m-%d %I:%M:%S %p") if r.create_at else "",
-                "created_at": to_local(r.create_at, "%Y-%m-%d %I:%M:%S %p") if r.create_at else "",
+                "datetime": to_local(r.create_at, "%d-%b-%Y %I:%M:%S %p") if r.create_at else "",
+                "created_at": to_local(r.create_at, "%d-%b-%Y %I:%M:%S %p") if r.create_at else "",
+                "transferred_by": transferred_by_name,
+                "transferred_date": transferred_date_str,
+                "transferred_time": transferred_time_str,
+                "transferred_sort_ts": transferred_sort_ts,
                 "total_amount": total_val,
                 "paid_amount": paid_val,
                 "due_amount": due_val,
