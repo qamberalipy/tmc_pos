@@ -558,6 +558,131 @@
     .sp-act-row { grid-template-columns: 1fr; gap: 0.35rem; }
     .sp-act-meta { align-items: flex-start; flex-direction: row; gap: 0.5rem; }
   }
+
+  /* ── KPI Card Expandable Dropdown Trigger & Drawer ── */
+  .sp-kpi-card { position: relative; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+  .sp-kpi-card.is-open {
+    border-color: var(--sp-accent) !important;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+  }
+  .sp-kpi-dd-btn {
+    border: 1px solid var(--sp-border-strong);
+    background: var(--sp-surface-subtle);
+    color: var(--sp-ink-2);
+    font-size: 0.69rem;
+    font-weight: 700;
+    padding: 0.18rem 0.52rem;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    align-self: flex-start;
+    transition: all 0.14s ease;
+  }
+  .sp-kpi-dd-btn:hover, .sp-kpi-card.is-open .sp-kpi-dd-btn {
+    background: var(--sp-accent);
+    border-color: var(--sp-accent);
+    color: #fff;
+  }
+  .sp-kpi-drawer {
+    margin-top: -0.35rem;
+    margin-bottom: 1rem;
+    border: 1.5px solid var(--sp-accent);
+    border-radius: 12px;
+    background: var(--sp-surface);
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+  .sp-kpi-drawer-head {
+    padding: 0.65rem 1rem;
+    background: var(--sp-surface-subtle);
+    border-bottom: 1px solid var(--sp-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .sp-kpi-drawer-body {
+    max-height: 340px;
+    overflow: auto;
+  }
+
+  /* ── 6 Enlargeable Ledger Boxes Grid ── */
+  .sp-boxes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1.25rem;
+  }
+  @media (max-width: 992px) {
+    .sp-boxes-grid { grid-template-columns: 1fr; }
+  }
+  .sp-ledger-box {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sp-ledger-box-head {
+    padding: 0.7rem 0.95rem;
+    border-bottom: 1px solid var(--sp-border);
+    background: var(--sp-surface-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .sp-ledger-box-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+  }
+  .sp-ledger-box-body {
+    height: 290px;
+    overflow: auto;
+  }
+  .sp-enlarge-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+  }
+  .sp-enlarge-modal {
+    width: 100%;
+    max-width: 1320px;
+    max-height: 90vh;
+    background: var(--sp-surface);
+    border-radius: 14px;
+    border: 1px solid var(--sp-border-strong);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sp-enlarge-head {
+    padding: 0.85rem 1.15rem;
+    border-bottom: 1px solid var(--sp-border);
+    background: var(--sp-surface-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+  .sp-enlarge-body {
+    flex: 1;
+    overflow: auto;
+  }
 </style>
 {% endblock stylesheets %}
 
@@ -603,6 +728,21 @@
       <div class="sp-skel" style="height:11px; width:85%;"></div>
     </div>
     {% endfor %}
+  </div>
+
+  <!-- Expandable KPI Dropdown Drawer (Shows breakdown for whichever KPI card is opened) -->
+  <div class="sp-kpi-drawer d-none" id="spKpiDrawer">
+    <div class="sp-kpi-drawer-head">
+      <div class="d-flex align-items-center gap-2">
+        <strong id="spKpiDrawerTitle" style="font-size:0.88rem;">Breakdown</strong>
+        <span class="sp-pill sp-pill-muted" id="spKpiDrawerCount">0</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <input type="text" id="spKpiDrawerSearch" class="form-control form-control-sm" placeholder="Filter…" style="width:180px;">
+        <button type="button" class="sp-btn" id="spKpiDrawerCloseBtn"><i class="bi bi-x-lg"></i>Close</button>
+      </div>
+    </div>
+    <div class="sp-kpi-drawer-body table-responsive" id="spKpiDrawerBody"></div>
   </div>
 
   <!-- Branches at a Glance (With Live Staff Names On Duty & Cash/Online Split) -->
@@ -749,33 +889,77 @@
     </div>
   </div>
 
-  <!-- Row 3: Complete Day Records Ledgers (ALWAYS VISIBLE) -->
-  <div class="sp-card sp-panel" id="spotLedgerSection">
-    <div class="sp-panel-head">
-      <div class="sp-tabs-bar p-0 border-0 bg-transparent" role="tablist">
-        <button type="button" class="sp-tab-btn active" data-sp-tab="bookings">
-          <span>Bookings</span><span class="sp-tab-cnt" id="spTabCntBookings">0</span>
-        </button>
-        <button type="button" class="sp-tab-btn" data-sp-tab="expenses">
-          <span>Expenses</span><span class="sp-tab-cnt" id="spTabCntExpenses">0</span>
-        </button>
-        <button type="button" class="sp-tab-btn" data-sp-tab="refunds">
-          <span>Refunds &amp; Deleted</span><span class="sp-tab-cnt" id="spTabCntRefunds">0</span>
-        </button>
-        <button type="button" class="sp-tab-btn" data-sp-tab="shifts">
-          <span>Shifts</span><span class="sp-tab-cnt" id="spTabCntShifts">0</span>
-        </button>
-        <button type="button" class="sp-tab-btn" data-sp-tab="films">
-          <span>Films &amp; Transfers</span><span class="sp-tab-cnt" id="spTabCntFilms">0</span>
-        </button>
-        <button type="button" class="sp-tab-btn" data-sp-tab="activity">
-          <span><i class="bi bi-activity me-1"></i>Activity Log</span><span class="sp-tab-cnt" id="spTabCntActivity">0</span>
-        </button>
-      </div>
-      <input type="text" id="spLedgerSearch" class="form-control form-control-sm" placeholder="Filter records…" style="max-width:210px;">
+  <!-- Row 3: 6 Enlargeable Day Record Boxes (Replaces Tab System) -->
+  <div id="spotLedgerSection">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <h2 class="sp-panel-title">Day Records &amp; Live Logs</h2>
+      <input type="text" id="spLedgerSearch" class="form-control form-control-sm" placeholder="Search across all 6 boxes…" style="max-width:240px;">
     </div>
-    <div class="table-responsive" id="spLedgerContainer">
-      <div class="sp-empty">Loading day records…</div>
+    <div class="sp-boxes-grid" id="spLedgerBoxesGrid">
+      <div class="sp-card sp-ledger-box" data-sp-box="bookings">
+        <div class="sp-ledger-box-head">
+          <h3 class="sp-ledger-box-title"><i class="bi bi-journal-medical text-primary"></i>Bookings <span class="sp-tab-cnt" id="spTabCntBookings">0</span></h3>
+          <button type="button" class="sp-btn sp-enlarge-btn" data-sp-enlarge="bookings"><i class="bi bi-arrows-fullscreen"></i>Enlarge</button>
+        </div>
+        <div class="sp-ledger-box-body table-responsive" id="spBoxBodyBookings"><div class="sp-empty">Loading…</div></div>
+      </div>
+
+      <div class="sp-card sp-ledger-box" data-sp-box="expenses">
+        <div class="sp-ledger-box-head">
+          <h3 class="sp-ledger-box-title"><i class="bi bi-wallet2 text-warning"></i>Expenses <span class="sp-tab-cnt" id="spTabCntExpenses">0</span></h3>
+          <button type="button" class="sp-btn sp-enlarge-btn" data-sp-enlarge="expenses"><i class="bi bi-arrows-fullscreen"></i>Enlarge</button>
+        </div>
+        <div class="sp-ledger-box-body table-responsive" id="spBoxBodyExpenses"><div class="sp-empty">Loading…</div></div>
+      </div>
+
+      <div class="sp-card sp-ledger-box" data-sp-box="refunds">
+        <div class="sp-ledger-box-head">
+          <h3 class="sp-ledger-box-title"><i class="bi bi-arrow-counterclockwise text-danger"></i>Refunds &amp; Deleted <span class="sp-tab-cnt" id="spTabCntRefunds">0</span></h3>
+          <button type="button" class="sp-btn sp-enlarge-btn" data-sp-enlarge="refunds"><i class="bi bi-arrows-fullscreen"></i>Enlarge</button>
+        </div>
+        <div class="sp-ledger-box-body table-responsive" id="spBoxBodyRefunds"><div class="sp-empty">Loading…</div></div>
+      </div>
+
+      <div class="sp-card sp-ledger-box" data-sp-box="shifts">
+        <div class="sp-ledger-box-head">
+          <h3 class="sp-ledger-box-title"><i class="bi bi-clock-history text-success"></i>Shifts <span class="sp-tab-cnt" id="spTabCntShifts">0</span></h3>
+          <button type="button" class="sp-btn sp-enlarge-btn" data-sp-enlarge="shifts"><i class="bi bi-arrows-fullscreen"></i>Enlarge</button>
+        </div>
+        <div class="sp-ledger-box-body table-responsive" id="spBoxBodyShifts"><div class="sp-empty">Loading…</div></div>
+      </div>
+
+      <div class="sp-card sp-ledger-box" data-sp-box="films">
+        <div class="sp-ledger-box-head">
+          <h3 class="sp-ledger-box-title"><i class="bi bi-film text-info"></i>Films &amp; Transfers <span class="sp-tab-cnt" id="spTabCntFilms">0</span></h3>
+          <button type="button" class="sp-btn sp-enlarge-btn" data-sp-enlarge="films"><i class="bi bi-arrows-fullscreen"></i>Enlarge</button>
+        </div>
+        <div class="sp-ledger-box-body table-responsive" id="spBoxBodyFilms"><div class="sp-empty">Loading…</div></div>
+      </div>
+
+      <div class="sp-card sp-ledger-box" data-sp-box="activity">
+        <div class="sp-ledger-box-head">
+          <h3 class="sp-ledger-box-title"><i class="bi bi-activity text-primary"></i>Activity Log <span class="sp-tab-cnt" id="spTabCntActivity">0</span></h3>
+          <button type="button" class="sp-btn sp-enlarge-btn" data-sp-enlarge="activity"><i class="bi bi-arrows-fullscreen"></i>Enlarge</button>
+        </div>
+        <div class="sp-ledger-box-body table-responsive" id="spBoxBodyActivity"><div class="sp-empty">Loading…</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Enlarge Overlay for any of the 6 Boxes -->
+  <div class="sp-enlarge-overlay d-none" id="spEnlargeOverlay">
+    <div class="sp-enlarge-modal">
+      <div class="sp-enlarge-head">
+        <div class="d-flex align-items-center gap-2">
+          <strong id="spEnlargeTitle" style="font-size:1rem;">Records</strong>
+          <span class="sp-pill sp-pill-muted" id="spEnlargeCount">0</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <input type="text" id="spEnlargeSearch" class="form-control form-control-sm" placeholder="Filter records…" style="width:220px;">
+          <button type="button" class="sp-btn sp-btn-dark" id="spEnlargeCloseBtn"><i class="bi bi-fullscreen-exit"></i>Collapse</button>
+        </div>
+      </div>
+      <div class="sp-enlarge-body table-responsive" id="spEnlargeBody"></div>
     </div>
   </div>
 
@@ -785,5 +969,5 @@
 {% block javascript %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
-<script src="{{ url_for('admin.static', filename='js/spotlight.js') }}?v=2.6"></script>
+<script src="{{ url_for('admin.static', filename='js/spotlight.js') }}?v=3.0"></script>
 {% endblock %}

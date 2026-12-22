@@ -9,6 +9,96 @@
         outline: 2px dashed #2563eb;
         outline-offset: -3px;
     }
+    .wli-serial-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 28px;
+        height: 22px;
+        padding: 0 7px;
+        border-radius: 6px;
+        background: #021a71;
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.2px;
+        flex-shrink: 0;
+    }
+    .worklist-item.is-done-card .wli-serial-badge {
+        background: #15803d;
+    }
+    @keyframes techFlashPulse {
+        0% { opacity: 0; transform: scale(0.97); }
+        12% { opacity: 1; transform: scale(1); }
+        88% { opacity: 1; transform: scale(1); }
+        100% { opacity: 0; transform: scale(1.01); }
+    }
+    .tech-new-patient-flash {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        background: rgba(21, 128, 61, 0.94);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        cursor: pointer;
+        animation: techFlashPulse 3.55s ease-in-out forwards;
+    }
+    .tech-flash-card {
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: 20px;
+        padding: 32px 44px;
+        max-width: 640px;
+        width: 100%;
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+        border: 4px solid #86efac;
+    }
+    .tech-flash-kicker {
+        font-size: 0.85rem;
+        font-weight: 800;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #15803d;
+        margin-bottom: 10px;
+    }
+    .tech-flash-serial {
+        display: inline-block;
+        background: #16a34a;
+        color: #ffffff;
+        font-size: 2.4rem;
+        font-weight: 900;
+        padding: 6px 26px;
+        border-radius: 999px;
+        line-height: 1.1;
+        margin-bottom: 14px;
+        font-variant-numeric: tabular-nums;
+    }
+    .tech-flash-name {
+        font-size: 2rem;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.15;
+        margin-bottom: 8px;
+    }
+    .tech-flash-meta {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #1e40af;
+        margin-bottom: 10px;
+    }
+    .tech-flash-tests {
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: #334155;
+        background: #f0fdf4;
+        border: 1.5px solid #bbf7d0;
+        border-radius: 10px;
+        padding: 10px 16px;
+    }
 </style>
 {% endblock %}
 
@@ -126,7 +216,8 @@
                     </div>
                     
                     <div class="wli-content">
-                        <div class="wli-name-row">
+                        <div class="wli-name-row d-flex align-items-center gap-2">
+                            <span v-if="booking.queue_serial" class="wli-serial-badge" :title="'Daily Queue Serial #' + booking.queue_serial">#[[ booking.queue_serial ]]</span>
                             <span class="wli-name">[[ booking.patient_name || 'Unregistered' ]]</span>
                         </div>
                         
@@ -203,6 +294,7 @@
                     </button>
                     <div>
                         <h5 class="m-0 fw-bold text-dark patient-name-truncate d-flex align-items-center gap-2 flex-wrap" style="letter-spacing: -0.5px;">
+                            <span v-if="selectedBooking.queue_serial" class="wli-serial-badge me-1" :title="'Daily Queue Serial #' + selectedBooking.queue_serial">#[[ selectedBooking.queue_serial ]]</span>
                             <span>[[ selectedBooking.patient_name || 'Unregistered' ]]</span>
                             <span v-if="selectedBooking.tech_work_status === 'Attended'" class="badge bg-success" style="font-size:0.68rem;">
                                 <i class="bi bi-check-circle-fill me-1"></i>Attended[[ selectedBooking.tech_done_at ? ' · ' + selectedBooking.tech_done_at : '' ]]
@@ -529,6 +621,23 @@
             </div>
         </div>
     </div>
+    <!-- 2-Second Full-Screen Green Flash Alert for New Patient Arrival -->
+    <div v-if="newPatientAlert" class="tech-new-patient-flash" @click="dismissNewPatientAlert">
+        <div class="tech-flash-card">
+            <div class="tech-flash-kicker">
+                <i class="bi bi-bell-fill me-1"></i>New Patient Added to Queue
+            </div>
+            <div class="tech-flash-serial" v-if="newPatientAlert.queue_serial">
+                Serial #[[ newPatientAlert.queue_serial ]]
+            </div>
+            <div class="tech-flash-name">[[ newPatientAlert.patient_name ]]</div>
+            <div class="tech-flash-meta">
+                Booking #[[ newPatientAlert.booking_id ]]
+                <span v-if="newPatientAlert.extra_count > 0" class="badge bg-success ms-2">+[[ newPatientAlert.extra_count ]] more</span>
+            </div>
+            <div class="tech-flash-tests">[[ newPatientAlert.test_names ]]</div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -547,5 +656,5 @@
     const UPLOAD_API_COMPLETE = "{{ url_for('uploads.complete_upload') }}";
 </script>
 
-<script src="{{ url_for('booking.static', filename='js/technician_drive.js') }}?v=7.0"></script>
+<script src="{{ url_for('booking.static', filename='js/technician_drive.js') }}?v=8.1"></script>
 {% endblock %}

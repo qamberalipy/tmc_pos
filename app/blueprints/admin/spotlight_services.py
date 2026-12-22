@@ -800,17 +800,34 @@ def get_spotlight_day_data(date_str=None, branch_id=None):
             LEFT JOIN hourly_bk hb ON hb.hr = h.hr
             LEFT JOIN hourly_pay hp ON hp.hr = h.hr
         ),
-        -- Categories Breakdown
-        cat_rows AS (
+        -- Categories Breakdown (After-Discount Revenue per Test)
+        cat_lines AS (
             SELECT
                 COALESCE(tr.category, 'Other') AS label,
-                COUNT(tbd.id) AS cnt,
-                COALESCE(SUM(tbd.amount), 0)::float AS rev
+                tbd.id AS detail_id,
+                COALESCE(tbd.amount, 0)::float AS line_amt,
+                COALESCE(tbd.discount_amount, 0)::float AS line_disc,
+                COALESCE(dbk.net_receivable, 0)::float AS bk_net,
+                SUM(COALESCE(tbd.amount, 0)) OVER (PARTITION BY tbd.booking_id)::float AS bk_gross,
+                SUM(COALESCE(tbd.discount_amount, 0)) OVER (PARTITION BY tbd.booking_id)::float AS bk_disc_sum
             FROM test_booking_details tbd
             JOIN test_registration tr ON tr.id = tbd.test_id
             JOIN day_bk dbk ON dbk.id = tbd.booking_id
             WHERE dbk.is_transferred_out IS FALSE OR dbk.is_transferred_out IS NULL
-            GROUP BY COALESCE(tr.category, 'Other')
+        ),
+        cat_rows AS (
+            SELECT
+                label,
+                COUNT(detail_id) AS cnt,
+                ROUND(COALESCE(SUM(
+                    CASE
+                        WHEN bk_disc_sum > 0 THEN GREATEST(0, line_amt - line_disc)
+                        WHEN bk_gross > 0 THEN bk_net * (line_amt / bk_gross)
+                        ELSE bk_net
+                    END
+                ), 0)::numeric, 2)::float AS rev
+            FROM cat_lines
+            GROUP BY label
             ORDER BY cnt DESC
         ),
         cat_json AS (

@@ -24,6 +24,10 @@ const app = createApp({
             loadingWorklist: false,
             updatingStatus: false,
             refreshTimer: null,
+            initialWorklistLoaded: false,
+            knownBookingIds: new Set(),
+            newPatientAlert: null,
+            newPatientAlertTimer: null,
             filters: {
                 from: fmtLocalYmd(startDate),
                 to: fmtLocalYmd(nowLocal),
@@ -72,7 +76,16 @@ const app = createApp({
     },
     computed: {
         waitingBookings() {
-            return (this.bookings || []).filter(b => (b.tech_work_status || 'Waiting') !== 'Attended');
+            // Strict FIFO calling queue: oldest patient first (#1, #2, #3...) so newest booking lands last
+            return (this.bookings || [])
+                .filter(b => (b.tech_work_status || 'Waiting') !== 'Attended')
+                .slice()
+                .sort((a, b) => {
+                    const ta = a.created_at ? Date.parse(a.created_at) : 0;
+                    const tb = b.created_at ? Date.parse(b.created_at) : 0;
+                    if (ta !== tb) return ta - tb;
+                    return (Number(a.booking_id || a.id) || 0) - (Number(b.booking_id || b.id) || 0);
+                });
         },
         attendedBookings() {
             return (this.bookings || []).filter(b => (b.tech_work_status || 'Waiting') === 'Attended');
@@ -150,6 +163,24 @@ const app = createApp({
                         ...b,
                         tech_work_status: ((b.tech_work_status === 'Done' || b.tech_work_status === 'Attended') ? 'Attended' : 'Waiting')
                     }));
+
+                    // Detect newly arrived Waiting patients on silent background polls (never on initial load or manual search)
+                    if (!this.initialWorklistLoaded) {
+                        list.forEach(b => this.knownBookingIds.add(String(b.booking_id || b.id)));
+                        this.initialWorklistLoaded = true;
+                    } else if (silent && !searchClean) {
+                        const newWaiting = list.filter(b =>
+                            b.tech_work_status !== 'Attended'
+                            && !this.knownBookingIds.has(String(b.booking_id || b.id))
+                        );
+                        list.forEach(b => this.knownBookingIds.add(String(b.booking_id || b.id)));
+                        if (newWaiting.length > 0) {
+                            this.triggerNewPatientAlert(newWaiting);
+                        }
+                    } else {
+                        list.forEach(b => this.knownBookingIds.add(String(b.booking_id || b.id)));
+                    }
+
                     this.bookings = list;
 
                     // If actively searching and current tab has 0 matches while the other tab has matches, auto-switch tab so user immediately sees the searched patient
@@ -829,6 +860,64 @@ const app = createApp({
             this.qrModalOpen = false;
         },
 
+        playNewPatientChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+                const notes = [880, 1174.66]; // A5 -> D6 crisp 2-tone chime
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+                    gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.14 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.28);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.14);
+                    osc.stop(now + idx * 0.14 + 0.3);
+                });
+                setTimeout(() => { try { ctx.close(); } catch (_) {} }, 700);
+            } catch (_) {
+                // Ignore if browser autoplay policy blocks sound before first user click
+            }
+        },
+        triggerNewPatientAlert(newArrivals) {
+            if (!newArrivals || !newArrivals.length) return;
+            const sorted = newArrivals.slice().sort((a, b) => (a.queue_serial || 0) - (b.queue_serial || 0));
+            const first = sorted[0];
+            const testNames = (first.tests && first.tests.length)
+                ? first.tests.map(t => t.test_name).filter(Boolean).join(' / ')
+                : 'Diagnostic Scan';
+
+            if (this.newPatientAlertTimer) {
+                clearTimeout(this.newPatientAlertTimer);
+                this.newPatientAlertTimer = null;
+            }
+            this.newPatientAlert = {
+                queue_serial: first.queue_serial || null,
+                patient_name: first.patient_name || 'New Patient',
+                booking_id: first.display_booking_id || first.booking_id || first.id,
+                test_names: testNames,
+                extra_count: Math.max(0, sorted.length - 1)
+            };
+            this.playNewPatientChime();
+            this.newPatientAlertTimer = setTimeout(() => {
+                this.newPatientAlert = null;
+                this.newPatientAlertTimer = null;
+            }, 3500);
+        },
+        dismissNewPatientAlert() {
+            if (this.newPatientAlertTimer) {
+                clearTimeout(this.newPatientAlertTimer);
+                this.newPatientAlertTimer = null;
+            }
+            this.newPatientAlert = null;
+        },
+
         // --- Toasts ---
         showToast(type, message) {
             if (typeof showToastMessage === 'function') {
@@ -845,10 +934,11 @@ const app = createApp({
             if (document.visibilityState === 'visible') {
                 this.fetchWorklist(true);
             }
-        }, 15000);
+        }, 10000);
     },
     beforeUnmount() {
         if (this.refreshTimer) clearInterval(this.refreshTimer);
+        if (this.newPatientAlertTimer) clearTimeout(this.newPatientAlertTimer);
         this.stopQrCamera();
     }
 });

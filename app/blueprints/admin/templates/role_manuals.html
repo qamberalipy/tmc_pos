@@ -1,928 +1,1014 @@
 {% macro shot(id, caption) -%}
 <div class="shot-slot" data-slot="{{ id }}">
-  <div class="shot-hint"><i class="bi bi-image me-1"></i>Screenshot: <strong>{{ caption }}</strong><br><span>Click to choose a picture, or hover here and press Ctrl+V to paste</span></div>
+  <div class="shot-hint"><i class="bi bi-image me-1"></i>Screenshot: {{ caption }}<br><span>Click to choose a picture, or hover here and press Ctrl+V to paste</span></div>
 </div>
 {%- endmacro %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TMC Diagnostic Center — Daily Operations &amp; SOP Manuals</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-  <style>
-    @page { size: A4; margin: 11mm 12mm; }
-    body { background: #f1f5f9; color: #0f172a; font-family: "Segoe UI", Arial, sans-serif; font-size: 12.6px; line-height: 1.48; }
-    .toolbar {
-      position: sticky; top: 0; z-index: 100; background: #0f172a; color: #fff;
-      padding: 10px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+
+{% extends "base.html" %}
+{% block stylesheets %}
+<style>
+  /* Clean, low-clutter editorial styles for TMC Role Manuals */
+  .manual-shell {
+    max-width: 980px;
+    margin: 0 auto 40px;
+    color: #1e293b;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+
+  .manual-toolbar {
+    position: sticky;
+    top: 64px;
+    z-index: 90;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .role-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .jump-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    border: 1px solid #e2e8f0;
+    text-decoration: none;
+    color: #334155;
+    background: #f8fafc;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .jump-pill:hover {
+    background: #eef2ff;
+    border-color: #c7d2fe;
+    color: #1e3a8a;
+  }
+
+  .manual-sheet {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 32px 36px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  }
+
+  .manual-cover {
+    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .manual-kicker {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .staff-sheet .manual-kicker { color: #1d4ed8; }
+  .tech-sheet .manual-kicker { color: #0f766e; }
+  .doctor-sheet .manual-kicker { color: #6d28d9; }
+  .admin-sheet .manual-kicker { color: #0f172a; }
+
+  .manual-cover h1 {
+    font-size: 1.55rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin: 0 0 6px;
+    letter-spacing: -0.015em;
+  }
+  .manual-cover p {
+    margin: 0;
+    font-size: 0.86rem;
+    color: #475569;
+    line-height: 1.5;
+  }
+
+  .manual-meta {
+    text-align: right;
+    font-size: 0.76rem;
+    color: #64748b;
+    line-height: 1.6;
+  }
+
+  .m-body {
+    font-size: 0.84rem;
+    line-height: 1.62;
+    color: #334155;
+  }
+
+  .m-section {
+    margin-top: 24px;
+  }
+  .m-section:first-child {
+    margin-top: 0;
+  }
+
+  .m-sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 10px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .m-sec-num {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #64748b;
+    min-width: 24px;
+  }
+  .m-sec-head h2 {
+    font-size: 1.02rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin: 0;
+  }
+
+  .m-subhead {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin: 14px 0 6px;
+  }
+
+  .m-body p {
+    margin: 0 0 9px;
+  }
+
+  .m-list {
+    margin: 4px 0 10px;
+    padding-left: 20px;
+  }
+  .m-list li {
+    margin-bottom: 5px;
+  }
+
+  /* Soft callouts — calm, no heavy boxes */
+  .m-note {
+    background: #f8fafc;
+    border-left: 3px solid #94a3b8;
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    margin: 10px 0 14px;
+    font-size: 0.82rem;
+    color: #334155;
+  }
+  .m-note-title {
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 4px;
+  }
+  .m-note.is-rule {
+    background: #fffbeb;
+    border-left-color: #d97706;
+  }
+  .m-note.is-tip {
+    background: #f0f9ff;
+    border-left-color: #0284c7;
+  }
+
+  /* Compact UI button reference pill — normal weight, easy on the eyes */
+  .ui {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  /* Clean reference tables */
+  .m-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 14px;
+    font-size: 0.80rem;
+  }
+  .m-table th {
+    background: #f8fafc;
+    color: #0f172a;
+    font-weight: 600;
+    text-align: left;
+    padding: 8px 10px;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+  }
+  .m-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: top;
+    color: #334155;
+  }
+
+  /* Two-column layout for overview & scenarios */
+  .m-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 8px 0 12px;
+  }
+  @media (max-width: 720px) {
+    .m-grid-2 { grid-template-columns: 1fr; }
+    .manual-sheet { padding: 20px 18px; }
+  }
+
+  .m-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: #ffffff;
+  }
+  .m-card-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 5px;
+  }
+  .m-card p:last-child, .m-card ul:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Real-World Floor Scenarios */
+  .scenario-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .scenario-item {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 11px 14px;
+    background: #fcfcfd;
+  }
+  .scenario-q {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 4px;
+  }
+  .scenario-a {
+    font-size: 0.81rem;
+    color: #475569;
+    margin: 0;
+  }
+
+  /* Screenshot slots */
+  .shot-slot {
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    min-height: 82px;
+    margin: 10px 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .15s, background .15s;
+  }
+  .shot-slot:hover, .shot-slot.drag-over {
+    border-color: #2563eb;
+    background: #eff6ff;
+  }
+  .shot-hint {
+    padding: 12px 16px;
+    color: #64748b;
+    font-size: 0.77rem;
+    line-height: 1.45;
+  }
+  .shot-hint span {
+    font-size: 0.71rem;
+    color: #94a3b8;
+  }
+  .shot-slot.has-image {
+    border-style: solid;
+    border-color: #e2e8f0;
+    background: #fff;
+    padding: 6px;
+    min-height: 0;
+  }
+  .shot-slot.has-image img {
+    max-width: 100%;
+    max-height: 360px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
+    border-radius: 4px;
+  }
+  .shot-slot .shot-clear {
+    display: none;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 0.7rem;
+    cursor: pointer;
+  }
+  .shot-slot.has-image:hover .shot-clear {
+    display: inline-block;
+  }
+
+  /* Print Rules */
+  @page {
+    size: A4 portrait;
+    margin: 13mm 14mm;
+  }
+  @media print {
+    body { background: #fff !important; }
+    .header, #sidebar, .sidebar, .footer, .no-print, .manual-toolbar, .shot-clear {
+      display: none !important;
     }
-    .jump-bar {
-      background: #1e293b; color: #cbd5e1; padding: 6px 20px;
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px;
-      border-bottom: 1px solid #334155;
+    .main, .main-div, .container-fluid {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      max-width: 100% !important;
     }
-    .jump-pill {
-      display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
-      background: rgba(255,255,255,0.08); color: #f8fafc; text-decoration: none; font-weight: 600; font-size: 11.5px;
-    }
-    .jump-pill:hover { background: rgba(255,255,255,0.18); color: #fff; }
+    .manual-shell { max-width: 100%; margin: 0; }
     .manual-sheet {
-      max-width: 210mm; margin: 20px auto; background: #fff; padding: 20px 24px;
-      border-radius: 10px; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+      box-shadow: none !important;
+      border: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
       page-break-after: always;
     }
     .manual-sheet:last-of-type { page-break-after: auto; }
-    .manual-head {
-      display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px;
-    }
-    .manual-head img { height: 46px; width: auto; }
-    .role-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; }
-    .role-staff { background: #dbeafe; color: #1d4ed8; }
-    .role-tech { background: #fef3c7; color: #b45309; }
-    .role-doctor { background: #dcfce7; color: #15803d; }
-    .role-admin { background: #ede9fe; color: #6d28d9; }
+    body.print-single-role .manual-sheet:not(.is-printing) { display: none !important; }
+    body.print-single-role .manual-sheet.is-printing { page-break-after: auto; }
+    .shot-slot:not(.has-image) { display: none !important; }
+    .m-card, .scenario-item, .m-note, .m-table tr { break-inside: avoid; }
+    .m-sec-head { break-after: avoid; }
+  }
+</style>
+{% endblock stylesheets %}
 
-    h2.sec-title {
-      font-size: 13.8px; font-weight: 700; margin: 15px 0 7px; padding: 5px 10px;
-      background: #f8fafc; border-left: 4px solid #2563eb; break-after: avoid;
-    }
-    .tech-sheet h2.sec-title { border-left-color: #d97706; }
-    .doc-sheet h2.sec-title { border-left-color: #16a34a; }
-    .admin-sheet h2.sec-title { border-left-color: #7c3aed; }
-    h3.sub-title { font-size: 12.6px; font-weight: 700; color: #1e293b; margin: 9px 0 4px; break-after: avoid; }
-    ul, ol { margin-bottom: 7px; padding-left: 21px; }
-    li { margin-bottom: 3.5px; }
+{% block user_page %}
+<div class="manual-shell">
 
-    .toc { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 14px; background: #f8fafc; margin-bottom: 9px; font-size: 11.8px; columns: 2; column-gap: 24px; break-inside: avoid; }
-    .toc div { break-inside: avoid; margin-bottom: 2px; }
-
-    .daybox { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 8px; break-inside: avoid; }
-    .daybox-3 { grid-template-columns: repeat(3, 1fr); }
-    .daybox > div { border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 11.4px; background: #fff; }
-    .daybox h4 { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; margin: 0 0 4px; }
-    .daybox .open h4 { color: #15803d; }
-    .daybox .during h4 { color: #1d4ed8; }
-    .daybox .mid h4 { color: #b45309; }
-    .daybox .close h4 { color: #b91c1c; }
-    .daybox ul { padding-left: 15px; margin: 0; }
-    .daybox li { margin-bottom: 2px; }
-
-    .when-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 7px 0 10px; break-inside: avoid; }
-    .when-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; background: #f8fafc; font-size: 11.6px; break-inside: avoid; }
-    .when-card strong.hdr { display: block; color: #0f172a; margin-bottom: 3px; font-size: 11.8px; }
-
-    .ui-callout { border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; padding: 8px 12px; margin: 7px 0 10px; font-size: 11.8px; break-inside: avoid; }
-    .rule { border-left: 4px solid #dc2626; background: #fef2f2; padding: 6px 10px; border-radius: 0 6px 6px 0; margin: 7px 0 10px; font-size: 11.8px; break-inside: avoid; }
-    .tip { border-left: 4px solid #16a34a; background: #f0fdf4; padding: 6px 10px; border-radius: 0 6px 6px 0; margin: 7px 0 10px; font-size: 11.8px; break-inside: avoid; }
-    .note-warn { border-left: 4px solid #d97706; background: #fffbeb; padding: 6px 10px; border-radius: 0 6px 6px 0; margin: 7px 0 10px; font-size: 11.8px; break-inside: avoid; }
-
-    .ui-badge-demo { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 10.8px; font-weight: 700; }
-    .demo-waiting { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
-    .demo-attended { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-    .demo-btn { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 10.8px; font-weight: 600; border: 1px solid #94a3b8; background: #fff; margin: 1px 2px 1px 0; }
-    .step-badge { display: inline-block; background: #0f172a; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: .3px; margin-right: 4px; }
-
-    .tbl-mini { width: 100%; border-collapse: collapse; font-size: 11.5px; margin: 6px 0 10px; break-inside: avoid; }
-    .tbl-mini th, .tbl-mini td { border: 1px solid #cbd5e1; padding: 4px 7px; text-align: left; vertical-align: top; }
-    .tbl-mini th { background: #f1f5f9; font-weight: 700; }
-
-    .shot-slot { border: 1.5px dashed #94a3b8; border-radius: 8px; padding: 9px 12px; margin: 8px 0 11px; text-align: center; color: #64748b; font-size: 11.5px; cursor: pointer; background: #fcfcfd; position: relative; break-inside: avoid; }
-    .shot-slot:hover, .shot-slot.is-active { border-color: #2563eb; background: #eff6ff; }
-    .shot-slot span { font-size: 10.5px; color: #94a3b8; }
-    .shot-slot img { max-width: 100%; max-height: 260px; border-radius: 6px; display: block; margin: 0 auto; border: 1px solid #e2e8f0; }
-    .shot-slot.has-img { border-style: solid; border-color: #cbd5e1; padding: 6px; }
-    .shot-slot.has-img .shot-hint { display: none; }
-    .shot-x { position: absolute; top: 6px; right: 6px; border: 0; background: #dc2626; color: #fff; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; line-height: 22px; padding: 0; display: none; }
-    .shot-slot.has-img .shot-x { display: block; }
-
-    @media (max-width: 767.98px) {
-      .daybox, .daybox-3, .when-grid { grid-template-columns: 1fr; }
-      .toc { columns: 1; }
-    }
-    @media print {
-      body { background: #fff; font-size: 11.6px; }
-      .toolbar, .jump-bar, .shot-x { display: none !important; }
-      .manual-sheet { margin: 0; padding: 0; box-shadow: none; border-radius: 0; max-width: 100%; }
-      .shot-slot:not(.has-img) { display: none !important; }
-      .shot-slot.has-img { border: 0; padding: 0; }
-      .shot-slot img { max-height: 92mm; }
-      .hidden-for-print { display: none !important; }
-    }
-  </style>
-</head>
-<body>
-  <div class="toolbar">
-    <div class="d-flex align-items-center gap-2">
-      <i class="bi bi-journal-text fs-5 text-info"></i>
-      <strong>TMC Portal — Daily Operations &amp; SOP Manuals</strong>
-      <span class="small text-secondary d-none d-lg-inline">Add screenshots: click any dashed box, or hover it and press Ctrl+V (saved in browser).</span>
+  <!-- Sticky Toolbar (Hidden on Print) -->
+  <div class="manual-toolbar no-print">
+    <div class="role-jump">
+      <a href="/admin/admin/dashboard" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back
+      </a>
+      <span class="text-muted small ms-1 me-1">Jump to:</span>
+      <a class="jump-pill" href="#manual-staff">Staff</a>
+      <a class="jump-pill" href="#manual-tech">Technician</a>
+      <a class="jump-pill" href="#manual-doctor">Radiologist</a>
+      <a class="jump-pill" href="#manual-admin">Admin</a>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-      <button class="btn btn-sm btn-primary fw-semibold" onclick="printSection('all')"><i class="bi bi-printer me-1"></i>Print All 4</button>
-      <button class="btn btn-sm btn-outline-light" onclick="printSection('staff')">Staff Only</button>
-      <button class="btn btn-sm btn-outline-light" onclick="printSection('tech')">Technician Only</button>
-      <button class="btn btn-sm btn-outline-light" onclick="printSection('doctor')">Doctor Only</button>
-      <button class="btn btn-sm btn-outline-light" onclick="printSection('admin')">Admin Only</button>
-      <button class="btn btn-sm btn-outline-warning" onclick="clearAllShots()"><i class="bi bi-trash3 me-1"></i>Clear Screenshots</button>
-      <a href="/admin/admin/dashboard" class="btn btn-sm btn-secondary">Back</a>
+    <div class="d-flex flex-wrap gap-1 align-items-center">
+      <button type="button" class="btn btn-sm btn-dark" onclick="window.print()">
+        <i class="bi bi-printer me-1"></i>Print All 4
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-primary" onclick="printSection('staff')">Print Staff</button>
+      <button type="button" class="btn btn-sm btn-outline-success" onclick="printSection('tech')">Print Tech</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="printSection('doctor')">Print Radiologist</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" onclick="printSection('admin')">Print Admin</button>
+      <button type="button" class="btn btn-sm btn-outline-danger ms-1" onclick="clearAllShots()" title="Remove saved screenshots">
+        <i class="bi bi-trash"></i>
+      </button>
     </div>
   </div>
-  <div class="jump-bar">
-    <span class="text-uppercase fw-bold" style="font-size:10.5px; letter-spacing:.5px; color:#94a3b8;">Jump to Manual:</span>
-    <a class="jump-pill" href="#manual-staff"><i class="bi bi-person-badge text-info"></i> 1. Front Desk / Staff</a>
-    <a class="jump-pill" href="#manual-tech"><i class="bi bi-camera-video text-warning"></i> 2. Technician</a>
-    <a class="jump-pill" href="#manual-doctor"><i class="bi bi-file-medical text-success"></i> 3. Doctor / Radiologist</a>
-    <a class="jump-pill" href="#manual-admin"><i class="bi bi-shield-lock text-primary"></i> 4. Admin / Management</a>
-  </div>
-  <input type="file" id="shotFileInput" accept="image/*" class="d-none">
 
-  <!-- ============================================================ -->
-  <!-- 1. FRONT DESK / RECEPTION STAFF                              -->
-  <!-- ============================================================ -->
+  <!-- ===================================================================
+       MANUAL 1: RECEPTION & FRONT-DESK STAFF
+       =================================================================== -->
   <section class="manual-sheet staff-sheet" id="manual-staff" data-role="staff">
-    <div class="manual-head">
-      <div class="d-flex align-items-center gap-3">
-        <img src="{{ url_for('static', filename='fulllogo.png') }}" alt="TMC Logo">
-        <div>
-          <h1 class="h5 fw-bold mb-0">Front Desk / Reception Staff — Daily Operations &amp; SOP Manual</h1>
-          <div class="text-muted small">Complete shift routine, exact procedures, financial rules &amp; "What To Do When" guide</div>
+    <header class="manual-cover">
+      <div>
+        <div class="manual-kicker">TMC Diagnostic Center &middot; Role Handbook 01</div>
+        <h1>Reception &amp; Front-Desk Staff Manual</h1>
+        <p>Complete guide for shift control, patient bookings, dues, transfers, refunds, doctor assignment, expenses, film stock, and day-end cash closing.</p>
+      </div>
+      <div class="manual-meta">
+        Portal Role: staff<br>
+        Lab Day: 08:00 AM to 04:00 AM+1<br>
+        Applies to: Current Branch
+      </div>
+    </header>
+
+    <div class="m-body">
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">01</span><h2>Starting Your Shift &amp; Navigating the Portal</h2></div>
+        <div class="m-grid-2">
+          <div class="m-card">
+            <div class="m-card-title">Shift Gate &amp; Top Bar</div>
+            <p>When you log in as Reception Staff, the portal opens on the Shift Gate until you click <span class="ui">Start Shift</span>. Every booking, collection, and expense you record ties to that active shift.</p>
+            <p>Shifts close automatically after 15 hours so forgotten sessions never bleed into the next day. At shift end, click <span class="ui">End Shift</span> in the top-right bar before logging out.</p>
+          </div>
+          <div class="m-card">
+            <div class="m-card-title">Always-Available Top Shortcuts</div>
+            <p>No matter which screen you are on, the top bar keeps two main buttons visible: a green <span class="ui">Test Booking</span> button for immediate walk-ins and <span class="ui">View Booking</span> to look up cases.</p>
+            <p>A red <span class="ui">Low Films</span> or <span class="ui">Out of Films</span> badge also appears automatically in the top bar whenever your branch stock falls to 5 sheets or fewer.</p>
+          </div>
+        </div>
+
+        <div class="m-note is-rule">
+          <div class="m-note-title">How Lab Day Time Works</div>
+          A TMC Lab Day runs from 08:00 AM today until 04:00 AM the next morning. If a walk-in patient is booked at 01:30 AM, their receipt, Technician serial queue, and Day Closing Sheet still count under yesterday's Lab Day.
+        </div>
+
+        {{ shot('staff_dashboard', 'Staff Dashboard showing Outstanding Dues, Transfers, and Quick Actions') }}
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">02</span><h2>Registering a Walk-In or Appointment (Test Booking)</h2></div>
+        <ol class="m-list">
+          <li>Open <span class="ui">Test Booking</span> from the green top-bar button or sidebar.</li>
+          <li>Before creating a new patient, click <span class="ui">Find Existing</span> to search by name, mobile number, or MR number so repeat visitors keep one combined history.</li>
+          <li>Choose the title (Mr., Mrs., Ms., Master, Baby) and enter Name, Age, Gender, and Mobile starting with 03. Name fields automatically format to Title Case and block browser autofill popups.</li>
+          <li>Select the Referring Doctor or Non-Doctor referrer. If a new doctor referred the patient, click <span class="ui">+ Add New</span> next to the dropdown to register them directly for your branch.</li>
+          <li>Select one or more tests. When a patient takes multiple tests and receives a discount, enter the discount on each test line rather than guessing on the lump sum; the portal calculates each test's net after-discount price accurately.</li>
+          <li>Select payment mode (<span class="ui">Cash</span> or <span class="ui">Card / Online</span>) and type the amount received today. Leaving a smaller amount than the net bill automatically creates a patient Due.</li>
+          <li>Leave <span class="ui">Book as Appointment</span> unchecked for a walk-in who is scanning now, or turn it on if they are booking a future time slot.</li>
+          <li>Click Save Booking, then use <span class="ui">Print Receipt</span> and <span class="ui">Print Sticker</span> right from the confirmation banner. Sticker dimensions automatically match Admin's selected branch size (4&times;6, 4&times;5, or 4&times;4).</li>
+        </ol>
+        {{ shot('staff_test_booking', 'Test Booking form and confirmation box with Print Receipt / Sticker') }}
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">03</span><h2>View Booking, Appointments &amp; Inter-Branch Transfers</h2></div>
+        <table class="m-table">
+          <thead>
+            <tr>
+              <th style="width:22%">Page / Tab</th>
+              <th style="width:42%">When to Use It</th>
+              <th style="width:36%">Key Actions &amp; Rules</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>View Booking</td>
+              <td>Daily lookup of walk-ins, collections, films, dues, and printed reports. Loads the last 3 days by default; use Search or date inputs for older cases.</td>
+              <td>Quick-filter by All, Walk-In, Appointment, or Transfer. Click a green <span class="ui">Report Received</span> pill to print immediately.</td>
+            </tr>
+            <tr>
+              <td>Appointments tab (Appointments &amp; Transfers)</td>
+              <td>Patients who booked ahead for a later slot and are not in the Technician queue yet.</td>
+              <td>When the patient arrives at the counter, click Confirm Appointment and collect any balance so they enter the Technician queue. Confirmed slots can also be reverted if needed.</td>
+            </tr>
+            <tr>
+              <td>Transferred (In) &amp; Transferred Out</td>
+              <td>Cases moved between two TMC branches when a scanner is busy or down, or when the patient prefers another branch.</td>
+              <td>Origin branch keeps any cash already paid as Transfer Held Cash; unpaid dues travel with the case. Destination branch can confirm arrival or send it back if misrouted.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="m-note is-tip">
+          <div class="m-note-title">Row Actions in View Booking</div>
+          Each booking row lets you reprint Receipt or Sticker, open Full Details, edit tests/discounts, clear remaining Dues, toggle <span class="ui">Film Issued</span> per test, edit Film Usage (Extra/Repeat/Error), Transfer the booking to another branch, or process a Refund.
+        </div>
+        {{ shot('staff_view_booking', 'View Booking table with status pills, dues highlight, and row actions') }}
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">04</span><h2>Collecting Dues &amp; Handling Refunds</h2></div>
+        <div class="m-grid-2">
+          <div class="m-card">
+            <div class="m-card-title">Due Clearance (View Dues)</div>
+            <p>Use <span class="ui">Booking &rarr; View Dues</span> with Quick Filters (Today, Yesterday, Last 7 Days, This Month) to find balances.</p>
+            <p>Collect full or partial payment in Cash or Card/Online, print the Due Clearance Receipt, and check the <span class="ui">Due Clearance Log</span> tab to audit collections.</p>
+            <p>Report Guard: Reception Staff cannot print a finalized report while patient dues remain greater than Rs. 0. Clear the balance first, then click <span class="ui">Report Received</span>.</p>
+          </div>
+          <div class="m-card">
+            <div class="m-card-title">Immediate Refunds &amp; Admin Reviewal</div>
+            <p>If a patient cancels before scanning, click Refund on the row in View Booking and enter a clear reason.</p>
+            <p>The refund processes immediately so you can return the patient's money on the spot, and automatically submits a Refund Reviewal to Admin for oversight.</p>
+            <p>If the patient originally paid Online or by Card, choose whether you paid them back in Cash or Bank Transfer so Cash Drawer and Online totals stay exact.</p>
+          </div>
+        </div>
+        <div class="m-note is-rule">
+          <div class="m-note-title">Locked Refunds</div>
+          A case already assigned to a Radiologist cannot be refunded directly. Ask the Doctor to decline the assignment (or ask Admin to unassign it) first.
         </div>
       </div>
-      <span class="role-pill role-staff">Staff Guide</span>
-    </div>
 
-    <div class="toc">
-      <div>1. Start of day: sign in, start shift &amp; lab-day clock</div>
-      <div>2. Staff Dashboard &amp; quick navigation</div>
-      <div>3. Walk-in patient booking (Test Booking)</div>
-      <div>4. Appointments: book, confirm &amp; revert</div>
-      <div>5. Printing receipts, MR stickers &amp; day sheets</div>
-      <div>6. Mastering the View Booking screen</div>
-      <div>7. Collect due balances &amp; partial payments</div>
-      <div>8. Inter-branch transfers (out, in &amp; send back)</div>
-      <div>9. Refunds: same-day vs prior-day &amp; online-to-cash</div>
-      <div>10. Assign cases to radiologists &amp; print results</div>
-      <div>11. Film tracking: issue, extra/repeat &amp; printer restock</div>
-      <div>12. Expenses, salary advance &amp; overtime</div>
-      <div>13. Referral commission issuance rules</div>
-      <div>14. Daily reports &amp; end-of-day closing</div>
-      <div>15. "What To Do When..." scenario matrix</div>
-    </div>
-
-    <div class="daybox">
-      <div class="open">
-        <h4>1. Opening (Start of Shift)</h4>
-        <ul>
-          <li>Sign in &amp; click <strong>Start Your Shift</strong></li>
-          <li>Check top bar for <strong>Low Films</strong> alert</li>
-          <li>Check <strong>Appointments &amp; Transfers</strong> for today's scheduled patients</li>
-          <li>Verify opening cash float in drawer</li>
-        </ul>
-      </div>
-      <div class="during">
-        <h4>2. Every Patient</h4>
-        <ul>
-          <li>Search returning MR/Phone first</li>
-          <li>Verify name, age, contact &amp; referrer</li>
-          <li>Print Receipt + MR Sticker immediately</li>
-          <li>Tick <strong>Issued</strong> only when film is handed over</li>
-        </ul>
-      </div>
-      <div class="mid">
-        <h4>3. Mid-Shift Checks</h4>
-        <ul>
-          <li>Follow up <strong>Waiting</strong> cases &gt; 45 mins</li>
-          <li>Assign <strong>Attended</strong> cases to Radiologist promptly</li>
-          <li>Record expenses immediately with receipt photo</li>
-          <li>Collect dues before releasing final reports</li>
-        </ul>
-      </div>
-      <div class="close">
-        <h4>4. Closing (Before Leaving)</h4>
-        <ul>
-          <li>Match <strong>Daily Report</strong> Cash &amp; Online totals with drawer</li>
-          <li>Print <strong>Shift End</strong> &amp; <strong>Day End Sheet</strong> + <strong>Envelope Sticker</strong></li>
-          <li>Seal cash envelope &amp; hand over</li>
-          <li>Click <strong>End Shift</strong> &amp; close browser</li>
-        </ul>
-      </div>
-    </div>
-
-    <h2 class="sec-title">1. Start of Day: Sign In, Start Shift &amp; Lab-Day Clock</h2>
-    <ol>
-      <li>Open the portal in your browser. Type your <strong>Email</strong> and <strong>Password</strong> manually (saved browser autofill is disabled for security). Click <strong>LOGIN</strong>.</li>
-      <li>The <strong>Ready to Start Your Shift?</strong> screen appears. Click <strong>Start Your Shift</strong>. No portal page or API works until your shift is started.</li>
-      <li>Check the top bar: your live <strong>Shift Active</strong> timer must be ticking. If a red <strong>Low Films (5 or fewer sheets)</strong> or <strong>Out of Films</strong> banner appears, alert the Technician and Admin immediately.</li>
-      <li><strong>Lab-Day Clock Rule:</strong> A TMC lab day runs from <strong>08:00 AM today to 04:00 AM next morning</strong> (20 hours). Any booking, due clearance, or expense recorded at 1:00 AM still belongs to the active lab day rather than jumping to tomorrow's sheet.</li>
-    </ol>
-    <div class="rule"><strong>Shift Rules:</strong> Shifts automatically close after <strong>15 hours</strong> if forgotten. Closing the browser logs you out — sign back in to resume. Never leave your terminal unlocked or share your login.</div>
-    {{ shot('staff-login', 'Login page and Start Shift screen') }}
-
-    <h2 class="sec-title">2. Staff Dashboard &amp; Quick Navigation</h2>
-    <ul>
-      <li>Your Dashboard shows live cards for <strong>Today's Collection</strong>, <strong>Pending Dues</strong>, <strong>Expenses</strong>, <strong>Appointments</strong>, and <strong>Cash Held / Transfers</strong>.</li>
-      <li>Use the <strong>Today / Month</strong> switch on the KPI cards to compare today's numbers against monthly totals.</li>
-      <li>Clicking the <strong>Cash Held</strong> amount takes you directly to the Transferred Out / Transfers log so you can see exactly which transferred patients' cash is sitting in your drawer.</li>
-    </ul>
-
-    <h2 class="sec-title">3. Walk-In Patient Booking — Booking &rarr; Test Booking</h2>
-    <ol>
-      <li>Open <strong>Booking &rarr; Test Booking</strong> from the left menu.</li>
-      <li><strong>Check Returning Patients First:</strong> Use <em>Search by MR No, Phone or Name</em> before typing a new patient. Reusing an existing MR keeps the patient's medical history unified.</li>
-      <li><strong>Patient Identity:</strong> Pick the Title (<em>Mr., Mrs., Ms., Miss, Master, Baby, Baby of, Dr., Capt., Prof.</em>) and type the full name (auto-capitalised). Set <strong>Gender</strong> and <strong>Age + Unit</strong> (Years / Months / Days — always use Months/Days for infants).</li>
-      <li><strong>Contact No:</strong> <code>03</code> is pre-filled; type the remaining 9 digits (11 digits total).</li>
-      <li><strong>Referring Dr. &amp; Non-Dr. (Per-Branch Catalog):</strong>
-        <ul>
-          <li>Each branch has its own strictly isolated list of Referring Doctors and Non-Doctors.</li>
-          <li>If a doctor or clinic/agent is missing, click <strong>+ Add New</strong> next to that field, enter Name only (<code>Dr. </code> is auto-added for doctors), 11-digit contact, and Location/Clinic, then save. It is permanently added to <strong>your branch</strong>.</li>
-        </ul>
-      </li>
-      <li><strong>Give Share To:</strong> Select <em>Nobody</em>, <em>Referred Doctor</em>, or <em>Referred Non-Doctor</em> to designate commission eligibility.</li>
-      <li><strong>Tests &amp; Discount:</strong> Select each test and click <strong>+</strong>. If applying a discount, choose <em>Amount</em> or <em>Percentage</em> (or apply a Coupon). Only apply discounts within your approved limit.</li>
-      <li><strong>Payment &amp; Dues:</strong> Choose <strong>Cash</strong>, <strong>Card</strong>, or <strong>Online</strong> and enter the exact amount received in <strong>Net Receivable</strong>. Any remaining difference automatically populates <strong>Dues</strong>.</li>
-      <li>Double-check patient name, tests, and amount, then click <strong>Submit</strong>.</li>
-    </ol>
-    <div class="ui-callout">Walk-in bookings enter the Technician's <span class="ui-badge-demo demo-waiting">Waiting</span> queue immediately (for Screening, Full Study, and Contrast tests). <em>Other</em> category tests do not go to the Technician screen.</div>
-    {{ shot('staff-test-booking', 'Test Booking form (filled example)') }}
-
-    <h2 class="sec-title">4. Appointments: Booking, Confirming &amp; Reverting</h2>
-    <ol>
-      <li><strong>To schedule an appointment:</strong> Fill the Test Booking form as normal and tick <strong>Book as Appointment</strong> before clicking <strong>Submit</strong>.</li>
-      <li>An unconfirmed Appointment does <strong>not</strong> enter the Technician's Waiting queue and cannot be assigned to a Radiologist or transferred.</li>
-      <li><strong>When the patient arrives at the counter:</strong> Open <strong>View Booking</strong> (or <strong>Appointments &amp; Transfers</strong>), locate the row, collect any remaining payment if needed, and click <strong>Confirm Appointment</strong> &rarr; <strong>Yes, Confirm Booking</strong>. The patient immediately enters the Technician's <span class="ui-badge-demo demo-waiting">Waiting</span> list.</li>
-      <li><strong>Confirmed by mistake or patient left before scan:</strong> Click <strong>Revert to Appointment</strong> on the row (only allowed before the Technician attends or the case progresses).</li>
-    </ol>
-    {{ shot('staff-appointment', 'View Booking row with Confirm Appointment button') }}
-
-    <h2 class="sec-title">5. Printing Receipts, MR Stickers &amp; Day Details</h2>
-    <ol>
-      <li>Open <strong>Booking &rarr; View Booking</strong> (defaults to Today).</li>
-      <li>Click <strong>Print Receipt</strong> (green printer icon) to print the patient's bill. Note: the receipt header always displays the <strong>original Booking Date &amp; Time</strong> (`Bill Date`), while the footer prints the exact live timestamp (`Printed by ...`) of when the bill was printed.</li>
-      <li>Click <strong>Print Sticker</strong> (tag icon) to print the MR label for the film jacket/file.</li>
-      <li>When a single-day filter is selected (<em>Today</em>, <em>Yesterday</em>, or matching From/To date), use <strong>Print All Details (Day)</strong> at the top to print all bookings for that day together.</li>
-    </ol>
-    {{ shot('staff-print', 'Action buttons: Print Receipt and Print Sticker') }}
-
-    <h2 class="sec-title">6. Mastering the View Booking Screen</h2>
-    <div class="ui-callout">
-      <strong>Status Capsules:</strong>
-      <span class="ui-badge-demo demo-waiting">Waiting</span> pending scan &nbsp;|&nbsp;
-      <span class="ui-badge-demo demo-attended">Attended</span> scan uploaded (hovering a file over a patient row or clicking the capsule opens the patient's docket in Technician Drive).<br>
-      <strong>Action Column (4&times;2 Grid):</strong>
-      <span class="demo-btn">Print Receipt</span><span class="demo-btn">Print Sticker</span><span class="demo-btn">Collect Due</span><span class="demo-btn">Edit Films</span><span class="demo-btn">Confirm Appt</span><span class="demo-btn">Transfer</span><span class="demo-btn">Refund</span><span class="demo-btn">Film History</span>
-    </div>
-    <table class="tbl-mini">
-      <thead><tr><th style="width:26%;">Control / Element</th><th>How &amp; When to Use It</th></tr></thead>
-      <tbody>
-        <tr><td><strong>3-Day Scroll vs Search</strong></td><td>The default table loads the last <strong>3 days</strong> for fast performance. To find any older patient, type their Booking ID, MR No, Name, or Phone in <strong>Search</strong> — it searches across all dates.</td></tr>
-        <tr><td><strong>Booking Type Filter</strong></td><td>Filter by Normal, Appointment, Transferred In, Transferred Out, or Refunded.</td></tr>
-        <tr><td><strong>Blue Patient Name / MR</strong></td><td>Click the patient name to open the Full Booking Details drawer (tests, payment split, dues, refunds, transfers). Click the MR No to copy it.</td></tr>
-        <tr><td><strong>Attachment Drag-and-Hover</strong></td><td>Dragging a file from your computer and hovering over a patient row automatically opens that patient's docket for quick upload.</td></tr>
-      </tbody>
-    </table>
-    {{ shot('staff-view-booking', 'View Booking list with Waiting / Attended capsules') }}
-
-    <h2 class="sec-title">7. Collecting Due Balances &amp; Partial Payments</h2>
-    <ol>
-      <li><strong>Single patient:</strong> In <strong>View Booking</strong>, click the red <strong>Collect</strong> / <strong>Collect Due</strong> button on the row.</li>
-      <li><strong>Reviewing all branch dues:</strong> Open <strong>Booking &rarr; View Dues</strong> to see every unpaid balance across dates.</li>
-      <li>Enter <strong>Amount Paying Now</strong> (partial payments are allowed), select <strong>Cash</strong>, <strong>Card</strong>, or <strong>Online</strong>, and click <strong>Collect Payment</strong>.</li>
-      <li>Immediately print the <strong>Due Receipt</strong> and hand it to the patient. Use the <strong>Clearance Log</strong> tab in View Dues to audit or reprint past due receipts.</li>
-    </ol>
-    {{ shot('staff-dues', 'Collect Remaining Due window') }}
-
-    <h2 class="sec-title">8. Inter-Branch Transfers (Sending Out, Receiving In &amp; Send Back)</h2>
-    <div class="when-grid">
-      <div class="when-card">
-        <strong class="hdr"><i class="bi bi-box-arrow-right text-primary me-1"></i> A. Sending a Patient Out (Origin Branch)</strong>
-        <ol class="mb-0 ps-3">
-          <li>Ensure the booking is confirmed (not an Appointment).</li>
-          <li>In View Booking, click <strong>Transfer to Another Branch</strong> (two arrows).</li>
-          <li>Select <strong>Target Branch</strong> and write a clear <strong>Transfer Reason</strong> (e.g., <em>MRI machine under maintenance</em>).</li>
-          <li><strong>Held Cash Rule:</strong> Money already paid stays at <strong>your branch</strong> as <em>Held Cash</em> (recorded in an automatic Inter-Branch Settlement). Keep it in your drawer.</li>
-          <li>Click <strong>Execute Transfer</strong>, call the destination branch, and direct the patient.</li>
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">05</span><h2>Assigning Cases to Doctors &amp; Printing Reports (Book Results)</h2></div>
+        <ol class="m-list">
+          <li>Open <span class="ui">Reports &rarr; Book Results</span> after the Technician finishes scanning and uploading media.</li>
+          <li>Tick the checkboxes next to the completed cases you want to assign. A selection summary bar displays the exact Booking IDs and patient names currently selected so nothing is ticked by mistake.</li>
+          <li>Choose the Radiologist and click <span class="ui">Assign Now</span>. Immediately after transfer, a confirmation box lists the sent Booking IDs, patient names, and test dates.</li>
+          <li>Use the <span class="ui">Today</span>, <span class="ui">Yesterday</span>, or <span class="ui">All</span> filters to track Pending, Reported, or Declined assignments. When viewing a single day (Today or Yesterday), click <span class="ui">Print All</span> to batch-print all received reports.</li>
+          <li>For any Reported case with Rs. 0 balance, Staff can print or download either the PDF letterhead report or the editable Word (.docx) copy, or click <span class="ui">Report Received</span> directly from View Booking.</li>
         </ol>
+        {{ shot('staff_book_results', 'Book Results page showing selected summary bar, Assign Now, and Print/Word options') }}
       </div>
-      <div class="when-card">
-        <strong class="hdr"><i class="bi bi-box-arrow-in-down text-success me-1"></i> B. Receiving a Transferred Patient (Dest. Branch)</strong>
-        <ol class="mb-0 ps-3">
-          <li>Row appears with a blue <strong>Transferred In</strong> badge showing origin branch, original booking ID, and who booked/transferred it.</li>
-          <li>Patient is automatically placed in your Technician's <span class="ui-badge-demo demo-waiting">Waiting</span> queue.</li>
-          <li>Collect any remaining <strong>Dues</strong> here at your counter.</li>
-          <li>Referral share can be issued at this branch if agreed (original referrer is preserved automatically).</li>
-        </ol>
-      </div>
-    </div>
-    <div class="note-warn"><strong>C. Reverting a Transfer (Send Back):</strong> Origin branch staff <strong>cannot</strong> pull back a transferred patient unilaterally. If the patient returns to Branch A on Day 1 or Day 2, the <strong>Destination Branch (Branch B)</strong> must initiate a <strong>Send Back / Revert Transfer</strong> from their View Booking / Transfers screen. This transfers the case back to Branch A, creates an automatic <strong>Reverse Settlement</strong> if cash was held, and shows the case under Day 2 activity so Branch A's Technician and closing sheet stay accurate.</div>
-    {{ shot('staff-transfer', 'Transfer Booking page (Target Branch, Reason, Execute Transfer)') }}
 
-    <h2 class="sec-title">9. Refunds — Same-Day vs Prior-Day &amp; Online-to-Cash Rule</h2>
-    <ol>
-      <li>Click the red <strong>Refund</strong> button on the booking row in View Booking and enter a clear, honest <strong>Reason</strong>.</li>
-      <li><strong>If Admin is present:</strong> Admin types their <strong>Admin PIN</strong> &rarr; refund completes <strong>instantly</strong>.</li>
-      <li><strong>If Admin is away:</strong> Leave PIN blank and click <strong>Request Approval</strong>. The row displays <em>Waiting for Admin approval</em>. <strong>Do NOT hand over cash</strong> until Admin approves it remotely and the status turns <strong>Refunded</strong>.</li>
-    </ol>
-    <table class="tbl-mini">
-      <thead><tr><th style="width:28%;">Refund Situation</th><th>How the System Handles It &amp; What Staff Must Do</th></tr></thead>
-      <tbody>
-        <tr><td><strong>Same-Day Refund</strong></td><td>The booking is marked <strong>Refunded</strong> in View Booking, its revenue is <strong>excluded</strong> from today's totals, and <strong>no Expense entry is created</strong> (prevents double-counting). Return cash to patient after completion.</td></tr>
-        <tr><td><strong>Prior-Day Refund</strong></td><td>Because the previous day's cash sheet is already closed, a prior-day refund posts as a refund adjustment/expense on today's sheet with the booking ID.</td></tr>
-        <tr><td><strong>Patient Paid Online, Wants Cash at Counter</strong></td><td>Process the Refund normally in the portal, note <em>"Paid Online — Refunded in Cash at counter"</em> in the reason, and pay cash from the drawer. Admin reconciles the online account vs counter cash during audit.</td></tr>
-        <tr><td><strong>Patient Paid Online, Refunded via Bank/Account Later</strong></td><td>Note <em>"Paid Online — Account refund requested"</em> in the reason so cash does not leave your physical drawer; Admin executes the bank transfer and approves.</td></tr>
-        <tr><td><strong>Transferred Case Refund</strong></td><td>Refund at the active branch cancels both linked branch bookings and clears the pending inter-branch settlement automatically.</td></tr>
-      </tbody>
-    </table>
-    <div class="rule"><strong>Blocked Refunds:</strong> Once a case is <strong>assigned to a Radiologist</strong>, Staff cannot refund it — contact the Admin. Staff can never delete a booking.</div>
-    {{ shot('staff-refund', 'Authorize Refund window (PIN box and Request Approval)') }}
-
-    <h2 class="sec-title">10. Assigning Cases to a Doctor &amp; Printing Results (Book Results)</h2>
-    <ol>
-      <li>In <strong>View Booking</strong>, tick the checkbox beside one or more <span class="ui-badge-demo demo-attended">Attended</span> bookings, then click the blue <strong>Assign to Doctor</strong> button at the top.</li>
-      <li>Choose the Radiologist and click <strong>Assign Now</strong>. (Appointments and Transferred-Out bookings cannot be assigned here.)</li>
-      <li>To check/print finalized reports, open <strong>Booking &rarr; Book Results</strong>. Filter by <em>Status</em> and date, click <strong>Search</strong>, and print completed reports for the patient (only after confirming <strong>Dues = Rs. 0</strong>).</li>
-    </ol>
-
-    <h2 class="sec-title">11. Film Tracking: Issuing, Extra/Repeat/Error &amp; Printer Restock</h2>
-    <ol>
-      <li><strong>Handing film to patient:</strong> Toggle the orange <strong>Not Issued</strong> pill on the test to <strong>Issued</strong> only when physically handed over.</li>
-      <li><strong>Extra, Repeat or Error film:</strong> Click <strong>Edit Films</strong>, pick the Test, enter the film delta, select <strong>Cause</strong> (<em>Extra / Repeat / Error</em>) and mandatory <strong>Reason</strong>, verify the updated Grand Total, and save.</li>
-      <li><strong>Printer balance low (5-sheet red alert):</strong> Tell the Technician immediately to scan the new film packet QR, or add sheets in <strong>Films &rarr; Inventory Audit &rarr; Add Films</strong>.</li>
-    </ol>
-    {{ shot('staff-films', 'Edit Films window / Films Inventory Audit') }}
-
-    <h2 class="sec-title">12. Expenses, Salary Advances &amp; Overtime — Transactions &rarr; Expense</h2>
-    <ol>
-      <li>Click <strong>Add Expense</strong>. Select the <strong>Expense Head</strong>, enter <strong>Amount</strong>, <strong>Payment Method</strong>, <strong>Paid To</strong>, <strong>Approved By</strong>, and a clear <strong>Description</strong>.</li>
-      <li><strong>Receipt Photo:</strong> Always attach a photo or scan of the bill/voucher before or right after saving.</li>
-      <li><strong>Note:</strong> <em>Refund</em> and <em>Referral Share</em> heads are intentionally hidden from Staff in Add Expense — always use the dedicated Refund and Issue Share buttons so accounts stay accurate.</li>
-      <li><strong>Salary Advance:</strong> Select <strong>Salary Advance</strong> &rarr; pick the <strong>Employee</strong>. It auto-deducts from that employee's month-end payroll.</li>
-      <li><strong>Overtime:</strong> Select <strong>Overtime</strong> &rarr; pick <strong>Employee</strong> &rarr; enter <strong>Hours &amp; Minutes</strong> (auto-calculated at 1.5&times;). Choose either <strong>Pay on the spot (counter cash)</strong> or <strong>Month-End request</strong> (no cash leaves drawer; added to salary after Admin approval).</li>
-    </ol>
-    {{ shot('staff-expense', 'Add Expense window') }}
-
-    <h2 class="sec-title">13. Referral Commission Issuance Rules</h2>
-    <ul>
-      <li>Open <strong>Issue Referral Share</strong> from View Booking (or <strong>Transactions &rarr; Referral Share</strong>).</li>
-      <li><strong>Two-Button Recipient Rule for Staff:</strong>
-        <ul>
-          <li><strong>Referring Doctor:</strong> Locked to the original Referring Doctor on the booking (Staff cannot change the Referring Doctor; ask Admin if wrong).</li>
-          <li><strong>Non-Doctor / Agent:</strong> Defaults to the booking's Non-Doctor, with a searchable dropdown allowing Staff to select/switch the Non-Doctor if needed.</li>
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">06</span><h2>Films, Expenses &amp; Referral Commissions</h2></div>
+        <ul class="m-list">
+          <li>Film Inventory &amp; Usage: When physical film pouches arrive, record them under <span class="ui">Films &rarr; Film Inventory</span> via <span class="ui">Add Films</span>. When handing printed films to a patient, switch <span class="ui">Film Issued</span> on in View Booking (or track extra/repeat sheets).</li>
+          <li>Recording Expenses (<span class="ui">Transactions &rarr; Expenses</span>): Click <span class="ui">Add Expense</span>, pick an Expense Head available to your branch, enter the amount, and manually type who approved it in <span class="ui">Approved By</span> (mandatory). Attach a receipt file or capture a live photo via camera. All text fields auto-format to Title Case.</li>
+          <li>Salary Advances &amp; Overtime: When choosing <span class="ui">Salary Advance</span>, select the staff member so Payroll automatically deducts the advance at month end. For <span class="ui">Overtime</span>, choose whether it is paid in Cash Today (deducts from today's drawer) or queued for Month-End Salary. Refunds and Referral Shares are hidden from the expense dropdown because they have their own screens.</li>
+          <li>Referral Commissions (<span class="ui">Transactions &rarr; Referral Shares</span>): Filter by Referrer/Doctor and Unpaid/Paid status. Doctor shares follow fixed portal rates; agent/non-doctor payouts can be edited where permitted. Paid shares automatically create an expense row and appear in <span class="ui">Share History</span>.</li>
         </ul>
-      </li>
-      <li>Each referral share issued generates its own individual expense line item tagged with the patient's <strong>Booking ID</strong> on the Day Closing Sheet.</li>
-    </ul>
+      </div>
 
-    <h2 class="sec-title">14. Reports &amp; End-of-Day Closing Procedure</h2>
-    <ol>
-      <li>Open <strong>Reports &rarr; Daily Report</strong>. Verify that <strong>Cash Collected minus Cash Expenses</strong> equals your physical cash drawer, and verify <strong>Online / Card</strong> totals against bank/POS receipts.</li>
-      <li>Click <strong>Shift End Sheet</strong> to print your personal shift breakdown.</li>
-      <li>At branch closing, click <strong>Day End Sheet</strong> (note: the Day Closing Sheet always prints the <strong>entire lab day</strong> regardless of any staff filter selected above; expenses are grouped cleanly by Expense Head with creator &amp; description) and print the <strong>Envelope Sticker</strong>.</li>
-      <li>Place counted cash + signed sheet inside the envelope, attach the sticker, and hand over to management.</li>
-      <li>Click <strong>End Shift</strong> in the top bar, confirm, and close the browser. (Note: At <strong>1:00 AM</strong>, the system automatically emails the Day Closing Sheet to Admin.)</li>
-    </ol>
-    {{ shot('staff-daily-report', 'Daily Report with Shift End / Day End buttons') }}
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">07</span><h2>Daily Closing &amp; Cash Envelope Sticker</h2></div>
+        <ol class="m-list">
+          <li>Open <span class="ui">Reports &rarr; Daily Report</span> and confirm the Lab Day date.</li>
+          <li>For a full branch handover, open <span class="ui">Day Closing Sheet (2 Pages)</span>. You can print Page 1 (financials, transfers, expenses) and Page 2 (referrals, Box 09a/09b Technician wait-time &amp; first/last patient stats, radiologist counts, inventory) together or individually using <span class="ui">Print Page 1</span> and <span class="ui">Print Page 2</span>.</li>
+          <li>For an individual desk handover, pick your Shift(s) and print the 1-page <span class="ui">Shift Closing Sheet</span>.</li>
+          <li>Open <span class="ui">Cash Envelope Sticker</span> (prints across the whole Lab Day regardless of any single staff filter). Before printing, click inside the red-bordered <span class="ui">Received By</span> field and type the name of the person collecting the cash envelope so it prints onto the signature line.</li>
+        </ol>
+        <div class="m-note is-tip">
+          <div class="m-note-title">Reading the Cash Envelope Sticker</div>
+          Envelope Cash equals Branch Cash Collected + Transfer Held Cash &minus; Cash Expenses. Below that total, the sticker prints Online / Card, Total Day Income, Dues Created Today, and Prior-Day Due Clearance so whoever checks the envelope understands immediately why physical cash differs from gross billed sales.
+        </div>
+        {{ shot('staff_day_sticker', 'Cash Envelope Sticker preview showing Held Cash, Dues Created Today, and Received By input') }}
+      </div>
 
-    <h2 class="sec-title">15. Staff "What To Do When..." Scenario Matrix</h2>
-    <table class="tbl-mini">
-      <thead><tr><th style="width:32%;">Situation / Problem</th><th style="width:44%;">Exact Action to Take</th><th style="width:24%;">Escalate To</th></tr></thead>
-      <tbody>
-        <tr><td>Patient name, age, or referring Dr typed wrong after saving</td><td>Do <strong>not</strong> create a duplicate booking or refund. Ask Admin to use <strong>Edit Patient Info</strong> on View Booking.</td><td>Admin</td></tr>
-        <tr><td>Referring Doctor / Non-Dr missing from dropdown</td><td>Click <strong>+ Add New</strong> right next to the dropdown (adds permanently to your branch).</td><td>Self (Staff)</td></tr>
-        <tr><td>Patient not visible on Technician screen</td><td>Check View Booking: if marked <em>Appointment</em>, click <strong>Confirm Appointment</strong>; if <em>Other</em> test category, it is excluded from Tech queue by design.</td><td>Self (Staff)</td></tr>
-        <tr><td>Transferred patient came back to original branch</td><td>Ask the destination branch (Branch B) to click <strong>Send Back / Revert Transfer</strong>. Do not re-book manually.</td><td>Branch B Staff</td></tr>
-        <tr><td>Refund button is blocked / greyed out</td><td>Case is already assigned to a Radiologist or already refunded. Contact Admin to handle.</td><td>Admin</td></tr>
-        <tr><td>Cash drawer doesn't match Daily Report</td><td>Check Today's Expenses (payment method Cash vs Online), Held Cash on Transferred Out cases, and Due Clearances before ending shift.</td><td>Admin if unresolved</td></tr>
-        <tr><td>Page shows "Shift required" (403)</td><td>Your 15-hour shift timed out or was ended. Sign in again and click <strong>Start Your Shift</strong>.</td><td>Self (Staff)</td></tr>
-      </tbody>
-    </table>
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">08</span><h2>Real-World Scenarios at the Reception Desk</h2></div>
+        <div class="scenario-list">
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 1: A patient booked a Plain Screening MRI, went inside, and the Technician asks for Contrast to be added.</div>
+            <p class="scenario-a">Open the patient's row in View Booking, click Edit to add the Contrast test and collect the extra fee (or leave as Due if paying after). Wait for the Technician to scan the contrast vial in their portal and proceed with the scan.</p>
+          </div>
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 2: A patient paid Rs. 8,000 online yesterday, cancels today before scanning, and asks for physical cash back.</div>
+            <p class="scenario-a">Find the booking in View Booking and click Refund. Select Cash as the refund payout method so today's Cash Envelope deducts Rs. 8,000 cleanly without distorting Bank/Online totals, enter the reason, and confirm. The refund goes through immediately and queues an Admin Reviewal.</p>
+          </div>
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 3: A patient comes back two weeks later to collect a report but still has Rs. 1,500 due.</div>
+            <p class="scenario-a">If you click Report Received on View Booking, the portal blocks printing. Go to View Dues (or Collect Due on that row), receive the Rs. 1,500 in Cash or Online, print the Due Receipt if requested, and then click Report Received again — the PDF prints immediately.</p>
+          </div>
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 4: A patient arrives from Branch A as a Transferred In case, having already paid half there.</div>
+            <p class="scenario-a">Open Appointments &amp; Transfers &rarr; Transferred and confirm arrival. Branch A holds the half already paid in its Transfer Held Cash; only the remaining due balance appears on your branch for collection before releasing the report.</p>
+          </div>
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 5: You see the message "Cannot refund — case assigned to doctor" when trying to cancel a booking.</div>
+            <p class="scenario-a">Go to Book Results to check which Radiologist holds the case. Ask the Radiologist to click Decline on that Pending case (or contact Admin to unassign it), then return to View Booking and complete the refund.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
   </section>
 
-  <!-- ============================================================ -->
-  <!-- 2. TECHNICIAN                                                -->
-  <!-- ============================================================ -->
+
+  <!-- ===================================================================
+       MANUAL 2: MRI / IMAGING TECHNICIAN
+       =================================================================== -->
   <section class="manual-sheet tech-sheet" id="manual-tech" data-role="tech">
-    <div class="manual-head">
-      <div class="d-flex align-items-center gap-3">
-        <img src="{{ url_for('static', filename='fulllogo.png') }}" alt="TMC Logo">
-        <div>
-          <h1 class="h5 fw-bold mb-0">Technician — Daily Operations &amp; SOP Manual</h1>
-          <div class="text-muted small">Shift start, scan queue, media upload, clinical notes, film tracking &amp; QR stock</div>
+    <header class="manual-cover">
+      <div>
+        <div class="manual-kicker">TMC Diagnostic Center &middot; Role Handbook 02</div>
+        <h1>Technician Portal Manual</h1>
+        <p>On-floor guide for the FIFO patient calling queue, green arrival alerts, DICOM/media uploads, clinical notes, film adjustments, and QR inventory scans.</p>
+      </div>
+      <div class="manual-meta">
+        Portal Role: techician<br>
+        Queue Order: First-In, First-Out (#1, #2...)<br>
+        Auto-Poll: Every 10 seconds
+      </div>
+    </header>
+
+    <div class="m-body">
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">01</span><h2>Workspace Layout &amp; How the Patient Queue Works</h2></div>
+        <div class="m-grid-2">
+          <div class="m-card">
+            <div class="m-card-title">Left Panel: Calling Queue</div>
+            <p>Your queue splits into <span class="ui">Waiting</span> and <span class="ui">Attended</span>. It shows only imaging tests (Screening, Full Study, Contrast) — non-scan counter items such as CD copies or report reprints are filtered out automatically.</p>
+            <p>Waiting patients appear in strict First-In, First-Out (FIFO) booking order from oldest at the top (#1) to newest at the bottom, matching the turn order for calling patients inside.</p>
+          </div>
+          <div class="m-card">
+            <div class="m-card-title">Fixed Daily Serial Numbers &amp; Alerts</div>
+            <p>Each patient receives a permanent Lab-Day serial token (#1, #2, #3...) that stays attached to their card when they move from Waiting to Attended and inside the docket header.</p>
+            <p>Every 10 seconds the page checks for new walk-ins or confirmed appointments. When a new patient joins Waiting, your entire screen flashes green for 3.5 seconds with a soft chime displaying Serial #, Patient Name, Booking #, and Test Name(s).</p>
+          </div>
+        </div>
+        {{ shot('tech_queue', 'Technician Patient Queue showing #Serial tokens, Waiting/Attended tabs, and Search') }}
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">02</span><h2>Finding Patients &amp; Using Date Filters</h2></div>
+        <ul class="m-list">
+          <li>Default Window: The queue loads the last 3 days automatically so your screen stays fast during busy shifts.</li>
+          <li>Exact Date Range: Use <span class="ui">Start Date</span> and <span class="ui">End Date</span> with the search button when you want to inspect bookings from a specific earlier date.</li>
+          <li>Global Search: Typing a Booking # or patient name into <span class="ui">Search Booking # or patient name...</span> bypasses the 3-day window and searches across all historical bookings.</li>
+          <li>Mobile View: On a tablet or phone, tapping a patient opens the full docket; use the Back button at the top left to return to the queue list.</li>
+        </ul>
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">03</span><h2>Patient Verification, Uploading Scans &amp; Writing Notes</h2></div>
+        <ol class="m-list">
+          <li>Call the top patient (#1, #2...) from <span class="ui">Waiting</span> and verify two things before starting the scan: full patient name and whether the booked test is Plain (Screening / Full Study) or Contrast.</li>
+          <li>Click the patient card to open their docket on the right (or drag a scan file directly onto a queue card and hover briefly to auto-open that docket).</li>
+          <li>Click <span class="ui">Attach Media</span> or drag-and-drop the ZIP/RAR/DICOM files or supporting images (old reports, prescription photos) into the docket area. Large archives (up to 3 GB+) upload directly in chunks — do not refresh or close the browser tab until the progress bar reaches 100%.</li>
+          <li>Type clear clinical notes in the message box: symptoms, duration, prior surgeries, trauma history, contrast reactions, or missed sequences. Clicking <span class="ui">Submit</span> posts your note and automatically marks the patient as <span class="ui">Attended</span>.</li>
+          <li>If a patient only needed attendance marked without a separate note, click <span class="ui">Mark Attended</span>. Your name and timestamp are recorded immediately as "Attended by [Your Name]".</li>
+          <li>Read any Doctor messages right in the same docket thread. When a Radiologist asks for clinical history or an extra view, their message appears here with their name and timestamp.</li>
+        </ol>
+        {{ shot('tech_docket', 'Open Technician Docket with Serial badge, clinical notes thread, and Attach Media') }}
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">04</span><h2>Scanning Contrast Vials &amp; Film Inventory (Scan QR)</h2></div>
+        <div class="m-grid-2">
+          <div class="m-card">
+            <div class="m-card-title">Using Scan QR / 4-Digit Sticker ID</div>
+            <p>Whenever you open a new film box for the printer or take a contrast vial out of storage, click <span class="ui">Scan QR</span> at the top of the Patient Queue.</p>
+            <p>Point your camera at the unit's QR sticker — or type the 4-digit sticker code manually — to mark that unit as consumed in branch inventory.</p>
+          </div>
+          <div class="m-card">
+            <div class="m-card-title">Adjusting Patient Films (Edit Films)</div>
+            <p>If a scan needed additional sheets or a film jammed/spoiled during printing, open <span class="ui">Edit Films</span> inside the patient's docket.</p>
+            <p>Pick <span class="ui">Extra</span>, <span class="ui">Repeat</span>, or <span class="ui">Error</span> and enter both the mandatory Cause and Reason so daily film stock reconciles. Tell Reception if the patient's final film count changed.</p>
+          </div>
         </div>
       </div>
-      <span class="role-pill role-tech">Technician Guide</span>
-    </div>
 
-    <div class="toc">
-      <div>1. Sign in, start shift &amp; workspace layout</div>
-      <div>2. Categories, 3-day window &amp; search rules</div>
-      <div>3. Working the Waiting queue (patient verification)</div>
-      <div>4. Performing scan &amp; uploading media</div>
-      <div>5. Writing clinical notes for the Radiologist</div>
-      <div>6. Marking Attended &amp; undoing mistakes</div>
-      <div>7. Recording extra, repeat or error films</div>
-      <div>8. QR stock scanning (packets &amp; contrast vials)</div>
-      <div>9. Mobile usage, 11:30 PM alert &amp; end shift</div>
-      <div>10. "What To Do When..." troubleshooting matrix</div>
-    </div>
-
-    <div class="daybox">
-      <div class="open">
-        <h4>1. Opening</h4>
-        <ul>
-          <li>Sign in &amp; click <strong>Start Your Shift</strong></li>
-          <li>Verify <strong>Shift Active</strong> badge in top bar</li>
-          <li>Check red <strong>Low Films</strong> alert</li>
-          <li>Review <span class="ui-badge-demo demo-waiting">Waiting</span> queue</li>
-        </ul>
-      </div>
-      <div class="during">
-        <h4>2. Every Patient</h4>
-        <ul>
-          <li>Verify Name, Test &amp; Contrast prep</li>
-          <li>Scan &amp; <strong>Attach Media</strong> (wait for 100%)</li>
-          <li>Write clear clinical/tech notes</li>
-          <li>Mark <strong>Attended</strong> only after upload completes</li>
-        </ul>
-      </div>
-      <div class="mid">
-        <h4>3. Stock &amp; Films</h4>
-        <ul>
-          <li>Record Extra/Repeat/Error films immediately</li>
-          <li><strong>Scan QR</strong> every time a new packet/vial is taken from store</li>
-          <li>Alert Reception at 5-sheet warning</li>
-        </ul>
-      </div>
-      <div class="close">
-        <h4>4. Before 11:30 PM &amp; Closing</h4>
-        <ul>
-          <li>Ensure <strong>Waiting</strong> tab is clear (0 pending)</li>
-          <li>Verify all uploads finished</li>
-          <li>Click <strong>End Shift</strong> &amp; sign out</li>
-        </ul>
-      </div>
-    </div>
-
-    <h2 class="sec-title">1. Sign In, Start Your Shift &amp; Workspace Layout</h2>
-    <ol>
-      <li>Type your <strong>Email</strong> and <strong>Password</strong> and click <strong>LOGIN</strong>.</li>
-      <li><strong>Start Shift Prompt:</strong> Just like Reception Staff, you will be prompted to click <strong>Start Your Shift</strong>. Once started, your active shift status and timer appear in the top bar (auto-closes after <strong>15 hours</strong>).</li>
-      <li>You land directly in <strong>Technician Workspace</strong>:
-        <ul>
-          <li><strong>Left Pane (Queue):</strong> <span class="ui-badge-demo demo-waiting">Waiting</span> and <span class="ui-badge-demo demo-attended">Attended</span> tabs with live counts, date filters, and search bar.</li>
-          <li><strong>Right Pane (Docket):</strong> Patient details, contact number, booked tests, update notes, and media upload area.</li>
-        </ul>
-      </li>
-    </ol>
-    {{ shot('tech-workspace', 'Technician Workspace: Waiting / Attended list and open docket') }}
-
-    <h2 class="sec-title">2. Categories, 3-Day Window &amp; Date Filter Rules</h2>
-    <ul>
-      <li><strong>Imaging Categories Only:</strong> Technician Workspace displays only <strong>Screening</strong>, <strong>Full Study</strong>, and <strong>Contrast</strong> tests. Tests categorized as <em>Other</em> are automatically filtered out.</li>
-      <li><strong>3-Day Default Scroll:</strong> To keep the queue fast, the list loads the last <strong>3 days</strong> by default.</li>
-      <li><strong>Exact Date Filter:</strong> Setting From Date and To Date to the same day (e.g. 15-Dec to 15-Dec) shows <strong>only</strong> that exact day's patients.</li>
-      <li><strong>Finding Older Patients:</strong> Type the <strong>Booking ID</strong> or <strong>Patient Name</strong> in the search box and click Search — this searches across <strong>all dates</strong>.</li>
-      <li><strong>Attended Badge:</strong> Every card in the Attended tab displays an <strong>Attended by [Technician Name]</strong> badge for accountability.</li>
-    </ul>
-
-    <h2 class="sec-title">3. Working the Waiting List (Patient Verification Protocol)</h2>
-    <ol>
-      <li>Patients enter <strong>Waiting</strong> automatically when Reception books a walk-in, confirms an appointment, or receives a Transferred-In patient.</li>
-      <li>Before starting any scan, open the patient's docket and confirm: <strong>Patient Name</strong>, <strong>Age/Gender</strong>, and exact <strong>Test Name(s)</strong> (especially Plain vs Contrast).</li>
-      <li>If a patient is missing from the waiting area, call them using the contact number shown inside the docket.</li>
-    </ol>
-
-    <h2 class="sec-title">4. Performing the Scan &amp; Uploading Media</h2>
-    <ol>
-      <li>Perform the scan using the booked film allocation.</li>
-      <li><strong>Two ways to attach files:</strong>
-        <ul>
-          <li>Click <strong>Attach Media</strong> (paper-clip icon) inside the open docket and select the DICOM zip, images, PDF, or video.</li>
-          <li><strong>Drag-and-Hover Shortcut:</strong> Drag the file from your computer and hover directly over the patient's card in the left list — the docket opens automatically for drop/upload.</li>
-        </ul>
-      </li>
-      <li>Large files upload in chunks (supports 3GB+ DICOM archives). <strong>Wait until the upload reaches 100% and appears in the docket</strong> before closing or switching tabs.</li>
-    </ol>
-    {{ shot('tech-upload', 'Attach Media and uploaded file in the docket') }}
-
-    <h2 class="sec-title">5. Writing Clinical Notes for the Radiologist</h2>
-    <ol>
-      <li>Type in <em>Write an update…</em> and click <strong>Submit</strong>.</li>
-      <li>Always document: contrast given (type/volume), sedation used, patient movement/cooperation issues, repeat views taken, allergies, or relevant clinical history given by the patient.</li>
-      <li>Notes are stamped with your name and time and are immediately visible to the Radiologist in the Doctor Portal.</li>
-    </ol>
-
-    <h2 class="sec-title">6. Marking Attended &amp; Undoing Mistakes</h2>
-    <ol>
-      <li>Click <strong>Mark Attended</strong> (or click <strong>Submit</strong> on a note while the patient is in Waiting) <strong>only after</strong> all scan files have finished uploading.</li>
-      <li>Reception and Admin immediately see <span class="ui-badge-demo demo-attended">Attended</span> with your name and timestamp so the case can be assigned to a Radiologist.</li>
-      <li><strong>Marked Attended by mistake?</strong> Open the patient from the Attended tab and click <strong>To Waiting</strong> to move them back.</li>
-    </ol>
-    <div class="rule"><strong>Strict Rule:</strong> Never mark a patient Attended with zero uploaded files. Radiologists cannot report an empty docket.</div>
-
-    <h2 class="sec-title">7. Extra, Repeat or Error Films</h2>
-    <ol>
-      <li>Click <strong>Edit Films</strong> inside the docket.</li>
-      <li>Select the <strong>Test</strong>, enter the exact number of additional/changed sheets in <strong>Add/Change Films By</strong>, choose the <strong>Cause</strong> (<em>Extra</em>, <em>Repeat</em>, or <em>Error</em>), and write a clear <strong>Reason</strong> (both mandatory).</li>
-      <li>Check if the <em>New Booking Grand Total</em> changed — if it did, inform Reception immediately so they can collect the difference from the patient.</li>
-    </ol>
-    {{ shot('tech-films', 'Edit Films window') }}
-
-    <h2 class="sec-title">8. QR Stock Scanning (Film Packets &amp; Contrast Vials)</h2>
-    <ol>
-      <li>Click <strong>Scan QR</strong> at the top of Technician Workspace (or use <strong>Enter 4-Digit Sticker ID</strong>).</li>
-      <li>Scan the QR sticker on the film packet / contrast vial, or type the <strong>randomized 4-digit Sticker ID</strong> printed on the label.</li>
-      <li>Verify the displayed <strong>Packet Number</strong>, <strong>Brand Name</strong>, and item type, then click <strong>Confirm &amp; Take Item</strong>.</li>
-      <li>The system logs <em>Stock Taken &amp; Sent for Approval</em> and notifies the Admin in the Inventory console.</li>
-    </ol>
-    <div class="rule">Scan every packet or vial <strong>the moment you take it from the store</strong>, not at shift end. Unscanned stock triggers inventory discrepancies.</div>
-    {{ shot('tech-qr', 'Scan QR window / Stock Taken & Sent for Approval') }}
-
-    <h2 class="sec-title">9. Mobile Usage, 11:30 PM Pending Alert &amp; End of Shift</h2>
-    <ul>
-      <li><strong>On Phone:</strong> Queue and docket open one at a time; use the back arrow at the top of the docket to return. Both <em>Attach Media</em> and <em>Scan QR</em> connect directly to your phone camera.</li>
-      <li><strong>11:30 PM Automated Escalation:</strong> Every night at <strong>11:30 PM</strong>, if any patient is still sitting in the <span class="ui-badge-demo demo-waiting">Waiting</span> queue, the portal automatically emails an alert to Admin listing those pending cases. Clear your Waiting queue or inform Reception/Admin before 11:30 PM.</li>
-      <li><strong>Closing:</strong> Confirm Waiting = 0 (or hand over pending cases to night shift), click <strong>End Shift</strong> in the top bar, and sign out.</li>
-    </ul>
-
-    <h2 class="sec-title">10. Technician "What To Do When..." Matrix</h2>
-    <table class="tbl-mini">
-      <thead><tr><th style="width:34%;">Situation / Problem</th><th>Exact Action to Take</th></tr></thead>
-      <tbody>
-        <tr><td>Patient arrived at MRI/CT but is not in Waiting</td><td>Call Reception: it is likely an unconfirmed <em>Appointment</em>, or booked at another branch without transfer.</td></tr>
-        <tr><td>Patient brought wrong test booking (e.g. Plain instead of Contrast)</td><td>Do <strong>not</strong> start scan. Inform Reception to update/adjust the booking and collect payment difference first.</td></tr>
-        <tr><td>Upload stalls or fails mid-way</td><td>Check Wi-Fi/LAN, click refresh, and re-attach. Never mark Attended until the file link appears in the docket.</td></tr>
-        <tr><td>Marked Attended before uploading files</td><td>Open the card in Attended tab &rarr; click <strong>To Waiting</strong> &rarr; upload files &rarr; mark Attended again.</td></tr>
-        <tr><td>QR camera won't open or sticker is damaged</td><td>Click <strong>Enter 4-Digit Sticker ID</strong> and type the 4-digit ID manually, then confirm.</td></tr>
-        <tr><td>Red "Low Films" alert appears</td><td>Only 5 sheets remain in printer. Alert Reception &amp; Admin immediately and load/scan a new packet.</td></tr>
-      </tbody>
-    </table>
-    <div class="rule"><strong>Patient Privacy:</strong> Never send scan images or patient details via personal WhatsApp or email. Always log out on shared consoles.</div>
-  </section>
-
-  <!-- ============================================================ -->
-  <!-- 3. DOCTOR / RADIOLOGIST                                      -->
-  <!-- ============================================================ -->
-  <section class="manual-sheet doc-sheet" id="manual-doctor" data-role="doctor">
-    <div class="manual-head">
-      <div class="d-flex align-items-center gap-3">
-        <img src="{{ url_for('static', filename='fulllogo.png') }}" alt="TMC Logo">
-        <div>
-          <h1 class="h5 fw-bold mb-0">Doctor / Radiologist — Daily Operations &amp; SOP Manual</h1>
-          <div class="text-muted small">Doctor Portal: signature setup, reviewing tech notes &amp; scans, uploading &amp; amending reports</div>
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">05</span><h2>Nightly Un-Attended Alert &amp; End-of-Shift Check</h2></div>
+        <div class="m-note is-rule">
+          <div class="m-note-title">11:30 PM Pending Queue Email to Admin</div>
+          Every night at 11:30 PM PKT, the portal checks if any patients from today's Lab Day are still sitting in <span class="ui">Waiting</span> without being marked Attended, and automatically emails that pending list to Admin. Before stepping away at night, verify every scanned patient has been marked Attended and all ZIP uploads reached 100%.
         </div>
       </div>
-      <span class="role-pill role-doctor">Doctor Guide</span>
-    </div>
 
-    <div class="toc">
-      <div>1. Sign in &amp; digital signature setup</div>
-      <div>2. Doctor Portal screen &amp; assignment alerts</div>
-      <div>3. Pre-reporting verification &amp; tech notes</div>
-      <div>4. Uploading the finalized report</div>
-      <div>5. Viewing, printing &amp; replacing reports</div>
-      <div>6. "What To Do When..." clinical &amp; tech matrix</div>
-    </div>
-
-    <div class="daybox daybox-3">
-      <div class="open">
-        <h4>1. Opening</h4>
-        <ul>
-          <li>Sign in &amp; verify signature profile</li>
-          <li>Open <strong>Pending</strong> tab</li>
-          <li>Sort/search newly assigned cases</li>
-        </ul>
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">06</span><h2>Real-World Scenarios on the Scanner Floor</h2></div>
+        <div class="scenario-list">
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 1: You accidentally clicked Mark Attended on #4 Mr. Bilal before finishing his scan.</div>
+            <p class="scenario-a">Switch to the <span class="ui">Attended</span> tab, open #4 Mr. Bilal, and click <span class="ui">To Waiting</span>. He moves right back into Waiting at his original #4 serial position.</p>
+          </div>
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 2: A patient booked a Screening MRI, and inside the room you realize the case requires Contrast.</div>
+            <p class="scenario-a">Pause the contrast portion, write a note on the docket explaining why Contrast is needed, and contact Reception so they add the Contrast test and collect the fee before you administer and scan contrast.</p>
+          </div>
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 3: Reception says they booked Mr. Kamran for a CD copy / report print, why isn't he showing in your queue?</div>
+            <p class="scenario-a">Tests categorized as Other (CD copies, reprints, duplicate films) never enter the imaging queue. Only Screening, Full Study, and Contrast scans appear in Technician Drive.</p>
+          </div>
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 4: A patient returns two weeks later for follow-up images and their card isn't visible.</div>
+            <p class="scenario-a">The queue loads only the last 3 days by default. Enter their Booking # or name in the Search box — the search ignores the 3-day cutoff and opens the older docket immediately.</p>
+          </div>
+        </div>
       </div>
-      <div class="during">
-        <h4>2. Each Case</h4>
-        <ul>
-          <li>Verify Patient Name, MR, Age &amp; Test</li>
-          <li>Read blue <strong>Notes</strong> from Technician</li>
-          <li>Review DICOM/scan media thoroughly</li>
-          <li>Upload finalized PDF/Word report</li>
-        </ul>
-      </div>
-      <div class="close">
-        <h4>3. Closing</h4>
-        <ul>
-          <li>Clear urgent/contrast pending cases</li>
-          <li>Double-check any amended reports</li>
-          <li>Sign out of workstation</li>
-        </ul>
-      </div>
+
     </div>
-
-    <h2 class="sec-title">1. Sign In &amp; Digital Signature Profile Setup (First Time)</h2>
-    <ol>
-      <li>Enter your <strong>Email</strong> and <strong>Password</strong> and click <strong>LOGIN</strong>.</li>
-      <li>If your signature is not configured, open your <strong>Profile</strong> page and enter your exact <strong>Name</strong>, <strong>Degrees</strong> (e.g., <em>MBBS, FCPS Radiology</em>), and <strong>Title</strong> (e.g., <em>Consultant Radiologist</em>), then save.</li>
-    </ol>
-    {{ shot('doc-profile', 'Profile page with signature fields') }}
-
-    <h2 class="sec-title">2. Doctor Portal Screen &amp; Assignment Alerts</h2>
-    <ul>
-      <li>Top KPIs show <strong>Pending Cases</strong>, <strong>Reported Cases</strong>, and <strong>Total Assigned</strong>.</li>
-      <li>When Reception assigns a case to you, you receive an instant notification (Email / WhatsApp if enabled by Admin) and the case appears in your <strong>Pending</strong> tab with assignment date/time and who assigned it.</li>
-      <li>Use the search box (<em>Search patient, MR No, test…</em>) or refresh button at any time.</li>
-    </ul>
-    {{ shot('doc-portal', 'Doctor Portal with Pending / Reported tabs') }}
-
-    <h2 class="sec-title">3. Pre-Reporting Verification &amp; Reading Technician Notes</h2>
-    <ol>
-      <li>Locate the patient on the <strong>Pending</strong> tab. When the <strong>Notes</strong> button is highlighted blue, the Technician has left clinical or scan remarks.</li>
-      <li>Click <strong>Notes</strong> to read contrast dosage, sedation, motion artifacts, repeat views, or patient history.</li>
-      <li>Open the scan images/DICOM archive from the case view.</li>
-      <li><strong>Mandatory Check:</strong> Confirm the <strong>Patient Name, MR No, Age, Gender, Referring Doctor, and Test Name</strong> on the portal match the DICOM header before finalizing your report.</li>
-    </ol>
-
-    <h2 class="sec-title">4. Uploading the Finalized Report</h2>
-    <ol>
-      <li>Prepare your report as a <strong>PDF or Word</strong> document with matching patient header.</li>
-      <li>Click <strong>Upload Report</strong> on the pending row. Review the <strong>Report</strong> and <strong>Comments</strong> tabs.</li>
-      <li>Drag and drop your file into <strong>Drag &amp; Drop Report Document</strong> (or click to browse) and wait until the upload progress bar reaches 100%.</li>
-      <li>The case moves automatically to <strong>Reported</strong>, and Reception can immediately print/deliver it from <strong>Book Results</strong>.</li>
-    </ol>
-    <div class="rule"><strong>Zero-Tolerance Verification:</strong> Uploading a report to the wrong patient is a critical clinical error. Always check the patient name &amp; MR No at the top of the upload modal before dropping the file.</div>
-    {{ shot('doc-upload', 'Upload Report window (drag & drop box and progress bar)') }}
-
-    <h2 class="sec-title">5. Viewing, Printing &amp; Replacing a Reported Case</h2>
-    <ol>
-      <li>Switch to the <strong>Reported</strong> tab and search for the patient.</li>
-      <li>Click <strong>View Report</strong> to preview or print the uploaded document.</li>
-      <li>To issue an addendum or fix a typo, click <strong>Replace / Update Report</strong> and upload the corrected document. The new file replaces the previous version immediately and notifies Reception/Admin.</li>
-    </ol>
-
-    <h2 class="sec-title">6. Doctor "What To Do When..." Matrix</h2>
-    <table class="tbl-mini">
-      <thead><tr><th style="width:34%;">Situation / Problem</th><th>Exact Action to Take</th></tr></thead>
-      <tbody>
-        <tr><td>Patient is missing from Pending tab</td><td>Case is still Waiting at Technician or Reception has not clicked <em>Assign to Doctor</em> yet. Contact Reception.</td></tr>
-        <tr><td>No scan files / incomplete sequences uploaded</td><td>Do not guess. Contact the Technician or Reception to upload the missing series before reporting.</td></tr>
-        <tr><td>Scan images belong to a different patient or wrong test</td><td>Stop immediately. Do not upload a report — notify the Technician and Admin to correct the docket.</td></tr>
-        <tr><td>Uploaded wrong file by mistake</td><td>Open <strong>Reported</strong> tab &rarr; click <strong>Replace / Update Report</strong> immediately and inform Admin/Reception so the wrong file is not handed to the patient.</td></tr>
-        <tr><td>Upload fails or freezes</td><td>Verify internet connection and ensure file is PDF/DOC/DOCX. Refresh and retry; if persistent, alert Admin.</td></tr>
-      </tbody>
-    </table>
-    <div class="rule">Always sign out and close the browser when stepping away from your workstation.</div>
   </section>
 
-  <!-- ============================================================ -->
-  <!-- 4. ADMIN / MANAGEMENT                                        -->
-  <!-- ============================================================ -->
+
+  <!-- ===================================================================
+       MANUAL 3: RADIOLOGIST / REPORTING DOCTOR
+       =================================================================== -->
+  <section class="manual-sheet doctor-sheet" id="manual-doctor" data-role="doctor">
+    <header class="manual-cover">
+      <div>
+        <div class="manual-kicker">TMC Diagnostic Center &middot; Role Handbook 03</div>
+        <h1>Radiologist Reporting Manual</h1>
+        <p>Guide to setting up your digital signature, reviewing Technician DICOM ZIPs and notes, pasting or uploading reports, replying to dockets, and amending final reports.</p>
+      </div>
+      <div class="manual-meta">
+        Portal Role: doctor<br>
+        Reports: Rich-Text Editor or File Upload<br>
+        Paper Format: A4 (2.5" letterhead margin)
+      </div>
+    </header>
+
+    <div class="m-body">
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">01</span><h2>First-Time Setup: Your Digital Signature</h2></div>
+        <p>Before submitting your first report, click your name in the top-right corner &rarr; <span class="ui">Profile Settings</span>, scroll to Digital Signature, fill in your <span class="ui">Full Name</span>, <span class="ui">Degrees / Qualifications</span>, and <span class="ui">Official Title / Designation</span>, and click <span class="ui">Update Signature</span>. The portal stores this once and uses it whenever <span class="ui">Include Signature</span> is switched on.</p>
+        {{ shot('doctor_signature', 'Profile Settings showing Digital Signature fields') }}
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">02</span><h2>Doctor Portal Overview &amp; Queue Filters</h2></div>
+        <div class="m-grid-2">
+          <div class="m-card">
+            <div class="m-card-title">Pending vs Reported Tabs</div>
+            <p><span class="ui">Pending</span> lists cases newly assigned to you by Reception across branches. <span class="ui">Reported</span> keeps every report you have already submitted so you can reopen, download, or amend any case later.</p>
+          </div>
+          <div class="m-card">
+            <div class="m-card-title">Date Range, Search &amp; Batch ZIP</div>
+            <p>Filter by <span class="ui">Today</span>, <span class="ui">Yesterday</span>, <span class="ui">Last 7 Days</span>, <span class="ui">This Month</span>, or <span class="ui">All</span>, or search by BID, patient name, MR No, or test. When viewing Today or Yesterday, <span class="ui">Download All ZIPs</span> downloads all scan archives for that day.</p>
+          </div>
+        </div>
+        <p>Every case card provides three direct buttons: <span class="ui">Download ZIP</span>, <span class="ui">Notes</span>, and <span class="ui">Upload Report</span> (or <span class="ui">View Report</span> on Reported cases). Downloaded ZIP/RAR files keep the exact filename uploaded by the Technician rather than random numbers.</p>
+        {{ shot('doctor_portal', 'Doctor Portal showing Pending/Reported tabs, Quick Ranges, and Case Cards') }}
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">03</span><h2>Opening a Case &amp; Copying Patient Details</h2></div>
+        <p>Clicking a case opens the Case Modal. At the top, an 8-field grid displays BID, Name, Age, Gender, Examination, Scan Date, Reporting Date, and Referred By, along with assignment chips showing who assigned the case and when.</p>
+        <p>Click the copy icon beside any individual field or click <span class="ui">Copy All</span> to copy the structured header directly to your clipboard if you type in Microsoft Word first.</p>
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">04</span><h2>Writing &amp; Submitting Reports (Two Reporting Modes)</h2></div>
+        <div class="m-grid-2">
+          <div class="m-card">
+            <div class="m-card-title">Mode A: Paste / Type Report (Recommended)</div>
+            <p>Draft in Microsoft Word (or directly inside the editor) and paste with Ctrl+V. The portal preserves bold headings, underlines, bullet/numbered lists, and tables while cleaning out stray Word formatting and yellow highlights automatically.</p>
+            <p>Use the toolbar for Bold, Italic, Underline, Lists, or Clear Formatting, and use the three layout switches above the box:</p>
+            <ul class="m-list">
+              <li><span class="ui">Auto Patient Header</span> — Keep On so the portal places the bold patient header automatically; turn Off only if your pasted text already contains its own patient header.</li>
+              <li><span class="ui">Screening Disclaimer Box</span> — Adds the standard screening box right beneath the patient header and above the test title.</li>
+              <li><span class="ui">Include Signature</span> — Stamps your saved signature at the bottom, kept safely together with the impression so it never orphans awkwardly onto an empty page.</li>
+            </ul>
+          </div>
+          <div class="m-card">
+            <div class="m-card-title">Mode B: Upload Single File</div>
+            <p>Switch to the <span class="ui">Upload File</span> tab inside the Case Modal to drag and drop or browse a finished PDF or Word file (.pdf, .doc, .docx, up to 15 MB).</p>
+            <p>Once submitted from either mode, the case moves immediately to <span class="ui">Reported</span> and turns green (<span class="ui">Report Received</span>) for Reception and Admin.</p>
+            <p>Letterhead Margin: Reports created in the Paste/Type editor automatically reserve a 2.5-inch blank header at the top of the A4 page to fit TMC pre-printed paper, and can be printed as PDF or exported to Word by Staff and Admin.</p>
+          </div>
+        </div>
+        {{ shot('doctor_editor', 'Report Modal showing 8-field Copy Grid, Layout Switches, and Paste/Type Editor') }}
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">05</span><h2>Reading Technician Notes, Adding Doctor Comments &amp; Amending Cases</h2></div>
+        <ul class="m-list">
+          <li>Notes Tab &amp; Docket Replies: Click <span class="ui">Notes</span> on any card (or switch to the <span class="ui">Notes</span> tab in the modal) to inspect Technician history notes, referral prescriptions, and attached images. Type in the Doctor Comment box and press Ctrl+Enter (or <span class="ui">Send</span>) to write directly back to the patient's docket for the Technician and Reception to see.</li>
+          <li>Editing a Finalized Report: Unlike static files, reports typed in the portal stay editable by you. Open the <span class="ui">Reported</span> tab, open the case, edit your text or toggle options (or upload a replacement file), and click <span class="ui">Save Changes</span> / <span class="ui">Update Report File</span>. Reception sees the latest version immediately on next print.</li>
+          <li>Declining a Case: If a Pending case was assigned to you by mistake or falls outside your specialty, click <span class="ui">Decline</span> and type a short reason so it returns to Reception for reassignment.</li>
+        </ul>
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">06</span><h2>Real-World Reporting Scenarios</h2></div>
+        <div class="scenario-list">
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 1: You copy a finished template from Microsoft Word that already includes the patient's name and header.</div>
+            <p class="scenario-a">Paste with Ctrl+V into the editor, then switch <span class="ui">Auto Patient Header</span> to Off so the portal does not print duplicate patient details above your pasted header. Keep <span class="ui">Include Signature</span> On if your Word paste didn't have your signature block.</p>
+          </div>
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 2: Slices inside the ZIP are motion-degraded or you need clinical history before finalizing.</div>
+            <p class="scenario-a">Open the <span class="ui">Notes</span> tab inside the case modal and send a Doctor Comment to the docket asking the Technician for repeat sequences or asking Reception to upload the prior scan/prescription.</p>
+          </div>
+          <div class="scenario-item">
+            <div class="scenario-q">Scenario 3: You submitted a report 20 minutes ago and noticed a side typo (Right vs Left).</div>
+            <p class="scenario-a">Open the <span class="ui">Reported</span> tab, open that case, fix the wording in the editor, and click <span class="ui">Save Changes</span>. The portal updates immediately so when Reception clicks Report Received, they print the corrected version.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ===================================================================
+       MANUAL 4: ADMIN & MANAGEMENT
+       =================================================================== -->
   <section class="manual-sheet admin-sheet" id="manual-admin" data-role="admin">
-    <div class="manual-head">
-      <div class="d-flex align-items-center gap-3">
-        <img src="{{ url_for('static', filename='fulllogo.png') }}" alt="TMC Logo">
-        <div>
-          <h1 class="h5 fw-bold mb-0">Admin / Management — Daily Operations &amp; Governance Manual</h1>
-          <div class="text-muted small">Command dashboard, approvals, automated emails, financials, inventory QR, payroll &amp; escalations</div>
-        </div>
+    <header class="manual-cover">
+      <div>
+        <div class="manual-kicker">TMC Diagnostic Center &middot; Role Handbook 04</div>
+        <h1>Admin &amp; Operations Control Manual</h1>
+        <p>Reference for Spotlight executive monitoring, branch switching, Approvals &amp; Reviewals, sticker sizing, expense head mapping, user security, payroll, and nightly alerts.</p>
       </div>
-      <span class="role-pill role-admin">Admin Guide</span>
+      <div class="manual-meta">
+        Portal Role: admin<br>
+        Scope: All Branches + Branch Switcher<br>
+        Nightly Emails: 11:30 PM &amp; 01:00 AM
+      </div>
+    </header>
+
+    <div class="m-body">
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">01</span><h2>Global Controls &amp; Branch Switching</h2></div>
+        <p>Use the glassmorphic branch pill in the top header to switch your working branch context at any time without logging out. Admin sidebar actions match Staff color coding under Branch Operations (<span class="ui">Dashboard</span>, <span class="ui">Booking</span>, <span class="ui">Films</span>, <span class="ui">Transactions</span>, <span class="ui">Reports</span>), plus Administration tools below.</p>
+        <p>From the top bar, <span class="ui">View Booking</span> jumps straight to case lookup, and <span class="ui">Approvals</span> opens the global cross-branch review queue with a live pending counter badge.</p>
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">02</span><h2>Spotlight Executive View &amp; Technician Stats</h2></div>
+        <ul class="m-list">
+          <li>All Branches vs Single Branch: Toggle between combined totals across all TMC branches or click a single branch pill/row to isolate cash, online collections, transfers held, net balances, film balance, and tech completion.</li>
+          <li>Interactive KPIs &amp; 6 Enlargeable Boxes: Every KPI card has its own dropdown breakdown, and all 6 analytical boxes below can be enlarged for quick review.</li>
+          <li>Live Activity Feed: The <span class="ui">Activity Log</span> tab records a chronological stream of branch events for the day (bookings created, technician attendance, media/QR scans, expenses, refunds, shares, transfers, logins/logouts).</li>
+          <li>Technician Queue Stats: On the Admin Dashboard, click the stats button on the Technician queue card to inspect how many patients each technician attended, individual wait times, average wait time, and first/last patient times.</li>
+        </ul>
+        {{ shot('admin_spotlight', 'Admin Spotlight dashboard with branch switcher, KPI cards, and Activity Log') }}
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">03</span><h2>Approvals, Reviewals, Emails/WhatsApp &amp; Sticker Sizes</h2></div>
+        <table class="m-table">
+          <thead>
+            <tr>
+              <th style="width:26%">Approvals Tab</th>
+              <th style="width:74%">Operational Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Inter-Branch Settlements</td>
+              <td>Reconcile Cash Held at Origin vs Destination when patients transfer between branches.</td>
+            </tr>
+            <tr>
+              <td>Refund Reviewals</td>
+              <td>Audit instant refunds issued by Reception Staff, including Cash vs Bank Transfer method for online payments.</td>
+            </tr>
+            <tr>
+              <td>Doctor WhatsApp Messages</td>
+              <td>Customize the default WhatsApp alert template, choose whether case details are included, filter requests generated Today, and send notifications.</td>
+            </tr>
+            <tr>
+              <td>Discount &amp; Overtime Reviews</td>
+              <td>Verify large discounts granted at booking and approve/track Staff Overtime claims (Cash Paid vs Month-End Salary).</td>
+            </tr>
+            <tr>
+              <td>Inventory Out &amp; Refund Audit</td>
+              <td>Review high-risk inventory deductions and completed historical refund records.</td>
+            </tr>
+            <tr>
+              <td>Emails &amp; WhatsApp</td>
+              <td>Pause/resume automated notification flows (11:30 PM Tech Pending check, 01:00 AM Combined Day Closing email) and update recipient lists without code changes.</td>
+            </tr>
+            <tr>
+              <td>Sticker Sizes</td>
+              <td>Centrally select thermal sticker dimensions (4&times;6, 4&times;5, or 4&times;4) for Patient Stickers and Day Closing Cash Envelope Stickers across the clinic.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="m-section">
+        <div class="m-sec-head"><span class="m-sec-num">04</span><h2>Expense Head Mapping, Users &amp; Payroll</h2></div>
+        <ul class="m-list">
+          <li>Branch-Scoped Expense Heads &amp; System Head Mapping: Switch to any branch and open Expense Head Registration to manage that branch's active expense heads. Use <span class="ui">System Head Mapping</span> to point Salary Advance, Refund, and Referral Share system rules to whichever Expense Head name/ID you prefer without touching portal code.</li>
+          <li>Force Logout (10-Minute Lockout): In User Management, click <span class="ui">Force Logout</span> beside any user to terminate their active session immediately and block them from logging back in for 10 minutes while you review or deactivate their account.</li>
+          <li>Payroll &amp; Salary Disbursal: Monthly salary sheets automatically subtract any <span class="ui">Salary Advance</span> expenses linked to that employee and pull approved <span class="ui">Month-End Overtime</span> entries directly into net payout calculation.</li>
+          <li>Case Statuses &amp; Financials: Track end-to-end timelines (Booked &rarr; Tech Attended &rarr; Doctor Assigned &rarr; Reported &rarr; Report Delivered), inspect P&amp;L/Cash Flow in Financials, and monitor physical consumables via Inventory QR stickers.</li>
+        </ul>
+        {{ shot('admin_approvals', 'Approvals page showing Reviewal tabs, Sticker Sizes, and Emails/WhatsApp controls') }}
+      </div>
+
     </div>
-
-    <div class="toc">
-      <div>1. Executive Dashboard &amp; branch switching</div>
-      <div>2. Spotlight, Case Status &amp; Admin edits</div>
-      <div>3. Approvals Console &amp; Pending dropdown</div>
-      <div>4. Emails &amp; WhatsApp automation (11:30 PM &amp; 1:00 AM)</div>
-      <div>5. Financials, online reconciliation &amp; closing audit</div>
-      <div>6. Inventory, QR stickers &amp; resizable A4 print</div>
-      <div>7. Employees, biometric attendance &amp; payroll</div>
-      <div>8. Master data: Tests, Referrers, Users &amp; Branches</div>
-      <div>9. "What To Do When..." Admin escalation matrix</div>
-    </div>
-
-    <div class="daybox">
-      <div class="open">
-        <h4>1. Morning Review</h4>
-        <ul>
-          <li>Review <strong>1:00 AM Day Closing Sheet</strong> email from last night</li>
-          <li>Check <strong>11:30 PM Pending Tech</strong> email if any</li>
-          <li>Inspect <strong>Active Shifts</strong> &amp; branch telemetry</li>
-          <li>Clear overnight <strong>Pending Approvals</strong></li>
-        </ul>
-      </div>
-      <div class="during">
-        <h4>2. Mid-Day Operations</h4>
-        <ul>
-          <li>Approve/Reject Remote Refunds &amp; Stock-Outs</li>
-          <li>Verify <strong>Cash Held</strong> on inter-branch transfers</li>
-          <li>Monitor Radiologist pending queue &amp; Spotlight</li>
-          <li>Handle Admin-only Patient Info edits</li>
-        </ul>
-      </div>
-      <div class="mid">
-        <h4>3. Evening / Closing</h4>
-        <ul>
-          <li>Reconcile <strong>Online Payments</strong> &amp; bank transfers</li>
-          <li>Receive &amp; verify sealed branch cash envelopes</li>
-          <li>Review <strong>Overtime</strong> spot vs month-end requests</li>
-        </ul>
-      </div>
-      <div class="close">
-        <h4>4. Weekly / Month-End</h4>
-        <ul>
-          <li>Settle all pending <strong>Inter-Branch Settlements</strong></li>
-          <li>Audit <strong>Refunded Cases</strong> &amp; <strong>Films Usage</strong></li>
-          <li>Sync biometric attendance &amp; run <strong>Payroll</strong></li>
-        </ul>
-      </div>
-    </div>
-
-    <h2 class="sec-title">1. Executive Command Dashboard &amp; Branch Switching</h2>
-    <ul>
-      <li><strong>Branch Switcher:</strong> Use the top-bar branch selector to switch your active branch context (updates View Booking, Daily Reports, and branch-scoped lists immediately).</li>
-      <li><strong>Global Search:</strong> Search any patient, MR No, or Booking ID across branches directly from the top bar.</li>
-      <li><strong>KPI Cards &amp; Today/Month Toggles:</strong> Switch between Today and Month-to-Date views; click <em>View</em> links on cards to jump to underlying consoles.</li>
-      <li><strong>Cash Held Card:</strong> Clicking the Cash Held figure opens the Transferred Out ledger showing held cash amounts, payment method (Cash/Online), and origin/destination staff.</li>
-      <li><strong>Active Shifts Card:</strong> Click to open the live Staff &amp; Technician shift attendance drawer (shift durations, start/end times, historical logs).</li>
-    </ul>
-    {{ shot('admin-dashboard', 'Admin Command Dashboard & Pending Approvals dropdown') }}
-
-    <h2 class="sec-title">2. Spotlight, Case Status &amp; Admin-Only Booking Controls</h2>
-    <ul>
-      <li><strong>Spotlight (Administration &rarr; Spotlight):</strong> Single-day visual audit of bookings, collections, transfers, dues, and operational anomalies.</li>
-      <li><strong>Case Status (All Cases Statuses &amp; Refunded Cases):</strong> Track every booking's lifecycle and review full audit logs of refunded or deleted cases.</li>
-      <li><strong>Admin-Only View Booking Actions:</strong>
-        <ul>
-          <li><strong>Edit Patient Info:</strong> Correct patient name, contact, age, gender, or referring Dr/Non-Dr (even for transferred cases from another branch).</li>
-          <li><strong>Delete Booking:</strong> Permanently soft-deletes erroneous bookings with mandatory audit reason (Staff cannot delete).</li>
-          <li><strong>Update Share Provider:</strong> Admin can reassign any referral share provider (including Doctor).</li>
-        </ul>
-      </li>
-    </ul>
-
-    <h2 class="sec-title">3. Approvals Console &amp; Inline Pending Dropdown</h2>
-    <ul>
-      <li>On the Dashboard, click <strong>View All</strong> inside the <strong>Pending Approvals</strong> card to open the inline dropdown (filterable by <em>All / Refunds / Inventory / Settlements</em>) with one-click <strong>Approve / Reject / Settle</strong> actions.</li>
-      <li>For full history and additional queues, open <strong>Administration &rarr; Approvals</strong>:
-        <ul>
-          <li><strong>Remote Refund Requests:</strong> Review Staff reason, Cash/Online split, and Approve/Reject remotely.</li>
-          <li><strong>Inter-Branch Settlements:</strong> Settle <em>Transfer Held Cash</em> and automatic <em>Reverse Settlements</em> (created by Send Back / Revert Transfers).</li>
-          <li><strong>Inventory Stock-Out Requests:</strong> Approve or reject Technician QR-scanned film packets and contrast vials.</li>
-          <li><strong>Doctor Messages, Discount Reviews &amp; Overtime Requests:</strong> Review threshold alerts and staff overtime claims.</li>
-        </ul>
-      </li>
-    </ul>
-    {{ shot('admin-approvals', 'Approvals Console / Inline Quick Approvals Dropdown') }}
-
-    <h2 class="sec-title">4. Emails &amp; WhatsApp Automation Control (11:30 PM &amp; 1:00 AM Jobs)</h2>
-    <ol>
-      <li>Open <strong>Administration &rarr; Emails &amp; WhatsApp</strong> to view every active Email and WhatsApp flow (e.g., Radiologist case assignment, report upload alerts, nightly schedules) and toggle individual flows <strong>ON / OFF</strong>.</li>
-      <li><strong>Automated Nightly Schedules:</strong>
-        <ul>
-          <li><strong>11:30 PM — Pending Technician Cases Alert:</strong> Automatically emails Admin if any patient remains in Technician <span class="ui-badge-demo demo-waiting">Waiting</span> at 11:30 PM.</li>
-          <li><strong>1:00 AM — Automated Day Closing Sheet:</strong> Automatically generates and emails the full lab-day Closing Sheet to Admin at 1:00 AM.</li>
-        </ul>
-      </li>
-    </ol>
-    {{ shot('admin-emails', 'Emails & WhatsApp Automation Control page') }}
-
-    <h2 class="sec-title">5. Financials, Online Payments &amp; Closing Audit</h2>
-    <ul>
-      <li>Open <strong>Administration &rarr; Financials</strong> to reconcile <strong>Online Payments</strong> against bank statements, inspect the <strong>Accounting Ledger</strong>, record head-office entries, and pull the <strong>Total Accounting Report</strong>.</li>
-      <li>Verify daily physical cash envelopes against the 1:00 AM Day Closing Sheet and mark cash handovers complete.</li>
-    </ul>
-
-    <h2 class="sec-title">6. Inventory, QR Stickers &amp; Resizable A4 Printing</h2>
-    <ol>
-      <li>Open <strong>Administration &rarr; Inventory</strong> to log incoming stock with <strong>Brand Name</strong> and <strong>Packet Number</strong>.</li>
-      <li>Each sticker receives a <strong>randomized 4-digit Sticker ID</strong> and QR code.</li>
-      <li><strong>Resizable A4 Sticker Sheet:</strong> When printing partial sheets (half-empty A4 sticker pages), use the built-in size/layout controls on the sticker print screen to resize and position stickers cleanly without wasting paper.</li>
-      <li>Approve Technician QR scan-outs promptly so live store inventory stays accurate.</li>
-    </ol>
-    {{ shot('admin-inventory', 'Inventory & Resizable QR Sticker Sheet') }}
-
-    <h2 class="sec-title">7. Employees, Biometric Attendance &amp; Payroll</h2>
-    <ul>
-      <li>Open <strong>Administration &rarr; Employees &amp; Payroll</strong> to manage employee profiles, salary increments, and biometric attendance device sync/punches.</li>
-      <li>At month-end, all approved <strong>Salary Advances</strong> and <strong>Month-End Overtime</strong> entries flow automatically into net payable calculations. Issue salaries and print the <strong>Dispatch Sheet</strong>.</li>
-    </ul>
-
-    <h2 class="sec-title">8. Master Data &amp; System Governance</h2>
-    <table class="tbl-mini">
-      <thead><tr><th style="width:28%;">Module</th><th>Governance Rule</th></tr></thead>
-      <tbody>
-        <tr><td><strong>Registration &rarr; Test Reg / View Test</strong></td><td><strong>Unified Global Catalog:</strong> Tests, charges, categories (<em>Contrast, Full Study, Screening, Other</em>), and film counts are shared across all branches.</td></tr>
-        <tr><td><strong>Registration &rarr; Referred Dr Reg</strong></td><td><strong>Strictly Per-Branch:</strong> Doctors &amp; Non-Doctors belong to the branch where they were created. Admin sees all branches in this console with the Branch column.</td></tr>
-        <tr><td><strong>Registration &rarr; Expense Head Reg</strong></td><td>Per-branch expense categories. Keep <em>Salary Advance</em> and <em>Overtime</em> active for payroll integration.</td></tr>
-        <tr><td><strong>Department &rarr; User / Branch</strong></td><td>Create/manage Users across roles (<em>admin, staff, techician, doctor</em>) and branch settings/timezones.</td></tr>
-      </tbody>
-    </table>
-
-    <h2 class="sec-title">9. Admin "What To Do When..." Escalation Matrix</h2>
-    <table class="tbl-mini">
-      <thead><tr><th style="width:32%;">Escalation / Anomaly</th><th>Admin Action</th></tr></thead>
-      <tbody>
-        <tr><td>11:30 PM email shows cases still Waiting at Tech</td><td>Contact branch Technician/Staff immediately to confirm if patient left (revert/refund) or if scan was done and forgot to upload/mark Attended.</td></tr>
-        <tr><td>Staff reports cash drawer variance at closing</td><td>Compare Daily Report vs View Dues Clearance Log vs Cash Expenses (check if an Online payment or Online-to-Cash refund was logged as Cash) and check Held Cash on transfers.</td></tr>
-        <tr><td>Doctor uploaded report to wrong patient</td><td>Alert Reception not to print/hand over; instruct Doctor to use <strong>Replace / Update Report</strong> immediately and log incident.</td></tr>
-        <tr><td>Inter-branch transfer was sent back (reverted)</td><td>Verify both the original <em>TransferHeldCash</em> and the <em>Reverse Settlement</em> in Approvals &rarr; Settlements before settling.</td></tr>
-        <tr><td>Staff needs a refund on an already-assigned case</td><td>Verify with Radiologist that report hasn't been issued, then process/approve from Admin console or remove assignment first.</td></tr>
-      </tbody>
-    </table>
   </section>
 
-  <script>
-    var STORE_KEY = 'tmcManualShots_v2';
-    var shots = {};
-    try { shots = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (e) { shots = {}; }
-    var activeSlot = null;
+</div>
+{% endblock user_page %}
 
-    function persist() {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(shots)); }
-      catch (e) { alert('Browser storage is full. Remove a few screenshots and try again.'); }
+{% block javascript %}
+<script>
+(function () {
+  var STORAGE_KEY = "tmcManualShots_v2";
+  var store = {};
+  try {
+    store = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+  } catch (e) { store = {}; }
+
+  var fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = "image/*";
+  fileInput.style.display = "none";
+  document.body.appendChild(fileInput);
+
+  var activeSlot = null;
+  var hoveredSlot = null;
+
+  function saveStore() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (e) {}
+  }
+
+  function renderSlot(el) {
+    var id = el.dataset.slot;
+    var src = store[id];
+    if (!el.dataset.defaultHtml) el.dataset.defaultHtml = el.innerHTML;
+    if (typeof src === "string" && src.indexOf("data:image/") === 0) {
+      el.classList.add("has-image");
+      el.textContent = "";
+
+      var img = document.createElement("img");
+      img.src = src;
+      img.alt = "Screenshot";
+
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "shot-clear";
+      btn.title = "Remove";
+      btn.innerHTML = '<i class="bi bi-x-lg"></i> Remove';
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        delete store[id];
+        saveStore();
+        el.classList.remove("has-image");
+        el.innerHTML = el.dataset.defaultHtml;
+      });
+
+      el.appendChild(img);
+      el.appendChild(btn);
+    } else {
+      el.classList.remove("has-image");
+      el.innerHTML = el.dataset.defaultHtml;
     }
+  }
 
-    function applyImage(slot, dataUrl) {
-      var img = slot.querySelector('img');
-      if (!img) { img = document.createElement('img'); slot.appendChild(img); }
-      img.src = dataUrl;
-      slot.classList.add('has-img');
-      if (!slot.querySelector('.shot-x')) {
-        var x = document.createElement('button');
-        x.type = 'button'; x.className = 'shot-x'; x.innerHTML = '&times;'; x.title = 'Remove picture';
-        x.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          delete shots[slot.dataset.slot];
-          persist();
-          var im = slot.querySelector('img'); if (im) im.remove();
-          slot.classList.remove('has-img');
-        });
-        slot.appendChild(x);
+  function readAndStore(file, el) {
+    if (!file || !file.type.startsWith("image/")) return;
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      store[el.dataset.slot] = ev.target.result;
+      saveStore();
+      renderSlot(el);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  document.querySelectorAll(".shot-slot").forEach(function (el) {
+    renderSlot(el);
+    el.addEventListener("mouseenter", function () { hoveredSlot = el; });
+    el.addEventListener("mouseleave", function () { if (hoveredSlot === el) hoveredSlot = null; });
+    el.addEventListener("click", function () {
+      activeSlot = el;
+      fileInput.value = "";
+      fileInput.click();
+    });
+    el.addEventListener("dragover", function (e) { e.preventDefault(); el.classList.add("drag-over"); });
+    el.addEventListener("dragleave", function () { el.classList.remove("drag-over"); });
+    el.addEventListener("drop", function (e) {
+      e.preventDefault();
+      el.classList.remove("drag-over");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        readAndStore(e.dataTransfer.files[0], el);
+      }
+    });
+  });
+
+  fileInput.addEventListener("change", function () {
+    if (activeSlot && fileInput.files && fileInput.files[0]) {
+      readAndStore(fileInput.files[0], activeSlot);
+    }
+  });
+
+  document.addEventListener("paste", function (e) {
+    if (!hoveredSlot || !e.clipboardData || !e.clipboardData.items) return;
+    for (var i = 0; i < e.clipboardData.items.length; i++) {
+      var item = e.clipboardData.items[i];
+      if (item.type && item.type.indexOf("image") !== -1) {
+        readAndStore(item.getAsFile(), hoveredSlot);
+        e.preventDefault();
+        break;
       }
     }
+  });
 
-    function shrinkAndStore(slot, file) {
-      var reader = new FileReader();
-      reader.onload = function (e) {
-        var im = new Image();
-        im.onload = function () {
-          var maxW = 1100, scale = Math.min(1, maxW / im.width);
-          var c = document.createElement('canvas');
-          c.width = Math.round(im.width * scale); c.height = Math.round(im.height * scale);
-          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-          var dataUrl = c.toDataURL('image/jpeg', 0.78);
-          shots[slot.dataset.slot] = dataUrl;
-          persist();
-          applyImage(slot, dataUrl);
-        };
-        im.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
+  window.clearAllShots = function () {
+    if (!confirm("Remove all saved screenshots from the manuals?")) return;
+    store = {};
+    saveStore();
+    document.querySelectorAll(".shot-slot").forEach(renderSlot);
+  };
 
-    document.querySelectorAll('.shot-slot').forEach(function (slot) {
-      if (shots[slot.dataset.slot]) applyImage(slot, shots[slot.dataset.slot]);
-      slot.addEventListener('click', function () {
-        activeSlot = slot;
-        document.getElementById('shotFileInput').click();
-      });
-      slot.addEventListener('mouseenter', function () {
-        document.querySelectorAll('.shot-slot').forEach(function (s) { s.classList.remove('is-active'); });
-        slot.classList.add('is-active'); activeSlot = slot;
-      });
-    });
-
-    document.getElementById('shotFileInput').addEventListener('change', function () {
-      var f = this.files && this.files[0];
-      if (f && activeSlot) shrinkAndStore(activeSlot, f);
-      this.value = '';
-    });
-
-    document.addEventListener('paste', function (ev) {
-      if (!activeSlot || !ev.clipboardData) return;
-      var items = ev.clipboardData.items || [];
-      for (var i = 0; i < items.length; i++) {
-        if (items[i].type.indexOf('image') === 0) {
-          shrinkAndStore(activeSlot, items[i].getAsFile());
-          ev.preventDefault();
-          break;
-        }
-      }
-    });
-
-    function clearAllShots() {
-      if (!confirm('Remove all saved screenshots from this browser?')) return;
-      shots = {}; persist();
-      document.querySelectorAll('.shot-slot').forEach(function (s) {
-        var im = s.querySelector('img'); if (im) im.remove();
-        s.classList.remove('has-img');
-      });
-    }
-
-    function printSection(role) {
-      document.querySelectorAll('.manual-sheet').forEach(function (el) {
-        if (role === 'all' || el.dataset.role === role) el.classList.remove('hidden-for-print');
-        else el.classList.add('hidden-for-print');
-      });
+  window.printSection = function (role) {
+    var target = document.querySelector('.manual-sheet[data-role="' + role + '"]');
+    if (!target) return;
+    document.body.classList.add("print-single-role");
+    target.classList.add("is-printing");
+    setTimeout(function () {
       window.print();
-      document.querySelectorAll('.manual-sheet').forEach(function (el) { el.classList.remove('hidden-for-print'); });
-    }
-  </script>
-</body>
-</html>
+      document.body.classList.remove("print-single-role");
+      target.classList.remove("is-printing");
+    }, 80);
+  };
+})();
+</script>
+{% endblock javascript %}

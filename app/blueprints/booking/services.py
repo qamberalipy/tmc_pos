@@ -947,8 +947,7 @@ def issue_booking_referral_share(booking_id, share_amount, user_id, branch_id, p
             return {"error": "Share is already marked as paid. Please unpay in referral list if you wish to re-issue."}, 400
 
         # 3. Create Expense at Current Branch
-        comm_head = Expense_head.query.filter(Expense_head.name.ilike('%commission%')).first()
-        comm_head_id = comm_head.id if comm_head else 4
+        comm_head_id = _get_or_create_referral_share_expense_head_id(branch_id)
 
         curr_branch = db.session.get(Branch, branch_id)
         curr_branch_name = curr_branch.branch_name if curr_branch else f"Branch {branch_id}"
@@ -3494,8 +3493,7 @@ def toggle_share_payment_service(share_id, user_id, branch_id, custom_descriptio
             return {"error": "Record not found"}, 404
 
         from app.models.expense_head import Expense_head
-        comm_head = Expense_head.query.filter(Expense_head.name.ilike('%commission%')).first()
-        COMMISSION_HEAD_ID = comm_head.id if comm_head else 7
+        COMMISSION_HEAD_ID = _get_or_create_referral_share_expense_head_id(branch_id)
 
         if not share.is_paid:
             # --- VALIDATION: Check Booking Due (including linked destination due if transferred out) ---
@@ -3653,21 +3651,16 @@ def search_patient_service(term, branch_id):
         print(f"Error searching patient: {e}")
         return {"error": str(e)}, 500
     
-def _get_or_create_refund_expense_head_id():
-    """Finds the active 'Refund' expense head by name, creating it if missing."""
-    from app.models.expense_head import Expense_head
+def _get_or_create_referral_share_expense_head_id(branch_id=None):
+    """Returns the Admin-mapped (or name-matched/created) Expense_head ID for Referred Share."""
+    from app.utils.expense_head_mapping import resolve_system_expense_head_id
+    return resolve_system_expense_head_id("referred_share", branch_id=branch_id, create_if_missing=True)
 
-    head = (
-        Expense_head.query
-        .filter(Expense_head.name.ilike("%refund%"))
-        .order_by(Expense_head.id.asc())
-        .first()
-    )
-    if not head:
-        head = Expense_head(name="Refund", is_active=True)
-        db.session.add(head)
-        db.session.flush()
-    return head.id
+
+def _get_or_create_refund_expense_head_id(branch_id=None):
+    """Returns the Admin-mapped (or name-matched/created) Expense_head ID for Patient Refund."""
+    from app.utils.expense_head_mapping import resolve_system_expense_head_id
+    return resolve_system_expense_head_id("refund", branch_id=branch_id, create_if_missing=True)
 
 
 def process_refund_service(booking_id, user_id, branch_id, refund_reason="", admin_password=None, admin_id=None, remote_approved_admin=None, approval_source="On-Site PIN", skip_request_id=None, refund_method="Cash", require_admin_review=False):
@@ -3923,7 +3916,7 @@ def process_refund_service(booking_id, user_id, branch_id, refund_reason="", adm
                 PaymentTransaction.direction == "IN"
             ).delete(synchronize_session=False)
         elif refund_amount > 0:
-            refund_head_id = _get_or_create_refund_expense_head_id()
+            refund_head_id = _get_or_create_refund_expense_head_id(acting_branch_id)
             expense_desc = f"Refund for Booking #{saved_booking_id} (MR: {saved_mr_no}) - {saved_patient_name}. Reason: {annotated_reason}"
             new_expense = Expenses(
                 branch_id=acting_branch_id,
@@ -5143,6 +5136,74 @@ def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, searc
                     "films": tr.no_of_films or 0
                 })
 
+        # Assign fixed daily serial numbers (1, 2, 3...) per lab day (08:00 AM -> 04:00 AM local)
+        from datetime import timedelta as _td
+        from zoneinfo import ZoneInfo
+        branch_obj = db.session.get(Branch, branch_id)
+        tz_name = (branch_obj.timezone if branch_obj and branch_obj.timezone else "Asia/Karachi")
+        try:
+            _tz_local = ZoneInfo(tz_name)
+        except Exception:
+            _tz_local = ZoneInfo("Asia/Karachi")
+
+        def _lab_day_key(dt_val):
+            if not dt_val:
+                return "unknown"
+            dt_aware = dt_val if dt_val.tzinfo else dt_val.replace(tzinfo=timezone.utc)
+            loc = dt_aware.astimezone(_tz_local)
+            ld = (loc - _td(days=1)).date() if loc.hour < 8 else loc.date()
+            return ld.strftime("%Y-%m-%d")
+
+        # When searching or deep-linking, rank against the branch's full Lab-Day queue so #serial stays accurate
+        serial_source = records
+        if (search_term or deep_link_id) and records:
+            lab_dates_present = sorted({_lab_day_key(b.create_at) for b in records if b.create_at})
+            if lab_dates_present:
+                min_ld = datetime.strptime(lab_dates_present[0], "%Y-%m-%d").date()
+                max_ld = datetime.strptime(lab_dates_present[-1], "%Y-%m-%d").date()
+                span_start_utc = datetime(min_ld.year, min_ld.month, min_ld.day, 8, 0, 0, tzinfo=_tz_local).astimezone(timezone.utc)
+                span_end_dt = max_ld + _td(days=1)
+                span_end_utc = datetime(span_end_dt.year, span_end_dt.month, span_end_dt.day, 4, 0, 0, tzinfo=_tz_local).astimezone(timezone.utc)
+
+                appt_f = or_(TestBooking.is_appointment == False, TestBooking.is_appointment.is_(None))
+                q_f = or_(TestBooking.is_queued == True, TestBooking.is_queued.is_(None))
+                not_tr_out = or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out.is_(None))
+                cat_f = (
+                    db.session.query(TestBookingDetails.id)
+                    .join(Test_registration, Test_registration.id == TestBookingDetails.test_id)
+                    .filter(
+                        TestBookingDetails.booking_id == TestBooking.id,
+                        func.lower(func.trim(Test_registration.category)).in_(("screening", "full study", "contrast")),
+                    )
+                    .exists()
+                )
+                serial_source = (
+                    db.session.query(TestBooking.id, TestBooking.create_at)
+                    .filter(
+                        TestBooking.branch_id == branch_id,
+                        appt_f,
+                        q_f,
+                        not_tr_out,
+                        cat_f,
+                        TestBooking.create_at >= span_start_utc,
+                        TestBooking.create_at <= span_end_utc,
+                    )
+                    .all()
+                )
+
+        # Sort ascending by create_at, id to assign stable daily queue serial numbers
+        serial_by_id = {}
+        lab_date_by_id = {}
+        day_counters = {}
+        for b_asc in sorted(serial_source, key=lambda x: ((x.create_at or datetime.min.replace(tzinfo=timezone.utc)), x.id)):
+            ld_key = _lab_day_key(b_asc.create_at)
+            day_counters[ld_key] = day_counters.get(ld_key, 0) + 1
+            serial_by_id[b_asc.id] = day_counters[ld_key]
+            lab_date_by_id[b_asc.id] = ld_key
+        for b in records:
+            if b.id not in lab_date_by_id:
+                lab_date_by_id[b.id] = _lab_day_key(b.create_at)
+
         data = []
         for b in records:
             # Quick check if comments exist so UI can show an icon
@@ -5162,6 +5223,8 @@ def get_technician_dashboard_list(branch_id, from_date=None, to_date=None, searc
             data.append({
                 "booking_id": b.id,
                 "display_booking_id": disp_id,
+                "queue_serial": serial_by_id.get(b.id),
+                "lab_date": lab_date_by_id.get(b.id),
                 "is_transferred_in": bool(b.is_transferred_in),
                 "mr_no": b.mr_no,
                 "patient_name": b.patient_name,
@@ -7063,11 +7126,20 @@ def get_master_case_statuses(branch_id=None, branch_ids=None, from_date=None, to
                 "_sort_dt": r.created_at
             })
 
-        # Historical Head 6 refund expenses not present in BookingRefundLog
+        # Historical refund expenses not present in BookingRefundLog (matched by Admin-mapped ID or head name)
+        from app.models.expense_head import Expense_head
+        from app.utils.expense_head_mapping import get_mapped_head_ids_for_role
+        mapped_refund_ids = get_mapped_head_ids_for_role("refund", active_branch_ids)
+        refund_head_filter = (
+            or_(Expense_head.name.ilike("%refund%"), Expenses.expense_head_id.in_(mapped_refund_ids))
+            if mapped_refund_ids
+            else Expense_head.name.ilike("%refund%")
+        )
         exp_q = (
             db.session.query(Expenses, User.name.label("approver_name"))
             .outerjoin(User, User.id == Expenses.created_by)
-            .filter(Expenses.expense_head_id == 6, Expenses.is_deleted == False)
+            .join(Expense_head, Expense_head.id == Expenses.expense_head_id)
+            .filter(refund_head_filter, Expenses.is_deleted == False)
         )
         if active_branch_ids:
             exp_q = exp_q.filter(Expenses.branch_id.in_(active_branch_ids))

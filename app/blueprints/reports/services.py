@@ -2255,7 +2255,28 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
         {"category": "Other Tests", "cases": other_tests_total_cnt, "amount": other_tests_total_amt}
     ]
 
-    # 12. Cash Reconciliation (for both Day End & Shift End Sheets)
+    # 12. Cash Reconciliation & Dues Created Today (for Day End Sheet & Sticker)
+    dues_created_q = db.session.query(func.coalesce(func.sum(TestBooking.due_amount), 0)).filter(
+        TestBooking.branch_id == branch_id,
+        or_(TestBooking.is_transferred_out == False, TestBooking.is_transferred_out.is_(None)),
+        TestBooking.due_amount > 0,
+    )
+    dues_created_q = _apply_time(dues_created_q, TestBooking.create_at)
+    dues_created_today = round(_to_float(dues_created_q.scalar() or 0.0), 2)
+
+    prior_due_clr_q = (
+        db.session.query(func.coalesce(func.sum(PaymentTransaction.amount), 0))
+        .join(TestBooking, PaymentTransaction.booking_id == TestBooking.id)
+        .filter(
+            PaymentTransaction.branch_id == branch_id,
+            PaymentTransaction.direction == "IN",
+            PaymentTransaction.transaction_type == "DueClearance",
+            TestBooking.create_at < start_utc,
+        )
+    )
+    prior_due_clr_q = _apply_time(prior_due_clr_q, PaymentTransaction.payment_date)
+    prior_day_due_clearance = round(_to_float(prior_due_clr_q.scalar() or 0.0), 2)
+
     cash_expenses_ex_refunds = round(max(0.0, cash_expenses_paid - cash_refunds_amt), 2)
     expected_drawer = round(cash_income - cash_expenses_paid, 2)
 
@@ -2294,6 +2315,8 @@ def build_closing_sheet_data(branch_id: int, date_str: str, shift_ids_str=None, 
             "online_income": online_income,
             "other_income": other_income,
             "total_expense": total_expense,
+            "dues_created_today": dues_created_today,
+            "prior_day_due_clearance": prior_day_due_clearance,
             "net_cash": net_cash,
             "total_handover": net_cash
         },

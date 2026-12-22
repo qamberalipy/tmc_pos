@@ -5,6 +5,10 @@
     branchId: 'all',
     hourlyMetric: 'collected',
     activeTab: 'bookings',
+    openKpiKey: null,
+    kpiSearchQuery: '',
+    enlargedBox: null,
+    enlargeSearchQuery: '',
     activityCat: 'all',
     activitySort: 'desc',
     searchQuery: '',
@@ -129,6 +133,7 @@
 
     var cards = [
       {
+        key: 'collected',
         lbl: 'Total Collected',
         val: fmtMoney(f.total_collected),
         valColor: 'var(--sp-ink)',
@@ -137,6 +142,7 @@
         f2: 'Dues Cleared: <strong>' + fmtMoney(f.due_clearances_collected) + '</strong> · <a href="' + transferredOutUrl + '" title="View Transferred Out bookings" style="color:' + heldColor + ';text-decoration:none;font-weight:700;">Cash Held: ' + fmtMoney(heldTotal) + ' &rarr;</a>'
       },
       {
+        key: 'expenses',
         lbl: 'Total Expenses',
         val: fmtMoney(f.total_expenses),
         valColor: Number(f.total_expenses || 0) > 0 ? 'var(--sp-ochre)' : 'var(--sp-ink)',
@@ -145,6 +151,7 @@
         f2: 'Ops <strong>' + fmtMoney(f.operating_expenses) + '</strong> · Shares <strong>' + fmtMoney(f.share_expenses) + '</strong> · Ref <strong>' + fmtMoney(f.refund_expenses) + '</strong>'
       },
       {
+        key: 'net_cash',
         lbl: 'Net Cash in Drawer',
         val: fmtMoney(f.net_cash),
         valColor: netCashPositive ? 'var(--sp-emerald)' : 'var(--sp-crimson)',
@@ -153,6 +160,7 @@
         f2: '<a href="' + transferredOutUrl + '" title="View Transferred Out bookings" style="color:inherit;text-decoration:none;">Transfer Held Today: <strong style="color:' + heldColor + ';">' + fmtMoney(heldTotal) + ' &rarr;</strong></a> (C: <strong>' + fmtMoney(heldCash) + '</strong> · O: <strong>' + fmtMoney(heldOnline) + '</strong>)'
       },
       {
+        key: 'net_online',
         lbl: 'Net Online / Bank',
         val: fmtMoney(f.net_online),
         valColor: netOnlinePositive ? 'var(--sp-accent)' : 'var(--sp-crimson)',
@@ -161,6 +169,7 @@
         f2: 'Total Net (Cash + Online): <strong>' + fmtMoney(f.net_total) + '</strong>'
       },
       {
+        key: 'billed',
         lbl: 'Billed, Discounts & Dues',
         val: fmtMoney(f.total_billed),
         valColor: 'var(--sp-ink)',
@@ -169,6 +178,7 @@
         f2: 'New Dues: <strong style="color:' + (Number(f.new_dues_today || 0) > 0 ? 'var(--sp-crimson)' : 'var(--sp-emerald)') + ';">' + fmtMoney(f.new_dues_today) + '</strong>'
       },
       {
+        key: 'refunds',
         lbl: 'Refunds & Deleted',
         val: fmtMoney(f.refunds_amount),
         valColor: (Number(f.refunds_count || 0) + Number(f.deleted_count || 0)) > 0 ? 'var(--sp-crimson)' : 'var(--sp-ink)',
@@ -181,14 +191,188 @@
     ];
 
     document.getElementById('spFinancialGrid').innerHTML = cards.map(function (c) {
-      return '<div class="sp-card sp-kpi-card">' +
+      var isOpen = state.openKpiKey === c.key;
+      return '<div class="sp-card sp-kpi-card' + (isOpen ? ' is-open' : '') + '">' +
         '<div>' +
           '<div class="sp-kpi-top"><span class="sp-kpi-lbl">' + c.lbl + '</span>' + c.pill + '</div>' +
           '<div class="sp-kpi-val mt-1" style="color:' + c.valColor + ';">' + c.val + '</div>' +
         '</div>' +
-        '<div class="sp-kpi-sub"><span>' + c.f1 + '</span><span>' + c.f2 + '</span></div>' +
+        '<div class="sp-kpi-sub"><span>' + c.f1 + '</span><span>' + c.f2 + '</span>' +
+          '<button type="button" class="sp-kpi-dd-btn" data-kpi-key="' + c.key + '">' +
+            '<span>' + (isOpen ? 'Hide Details' : 'View Details') + '</span>' +
+            '<i class="bi bi-chevron-' + (isOpen ? 'up' : 'down') + '"></i>' +
+          '</button>' +
+        '</div>' +
       '</div>';
     }).join('');
+
+    renderKpiDrawer();
+  }
+
+  function renderKpiDrawer() {
+    var drawer = document.getElementById('spKpiDrawer');
+    var titleEl = document.getElementById('spKpiDrawerTitle');
+    var cntEl = document.getElementById('spKpiDrawerCount');
+    var bodyEl = document.getElementById('spKpiDrawerBody');
+    if (!drawer || !state.openKpiKey || !state.payload) {
+      if (drawer) drawer.classList.add('d-none');
+      return;
+    }
+
+    var d = state.payload;
+    var L = d.ledgers || {};
+    var f = d.financial || {};
+    var bookings = L.bookings || [];
+    var expenses = L.expenses || [];
+    var refunds = L.refunds || [];
+    var q = (state.kpiSearchQuery || '').trim().toLowerCase();
+    var match = function (vals) {
+      if (!q) return true;
+      return vals.some(function (v) { return String(v || '').toLowerCase().indexOf(q) !== -1; });
+    };
+    var scopeLabel = (d.meta && d.meta.branch_name) ? d.meta.branch_name : (state.branchId === 'all' ? 'All Branches' : 'Selected Branch');
+    var key = state.openKpiKey;
+
+    if (key === 'collected') {
+      var rows = bookings.filter(function (b) {
+        return Number(b.paid_amount || 0) > 0 && match([b.display_id, b.patient_name, b.branch_name, b.tests_summary, b.payment_type, b.booked_by]);
+      });
+      titleEl.textContent = 'Total Collected — Brief View Bookings (' + scopeLabel + ')';
+      cntEl.textContent = rows.length + ' bookings · ' + fmtMoney(f.total_collected);
+      if (!rows.length) {
+        bodyEl.innerHTML = '<div class="sp-empty">No collected bookings for this filter</div>';
+      } else {
+        bodyEl.innerHTML = '<table class="sp-table"><thead><tr><th>ID / Time</th><th>Patient</th><th>Branch</th><th>Tests</th><th>Method</th><th class="text-end">Paid</th><th class="text-end">Due</th></tr></thead><tbody>' +
+          rows.map(function (b) {
+            return '<tr>' +
+              '<td class="sp-num"><strong>#' + esc(b.display_id) + '</strong> <span class="text-muted" style="font-size:0.71rem;">' + esc(b.time) + '</span></td>' +
+              '<td class="fw-semibold">' + esc(b.patient_name) + '</td>' +
+              '<td>' + esc(b.branch_name) + '</td>' +
+              '<td style="max-width:240px;"><div class="text-truncate" title="' + esc(b.tests_summary) + '">' + esc(b.tests_summary || (b.tests_count + ' test(s)')) + '</div></td>' +
+              '<td><span class="sp-pill sp-pill-muted">' + esc(b.payment_type || 'Cash') + '</span></td>' +
+              '<td class="text-end sp-num fw-semibold" style="color:var(--sp-emerald);">' + fmtMoney(b.paid_amount) + '</td>' +
+              '<td class="text-end sp-num" style="color:' + (b.due_amount > 0 ? 'var(--sp-crimson)' : 'var(--sp-muted)') + ';">' + (b.due_amount > 0 ? fmtMoney(b.due_amount) : '—') + '</td>' +
+            '</tr>';
+          }).join('') + '</tbody></table>';
+      }
+    } else if (key === 'expenses') {
+      var erows = expenses.filter(function (e) { return match([e.head_name, e.paid_to, e.description, e.branch_name, e.created_by, e.payment_method]); });
+      titleEl.textContent = 'Total Expenses Breakdown (' + scopeLabel + ')';
+      cntEl.textContent = erows.length + ' entries · ' + fmtMoney(f.total_expenses);
+      if (!erows.length) {
+        bodyEl.innerHTML = '<div class="sp-empty">No expenses recorded for this filter</div>';
+      } else {
+        bodyEl.innerHTML = '<table class="sp-table"><thead><tr><th>Time</th><th>Head</th><th>Paid To / Description</th><th>Branch</th><th>Method</th><th class="text-end">Amount</th></tr></thead><tbody>' +
+          erows.map(function (e) {
+            return '<tr>' +
+              '<td class="sp-num text-muted">' + esc(e.time) + '</td>' +
+              '<td class="fw-semibold">' + esc(e.head_name) + '</td>' +
+              '<td>' + esc(e.paid_to || e.description || '—') + '</td>' +
+              '<td>' + esc(e.branch_name) + '</td>' +
+              '<td><span class="sp-pill sp-pill-muted">' + esc(e.payment_method) + '</span></td>' +
+              '<td class="text-end sp-num fw-semibold" style="color:var(--sp-ochre);">' + fmtMoney(e.amount) + '</td>' +
+            '</tr>';
+          }).join('') + '</tbody></table>';
+      }
+    } else if (key === 'net_cash') {
+      var cashInRows = bookings.filter(function (b) {
+        var pm = String(b.payment_type || 'Cash').toLowerCase();
+        return Number(b.paid_amount || 0) > 0 && pm.indexOf('cash') !== -1 && match([b.display_id, b.patient_name, b.branch_name, b.tests_summary]);
+      });
+      var cashExpRows = expenses.filter(function (e) {
+        var pm = String(e.payment_method || 'Cash').toLowerCase();
+        return pm.indexOf('cash') !== -1 && match([e.head_name, e.paid_to, e.description, e.branch_name]);
+      });
+      titleEl.textContent = 'Net Cash in Drawer — Cash In vs Cash Expenses (' + scopeLabel + ')';
+      cntEl.textContent = 'In ' + fmtMoney(f.cash_collected) + ' − Exp ' + fmtMoney(f.cash_expenses) + ' = ' + fmtMoney(f.net_cash);
+      var h = '';
+      if (!cashInRows.length && !cashExpRows.length) {
+        h = '<div class="sp-empty">No cash entries for this filter</div>';
+      } else {
+        h += '<table class="sp-table"><thead><tr><th>Time</th><th>Flow</th><th>Details</th><th>Branch</th><th class="text-end">Amount</th></tr></thead><tbody>';
+        cashInRows.forEach(function (b) {
+          h += '<tr><td class="sp-num text-muted">' + esc(b.time) + '</td><td><span class="sp-pill sp-pill-ok">Cash In</span></td>' +
+            '<td><strong>#' + esc(b.display_id) + ' · ' + esc(b.patient_name) + '</strong> <span class="text-muted small">' + esc(b.tests_summary || '') + '</span></td>' +
+            '<td>' + esc(b.branch_name) + '</td><td class="text-end sp-num fw-semibold" style="color:var(--sp-emerald);">+' + fmtMoney(b.paid_amount) + '</td></tr>';
+        });
+        cashExpRows.forEach(function (e) {
+          h += '<tr><td class="sp-num text-muted">' + esc(e.time) + '</td><td><span class="sp-pill sp-pill-bad">Cash Out</span></td>' +
+            '<td><strong>' + esc(e.head_name) + '</strong> <span class="text-muted small">' + esc(e.paid_to || e.description || '') + '</span></td>' +
+            '<td>' + esc(e.branch_name) + '</td><td class="text-end sp-num fw-semibold" style="color:var(--sp-crimson);">−' + fmtMoney(e.amount) + '</td></tr>';
+        });
+        h += '</tbody></table>';
+      }
+      bodyEl.innerHTML = h;
+    } else if (key === 'net_online') {
+      var onInRows = bookings.filter(function (b) {
+        var pm = String(b.payment_type || 'Cash').toLowerCase();
+        return Number(b.paid_amount || 0) > 0 && pm.indexOf('cash') === -1 && match([b.display_id, b.patient_name, b.branch_name, b.tests_summary, b.payment_type]);
+      });
+      var onExpRows = expenses.filter(function (e) {
+        var pm = String(e.payment_method || 'Cash').toLowerCase();
+        return pm.indexOf('cash') === -1 && match([e.head_name, e.paid_to, e.description, e.branch_name, e.payment_method]);
+      });
+      titleEl.textContent = 'Net Online / Bank — Online In vs Online Expenses (' + scopeLabel + ')';
+      cntEl.textContent = 'In ' + fmtMoney(f.online_collected) + ' − Exp ' + fmtMoney(f.online_expenses) + ' = ' + fmtMoney(f.net_online);
+      var oh = '';
+      if (!onInRows.length && !onExpRows.length) {
+        oh = '<div class="sp-empty">No online / card entries for this filter</div>';
+      } else {
+        oh += '<table class="sp-table"><thead><tr><th>Time</th><th>Flow</th><th>Details</th><th>Branch</th><th>Method</th><th class="text-end">Amount</th></tr></thead><tbody>';
+        onInRows.forEach(function (b) {
+          oh += '<tr><td class="sp-num text-muted">' + esc(b.time) + '</td><td><span class="sp-pill sp-pill-ok">Online In</span></td>' +
+            '<td><strong>#' + esc(b.display_id) + ' · ' + esc(b.patient_name) + '</strong></td>' +
+            '<td>' + esc(b.branch_name) + '</td><td><span class="sp-pill sp-pill-muted">' + esc(b.payment_type) + '</span></td>' +
+            '<td class="text-end sp-num fw-semibold" style="color:var(--sp-accent);">+' + fmtMoney(b.paid_amount) + '</td></tr>';
+        });
+        onExpRows.forEach(function (e) {
+          oh += '<tr><td class="sp-num text-muted">' + esc(e.time) + '</td><td><span class="sp-pill sp-pill-bad">Online Out</span></td>' +
+            '<td><strong>' + esc(e.head_name) + '</strong> <span class="text-muted small">' + esc(e.paid_to || e.description || '') + '</span></td>' +
+            '<td>' + esc(e.branch_name) + '</td><td><span class="sp-pill sp-pill-muted">' + esc(e.payment_method) + '</span></td>' +
+            '<td class="text-end sp-num fw-semibold" style="color:var(--sp-crimson);">−' + fmtMoney(e.amount) + '</td></tr>';
+        });
+        oh += '</tbody></table>';
+      }
+      bodyEl.innerHTML = oh;
+    } else if (key === 'billed') {
+      var brows = bookings.filter(function (b) { return match([b.display_id, b.patient_name, b.branch_name, b.tests_summary, b.booked_by]); });
+      titleEl.textContent = 'Billed, Discounts & Dues (' + scopeLabel + ')';
+      cntEl.textContent = brows.length + ' bookings · Net ' + fmtMoney(f.total_billed);
+      if (!brows.length) {
+        bodyEl.innerHTML = '<div class="sp-empty">No bookings for this filter</div>';
+      } else {
+        bodyEl.innerHTML = '<table class="sp-table"><thead><tr><th>ID / Time</th><th>Patient</th><th>Branch</th><th class="text-end">After Disc</th><th class="text-end">Discount</th><th class="text-end">Paid</th><th class="text-end">Due</th></tr></thead><tbody>' +
+          brows.map(function (b) {
+            return '<tr>' +
+              '<td class="sp-num"><strong>#' + esc(b.display_id) + '</strong> <span class="text-muted" style="font-size:0.71rem;">' + esc(b.time) + '</span></td>' +
+              '<td class="fw-semibold">' + esc(b.patient_name) + '</td>' +
+              '<td>' + esc(b.branch_name) + '</td>' +
+              '<td class="text-end sp-num fw-semibold">' + fmtMoney(b.net_receivable) + '</td>' +
+              '<td class="text-end sp-num text-muted">' + (b.discount_amount > 0 ? fmtMoney(b.discount_amount) : '—') + '</td>' +
+              '<td class="text-end sp-num" style="color:var(--sp-emerald);">' + fmtMoney(b.paid_amount) + '</td>' +
+              '<td class="text-end sp-num fw-semibold" style="color:' + (b.due_amount > 0 ? 'var(--sp-crimson)' : 'var(--sp-muted)') + ';">' + (b.due_amount > 0 ? fmtMoney(b.due_amount) : '—') + '</td>' +
+            '</tr>';
+          }).join('') + '</tbody></table>';
+      }
+    } else if (key === 'refunds') {
+      var rrows = refunds.filter(function (r) { return match([r.booking_id, r.patient_name, r.branch_name, r.reason, r.initiated_by, r.kind]); });
+      titleEl.textContent = 'Refunds & Quiet Deleted (' + scopeLabel + ')';
+      cntEl.textContent = rrows.length + ' cases · ' + fmtMoney(f.refunds_amount);
+      if (!rrows.length) {
+        bodyEl.innerHTML = '<div class="sp-empty">No refunds or deleted cases for this filter</div>';
+      } else {
+        bodyEl.innerHTML = '<table class="sp-table"><thead><tr><th>Time</th><th>Type</th><th>Case &amp; Patient</th><th>Branch</th><th>Reason</th><th class="text-end">Amount</th></tr></thead><tbody>' +
+          rrows.map(function (r) {
+            var badge = r.kind === 'Deleted' ? '<span class="sp-pill sp-pill-warn">Deleted</span>' : '<span class="sp-pill sp-pill-bad">Refund</span>';
+            return '<tr><td class="sp-num text-muted">' + esc(r.time) + '</td><td>' + badge + '</td>' +
+              '<td class="fw-semibold">#' + esc(r.booking_id) + ' · ' + esc(r.patient_name) + '</td>' +
+              '<td>' + esc(r.branch_name) + '</td><td>' + esc(r.reason || '—') + '</td>' +
+              '<td class="text-end sp-num fw-semibold" style="color:var(--sp-crimson);">' + fmtMoney(r.amount) + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      }
+    }
+
+    drawer.classList.remove('d-none');
   }
 
   function renderBranchComparison(d) {
@@ -422,9 +606,9 @@
     }
   }
 
-  function renderLedgers() {
+  function buildLedgerHtml(boxKey, queryText) {
     var d = state.payload;
-    if (!d) return;
+    if (!d) return '';
     var L = d.ledgers || {};
     var bookings = L.bookings || [];
     var expenses = L.expenses || [];
@@ -434,28 +618,18 @@
     var transfers = L.transfers || [];
     var activity = d.activity_feed || [];
 
-    document.getElementById('spTabCntBookings').textContent = bookings.length;
-    document.getElementById('spTabCntExpenses').textContent = expenses.length;
-    document.getElementById('spTabCntRefunds').textContent = refunds.length;
-    document.getElementById('spTabCntShifts').textContent = shifts.length;
-    document.getElementById('spTabCntFilms').textContent = films.length + transfers.length;
-    document.getElementById('spTabCntActivity').textContent = activity.length;
-
-    var q = (state.searchQuery || '').trim().toLowerCase();
+    var q = (queryText || '').trim().toLowerCase();
     var match = function (vals) {
       if (!q) return true;
       return vals.some(function (v) { return String(v || '').toLowerCase().indexOf(q) !== -1; });
     };
 
-    var container = document.getElementById('spLedgerContainer');
-
-    if (state.activeTab === 'bookings') {
+    if (boxKey === 'bookings') {
       var rows = bookings.filter(function (b) { return match([b.display_id, b.patient_name, b.mr_no, b.branch_name, b.tests_summary, b.booked_by]); });
       if (!rows.length) {
-        container.innerHTML = '<div class="sp-empty"><i class="bi bi-inbox"></i>No bookings match for this day</div>';
-        return;
+        return '<div class="sp-empty"><i class="bi bi-inbox"></i>No bookings match for this day</div>';
       }
-      container.innerHTML = '<table class="sp-table"><thead><tr><th>ID / Time</th><th>Patient</th><th>Branch / Staff</th><th>Tests</th><th class="text-end">Billed</th><th class="text-end">Paid</th><th class="text-end">Due</th><th>Tech</th></tr></thead><tbody>' +
+      return '<table class="sp-table"><thead><tr><th>ID / Time</th><th>Patient</th><th>Branch / Staff</th><th>Tests</th><th class="text-end">Billed</th><th class="text-end">Paid</th><th class="text-end">Due</th><th>Tech</th></tr></thead><tbody>' +
         rows.map(function (b) {
           var flags = '';
           if (b.is_appointment) flags += ' <span class="sp-pill sp-pill-muted">Appt</span>';
@@ -468,23 +642,21 @@
             '<td class="sp-num"><div class="fw-semibold">#' + esc(b.display_id) + '</div><div class="text-muted" style="font-size:0.71rem;">' + esc(b.time) + '</div></td>' +
             '<td><div class="fw-semibold">' + esc(b.patient_name) + flags + '</div><div class="text-muted sp-num" style="font-size:0.71rem;">MR ' + esc(b.mr_no || '—') + '</div></td>' +
             '<td><div>' + esc(b.branch_name) + '</div><div class="text-muted" style="font-size:0.71rem;">By ' + esc(b.booked_by) + '</div></td>' +
-            '<td style="max-width:260px;"><div class="text-truncate" title="' + esc(b.tests_summary) + '">' + esc(b.tests_summary || (b.tests_count + ' test(s)')) + '</div></td>' +
+            '<td style="max-width:220px;"><div class="text-truncate" title="' + esc(b.tests_summary) + '">' + esc(b.tests_summary || (b.tests_count + ' test(s)')) + '</div></td>' +
             '<td class="text-end sp-num"><div>' + fmtMoney(b.net_receivable) + '</div>' + (b.discount_amount > 0 ? '<div class="text-muted" style="font-size:0.7rem;">Disc ' + fmtMoney(b.discount_amount) + '</div>' : '') + '</td>' +
             '<td class="text-end sp-num"><div class="fw-semibold" style="color:var(--sp-emerald);">' + fmtMoney(b.paid_amount) + '</div>' + (Number(b.paid_amount || 0) > 0 ? '<div class="text-muted" style="font-size:0.70rem;">' + esc(b.payment_type || 'Cash') + '</div>' : '') + '</td>' +
             '<td class="text-end sp-num fw-semibold" style="color:' + (b.due_amount > 0 ? 'var(--sp-crimson)' : 'var(--sp-muted)') + ';">' + (b.due_amount > 0 ? fmtMoney(b.due_amount) : '—') + '</td>' +
             '<td>' + techBadge + '</td>' +
           '</tr>';
         }).join('') + '</tbody></table>';
-      return;
     }
 
-    if (state.activeTab === 'expenses') {
+    if (boxKey === 'expenses') {
       var erows = expenses.filter(function (e) { return match([e.head_name, e.paid_to, e.description, e.branch_name, e.created_by, e.payment_method]); });
       if (!erows.length) {
-        container.innerHTML = '<div class="sp-empty"><i class="bi bi-wallet2"></i>No expenses recorded on this day</div>';
-        return;
+        return '<div class="sp-empty"><i class="bi bi-wallet2"></i>No expenses recorded on this day</div>';
       }
-      container.innerHTML = '<table class="sp-table"><thead><tr><th>Time</th><th>Expense Head</th><th>Paid To / Description</th><th>Branch / By</th><th>Method</th><th class="text-end">Amount</th></tr></thead><tbody>' +
+      return '<table class="sp-table"><thead><tr><th>Time</th><th>Expense Head</th><th>Paid To / Description</th><th>Branch / By</th><th>Method</th><th class="text-end">Amount</th></tr></thead><tbody>' +
         erows.map(function (e) {
           var recBadge = e.has_receipt ? ' <span class="sp-pill sp-pill-ok"><i class="bi bi-paperclip"></i>Receipt</span>' : '';
           var paidToLine = e.paid_to ? '<div class="fw-semibold"><i class="bi bi-person me-1 text-muted"></i>' + esc(e.paid_to) + '</div>' : '';
@@ -498,16 +670,14 @@
             '<td class="text-end sp-num fw-semibold" style="color:var(--sp-ochre);">' + fmtMoney(e.amount) + '</td>' +
           '</tr>';
         }).join('') + '</tbody></table>';
-      return;
     }
 
-    if (state.activeTab === 'refunds') {
+    if (boxKey === 'refunds') {
       var rrows = refunds.filter(function (r) { return match([r.booking_id, r.patient_name, r.branch_name, r.reason, r.initiated_by, r.approved_by, r.kind]); });
       if (!rrows.length) {
-        container.innerHTML = '<div class="sp-empty"><i class="bi bi-check-circle"></i>No refunds or deleted bookings on this day</div>';
-        return;
+        return '<div class="sp-empty"><i class="bi bi-check-circle"></i>No refunds or deleted bookings on this day</div>';
       }
-      container.innerHTML = '<table class="sp-table"><thead><tr><th>Time</th><th>Type</th><th>Case &amp; Patient</th><th>Branch</th><th>Reason</th><th>By / Approved</th><th class="text-end">Amount</th></tr></thead><tbody>' +
+      return '<table class="sp-table"><thead><tr><th>Time</th><th>Type</th><th>Case &amp; Patient</th><th>Branch</th><th>Reason</th><th>By / Approved</th><th class="text-end">Amount</th></tr></thead><tbody>' +
         rrows.map(function (r) {
           var badge = r.kind === 'Deleted'
             ? '<span class="sp-pill sp-pill-warn">Deleted</span>'
@@ -522,16 +692,14 @@
             '<td class="text-end sp-num fw-semibold" style="color:var(--sp-crimson);">' + fmtMoney(r.amount) + '</td>' +
           '</tr>';
         }).join('') + '</tbody></table>';
-      return;
     }
 
-    if (state.activeTab === 'shifts') {
+    if (boxKey === 'shifts') {
       var srows = shifts.filter(function (s) { return match([s.staff_name, s.staff_email, s.branch_name, s.status]); });
       if (!srows.length) {
-        container.innerHTML = '<div class="sp-empty"><i class="bi bi-clock-history"></i>No staff shift records for this day</div>';
-        return;
+        return '<div class="sp-empty"><i class="bi bi-clock-history"></i>No staff shift records for this day</div>';
       }
-      container.innerHTML = '<table class="sp-table"><thead><tr><th>Staff Member</th><th>Branch</th><th>Status</th><th>Signed In</th><th>Signed Out</th><th class="text-end">Duration</th></tr></thead><tbody>' +
+      return '<table class="sp-table"><thead><tr><th>Staff Member</th><th>Branch</th><th>Status</th><th>Signed In</th><th>Signed Out</th><th class="text-end">Duration</th></tr></thead><tbody>' +
         srows.map(function (s) {
           var sb = s.is_active
             ? '<span class="sp-pill sp-pill-ok">On Duty</span>'
@@ -545,15 +713,13 @@
             '<td class="text-end sp-num fw-semibold">' + esc(s.duration_label) + '</td>' +
           '</tr>';
         }).join('') + '</tbody></table>';
-      return;
     }
 
-    if (state.activeTab === 'films') {
+    if (boxKey === 'films') {
       var frows = films.filter(function (f) { return match([f.booking_id, f.patient_name, f.branch_name, f.usage_type, f.reason, f.used_by]); });
       var trows = transfers.filter(function (t) { return match([t.old_booking_id, t.new_booking_id, t.patient_name, t.from_branch, t.to_branch, t.payment_type, t.booked_by, t.transferred_by, t.received_by, t.reason]); });
       if (!frows.length && !trows.length) {
-        container.innerHTML = '<div class="sp-empty"><i class="bi bi-film"></i>No film usage or branch transfers recorded on this day</div>';
-        return;
+        return '<div class="sp-empty"><i class="bi bi-film"></i>No film usage or branch transfers recorded on this day</div>';
       }
       var outHtml = '';
       if (trows.length) {
@@ -592,11 +758,10 @@
             '</tr>';
           }).join('') + '</tbody></table>';
       }
-      container.innerHTML = outHtml;
-      return;
+      return outHtml;
     }
 
-    if (state.activeTab === 'activity') {
+    if (boxKey === 'activity') {
       var catDefs = [
         { key: 'all', label: 'All Events' },
         { key: 'booking', label: 'Bookings' },
@@ -621,7 +786,7 @@
             esc(c.label) + ' <span class="sp-act-cnt">(' + cnt + ')</span></button>';
         }).join('') +
         '</div>' +
-        '<button type="button" class="btn btn-sm btn-outline-secondary" id="spActSortBtn" style="font-size:0.74rem;">' +
+        '<button type="button" class="btn btn-sm btn-outline-secondary sp-act-sort-btn" style="font-size:0.74rem;">' +
         '<i class="bi bi-arrow-down-up me-1"></i>' + (state.activitySort === 'desc' ? 'Newest First' : 'Oldest First') +
         '</button></div>';
 
@@ -635,8 +800,7 @@
       }
 
       if (!filtered.length) {
-        container.innerHTML = toolbarHtml + '<div class="sp-empty"><i class="bi bi-activity"></i>No portal events match this filter for the selected day</div>';
-        return;
+        return toolbarHtml + '<div class="sp-empty"><i class="bi bi-activity"></i>No portal events match this filter for the selected day</div>';
       }
 
       var catIcons = {
@@ -667,7 +831,74 @@
         '</div>';
       }).join('') + '</div>';
 
-      container.innerHTML = toolbarHtml + listHtml;
+      return toolbarHtml + listHtml;
+    }
+    return '';
+  }
+
+  function renderEnlargedBox() {
+    var overlay = document.getElementById('spEnlargeOverlay');
+    if (!overlay || !state.enlargedBox || !state.payload) {
+      if (overlay) overlay.classList.add('d-none');
+      return;
+    }
+    var labels = {
+      bookings: 'Bookings',
+      expenses: 'Expenses',
+      refunds: 'Refunds & Deleted',
+      shifts: 'Shifts',
+      films: 'Films & Transfers',
+      activity: 'Activity Log'
+    };
+    var L = state.payload.ledgers || {};
+    var cntMap = {
+      bookings: (L.bookings || []).length,
+      expenses: (L.expenses || []).length,
+      refunds: (L.refunds || []).length,
+      shifts: (L.shifts || []).length,
+      films: (L.films || []).length + (L.transfers || []).length,
+      activity: (state.payload.activity_feed || []).length
+    };
+    document.getElementById('spEnlargeTitle').textContent = labels[state.enlargedBox] || 'Records';
+    document.getElementById('spEnlargeCount').textContent = cntMap[state.enlargedBox] || 0;
+    document.getElementById('spEnlargeBody').innerHTML = buildLedgerHtml(state.enlargedBox, state.enlargeSearchQuery);
+    overlay.classList.remove('d-none');
+  }
+
+  function renderLedgers() {
+    var d = state.payload;
+    if (!d) return;
+    var L = d.ledgers || {};
+    var bookings = L.bookings || [];
+    var expenses = L.expenses || [];
+    var refunds = L.refunds || [];
+    var shifts = L.shifts || [];
+    var films = L.films || [];
+    var transfers = L.transfers || [];
+    var activity = d.activity_feed || [];
+
+    document.getElementById('spTabCntBookings').textContent = bookings.length;
+    document.getElementById('spTabCntExpenses').textContent = expenses.length;
+    document.getElementById('spTabCntRefunds').textContent = refunds.length;
+    document.getElementById('spTabCntShifts').textContent = shifts.length;
+    document.getElementById('spTabCntFilms').textContent = films.length + transfers.length;
+    document.getElementById('spTabCntActivity').textContent = activity.length;
+
+    var map = [
+      ['bookings', 'spBoxBodyBookings'],
+      ['expenses', 'spBoxBodyExpenses'],
+      ['refunds', 'spBoxBodyRefunds'],
+      ['shifts', 'spBoxBodyShifts'],
+      ['films', 'spBoxBodyFilms'],
+      ['activity', 'spBoxBodyActivity']
+    ];
+    map.forEach(function (pair) {
+      var el = document.getElementById(pair[1]);
+      if (el) el.innerHTML = buildLedgerHtml(pair[0], state.searchQuery);
+    });
+
+    if (state.enlargedBox) {
+      renderEnlargedBox();
     }
   }
 
@@ -927,17 +1158,35 @@
   });
 
   // Alert jump-to-tab links
+  // KPI Card Dropdown toggle & drawer controls
+  document.getElementById('spFinancialGrid').addEventListener('click', function (e) {
+    var btn = e.target.closest('.sp-kpi-dd-btn');
+    if (!btn) return;
+    var k = btn.getAttribute('data-kpi-key');
+    state.openKpiKey = (state.openKpiKey === k) ? null : k;
+    state.kpiSearchQuery = '';
+    var searchEl = document.getElementById('spKpiDrawerSearch');
+    if (searchEl) searchEl.value = '';
+    if (state.payload) renderFinancialKpis(state.payload);
+  });
+  document.getElementById('spKpiDrawerCloseBtn').addEventListener('click', function () {
+    state.openKpiKey = null;
+    if (state.payload) renderFinancialKpis(state.payload);
+  });
+  document.getElementById('spKpiDrawerSearch').addEventListener('input', function () {
+    state.kpiSearchQuery = this.value || '';
+    renderKpiDrawer();
+  });
+
   document.getElementById('spAlertsGrid').addEventListener('click', function (e) {
     var a = e.target.closest('[data-jump-tab]');
     if (!a) return;
     var t = a.getAttribute('data-jump-tab');
-    var ledTab = document.querySelector('.sp-view-tab[data-sp-view="ledgers"]');
-    if (ledTab) ledTab.click();
-    state.activeTab = t;
-    document.querySelectorAll('.sp-tab-btn').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-sp-tab') === t);
-    });
-    renderLedgers();
+    state.enlargedBox = t;
+    state.enlargeSearchQuery = '';
+    var es = document.getElementById('spEnlargeSearch');
+    if (es) es.value = '';
+    renderEnlargedBox();
   });
 
   // Hourly metric toggle
@@ -952,32 +1201,62 @@
     });
   });
 
-  // Ledger tabs & search
-  document.querySelectorAll('.sp-tab-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var t = this.getAttribute('data-sp-tab');
-      if (t === state.activeTab) return;
-      state.activeTab = t;
-      document.querySelectorAll('.sp-tab-btn').forEach(function (b) { b.classList.remove('active'); });
-      this.classList.add('active');
-      renderLedgers();
-    });
-  });
+  // 6 Enlargeable Boxes: Search, Enlarge, Collapse & Activity chips
   document.getElementById('spLedgerSearch').addEventListener('input', function () {
     state.searchQuery = this.value || '';
     renderLedgers();
   });
 
-  document.getElementById('spLedgerContainer').addEventListener('click', function (e) {
+  document.getElementById('spLedgerBoxesGrid').addEventListener('click', function (e) {
+    var enl = e.target.closest('.sp-enlarge-btn');
+    if (enl) {
+      state.enlargedBox = enl.getAttribute('data-sp-enlarge');
+      state.enlargeSearchQuery = state.searchQuery || '';
+      var es = document.getElementById('spEnlargeSearch');
+      if (es) es.value = state.enlargeSearchQuery;
+      renderEnlargedBox();
+      return;
+    }
     var chip = e.target.closest('.sp-act-chip');
     if (chip) {
       state.activityCat = chip.getAttribute('data-act-cat') || 'all';
       renderLedgers();
       return;
     }
-    if (e.target.closest('#spActSortBtn')) {
+    if (e.target.closest('.sp-act-sort-btn')) {
       state.activitySort = state.activitySort === 'desc' ? 'asc' : 'desc';
       renderLedgers();
+    }
+  });
+
+  document.getElementById('spEnlargeCloseBtn').addEventListener('click', function () {
+    state.enlargedBox = null;
+    document.getElementById('spEnlargeOverlay').classList.add('d-none');
+  });
+  document.getElementById('spEnlargeOverlay').addEventListener('click', function (e) {
+    if (e.target === this) {
+      state.enlargedBox = null;
+      this.classList.add('d-none');
+    }
+    var chip = e.target.closest('.sp-act-chip');
+    if (chip) {
+      state.activityCat = chip.getAttribute('data-act-cat') || 'all';
+      renderLedgers();
+      return;
+    }
+    if (e.target.closest('.sp-act-sort-btn')) {
+      state.activitySort = state.activitySort === 'desc' ? 'asc' : 'desc';
+      renderLedgers();
+    }
+  });
+  document.getElementById('spEnlargeSearch').addEventListener('input', function () {
+    state.enlargeSearchQuery = this.value || '';
+    renderEnlargedBox();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && state.enlargedBox) {
+      state.enlargedBox = null;
+      document.getElementById('spEnlargeOverlay').classList.add('d-none');
     }
   });
 

@@ -307,13 +307,13 @@
       </div>
       {% elif session.get('user_role') == 'staff' %}
       <a href="{{ url_for('booking.view_test_booking') }}"
-         class="admin-header-action-btn d-inline-flex align-items-center gap-2 ms-3"
+         class="btn btn-success staff-ribbon-booking-btn d-inline-flex align-items-center gap-2 ms-3 fw-bold shadow-sm"
          title="New Test Booking">
         <i class="bi bi-clipboard-plus"></i>
         <span class="d-none d-md-inline">Test Booking</span>
       </a>
       <a href="{{ url_for('booking.view_view_booking') }}"
-         class="admin-header-action-btn d-inline-flex align-items-center gap-2 ms-2"
+         class="btn btn-outline-primary staff-ribbon-view-btn d-inline-flex align-items-center gap-2 ms-2 fw-semibold"
          title="View Bookings">
         <i class="bi bi-list-check"></i>
         <span class="d-none d-md-inline">View Booking</span>

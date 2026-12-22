@@ -125,36 +125,46 @@ def upload_expense_photo_to_r2(file_storage, branch_id):
     return f"{public_domain}/{file_key}"
 
 
-def _is_salary_advance_head(expense_head_id):
-    if not expense_head_id:
-        return False
-    head = db.session.get(Expense_head, int(expense_head_id))
-    return bool(head and "salary advance" in (head.name or "").lower())
+def _is_salary_advance_head(expense_head_id, branch_id=None):
+    from app.utils.expense_head_mapping import is_expense_head_for_role
+    return is_expense_head_for_role(expense_head_id, "salary_advance", branch_id=branch_id)
 
 
-def _is_overtime_head(expense_head_id):
-    if not expense_head_id:
-        return False
-    head = db.session.get(Expense_head, int(expense_head_id))
-    return bool(head and "overtime" in (head.name or "").lower())
+def _is_overtime_head(expense_head_id, branch_id=None):
+    from app.utils.expense_head_mapping import is_expense_head_for_role
+    return is_expense_head_for_role(expense_head_id, "overtime", branch_id=branch_id)
 
 
-def _is_system_managed_expense_head(expense_head_id):
-    if not expense_head_id:
-        return False
-    head = db.session.get(Expense_head, int(expense_head_id))
-    if not head:
-        return False
-    hn = (head.name or "").strip().lower()
-    return any(k in hn for k in ("refund", "referred share", "referral share", "commission"))
+def _is_system_managed_expense_head(expense_head_id, branch_id=None):
+    from app.utils.expense_head_mapping import is_expense_head_for_role
+    return (
+        is_expense_head_for_role(expense_head_id, "refund", branch_id=branch_id)
+        or is_expense_head_for_role(expense_head_id, "referred_share", branch_id=branch_id)
+    )
 
 
 def get_branch_active_employees_for_advance(branch_id, user_role=None):
     """Returns active employees strictly belonging to the staff's current branch with transparent OT rates (base salary hidden from staff)."""
     try:
         from app.models.payroll import Employee
-        adv_head = Expense_head.query.filter(Expense_head.name.ilike("%salary advance%")).first()
-        ot_head = Expense_head.query.filter(Expense_head.name.ilike("%overtime%")).first()
+        from app.utils.expense_head_mapping import resolve_system_expense_head_id
+
+        mapped_adv_id = resolve_system_expense_head_id("salary_advance", branch_id=branch_id)
+        mapped_ot_id = resolve_system_expense_head_id("overtime", branch_id=branch_id)
+
+        adv_heads = Expense_head.query.filter(
+            Expense_head.name.ilike("%advance%"),
+            ~Expense_head.name.ilike("%overtime%"),
+        ).all()
+        adv_head_ids = [h.id for h in adv_heads]
+        if mapped_adv_id and mapped_adv_id not in adv_head_ids:
+            adv_head_ids.insert(0, mapped_adv_id)
+
+        ot_heads = Expense_head.query.filter(Expense_head.name.ilike("%overtime%")).all()
+        ot_head_ids = [h.id for h in ot_heads]
+        if mapped_ot_id and mapped_ot_id not in ot_head_ids:
+            ot_head_ids.insert(0, mapped_ot_id)
+
         emps = (
             Employee.query
             .filter_by(branch_id=int(branch_id), is_active=True)
@@ -179,8 +189,10 @@ def get_branch_active_employees_for_advance(branch_id, user_role=None):
                 "ot_formula": rate_info["formula_admin"] if is_admin else rate_info["formula_staff"],
             })
         return {
-            "advance_expense_head_id": adv_head.id if adv_head else None,
-            "overtime_expense_head_id": ot_head.id if ot_head else None,
+            "advance_expense_head_id": mapped_adv_id or (adv_head_ids[0] if adv_head_ids else None),
+            "advance_expense_head_ids": adv_head_ids,
+            "overtime_expense_head_id": mapped_ot_id or (ot_head_ids[0] if ot_head_ids else None),
+            "overtime_expense_head_ids": ot_head_ids,
             "employees": emp_payload,
         }, 200
     except Exception as e:
@@ -193,6 +205,8 @@ def create_expense(data):
         required_fields = ["Branch_id", "created_by", "expense_head_id", "amount"]
         if not all(data.get(field) for field in required_fields):
             return {"error": "Missing required fields: Branch_id, created_by, expense_head_id, amount"}, 400
+        if not (data.get("approved_by") or "").strip():
+            return {"error": "Approved By is required."}, 400
 
         # Validate amount
         try:
@@ -206,7 +220,7 @@ def create_expense(data):
 
         branch_id_int = int(data["Branch_id"])
         head_id_int = int(data["expense_head_id"])
-        if str(data.get("actor_role") or "").strip().lower() == "staff" and _is_system_managed_expense_head(head_id_int):
+        if str(data.get("actor_role") or "").strip().lower() == "staff" and _is_system_managed_expense_head(head_id_int, branch_id=branch_id_int):
             return {"error": "Refund and Referral Share expenses are system-managed and cannot be added manually by staff."}, 403
         employee_id_int = None
         emp_exp_type = None
@@ -215,7 +229,7 @@ def create_expense(data):
         paid_to_val = (data.get("paid_to") or "").strip()
         desc_val = (data.get("description") or "").strip()
 
-        if _is_salary_advance_head(head_id_int):
+        if _is_salary_advance_head(head_id_int, branch_id=branch_id_int):
             from app.models.payroll import Employee
             raw_emp_id = data.get("employee_id")
             if not raw_emp_id or not str(raw_emp_id).strip().isdigit():
@@ -230,7 +244,7 @@ def create_expense(data):
             if not paid_to_val:
                 paid_to_val = emp.name
 
-        elif _is_overtime_head(head_id_int):
+        elif _is_overtime_head(head_id_int, branch_id=branch_id_int):
             from app.models.payroll import Employee
             from zoneinfo import ZoneInfo
             raw_emp_id = data.get("employee_id")
