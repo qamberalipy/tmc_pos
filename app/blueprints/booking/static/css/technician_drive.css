@@ -288,16 +288,16 @@ body {
 .preview-pill .remove-btn { color: #ef4444; cursor: pointer; font-size: 1.2rem; transition: color 0.2s; }
 .preview-pill .remove-btn:hover { color: #b91c1c; }
 
-.app-footer { padding: 16px 24px; display: flex; align-items: center; gap: 16px; }
+.app-footer { padding: 14px 20px; display: flex; align-items: center; gap: 14px; }
 
 .attachment-drawer { height: 0; overflow: hidden; transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1); background: #ffffff; }
-.attachment-drawer.open { height: 280px; border-top: 1px solid var(--border-color); }
-.uppy-Dashboard-inner { width: 100% !important; height: 100% !important; border: none !important; border-radius: 0 !important; background: transparent !important; }
+.attachment-drawer.open { height: 325px; border-top: 1px solid var(--border-color); }
+.uppy-Dashboard-inner { width: 100% !important; height: 260px !important; border: none !important; border-radius: 0 !important; background: transparent !important; }
 
 /* Modern Input */
 .input-wrapper {
-    flex: 1; background: var(--app-bg); border-radius: 30px; 
-    display: flex; align-items: center; padding: 8px 24px;
+    flex: 1; background: var(--app-bg); border-radius: 30px; min-height: 52px;
+    display: flex; align-items: center; padding: 8px 22px;
     border: 1px solid transparent; transition: all 0.2s;
 }
 .input-wrapper:focus-within { 
@@ -305,28 +305,28 @@ body {
     box-shadow: 0 0 0 4px rgba(2, 26, 113, 0.05); 
 }
 .input-wrapper textarea { 
-    border: none; box-shadow: none; padding: 6px 0; flex: 1; min-width: 0; 
-    background: transparent; color: var(--text-main); font-size: 0.95rem; 
-    resize: none; max-height: 100px;
+    border: none; box-shadow: none; padding: 6px 0; flex: 1; min-width: 0; min-height: 28px;
+    background: transparent; color: var(--text-main); font-size: 1rem; line-height: 1.4;
+    resize: none; max-height: 110px;
 }
 .input-wrapper textarea:focus { outline: none; }
 .input-wrapper textarea::placeholder { color: #94a3b8; font-weight: 500; line-height: 1.5; }
 
 .action-btn { 
     background: var(--app-bg); border: none; color: var(--text-muted); 
-    width: 46px; height: 46px; border-radius: 50%;
+    width: 48px; height: 48px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    font-size: 1.3rem; cursor: pointer; transition: all 0.2s; 
+    font-size: 1.35rem; cursor: pointer; transition: all 0.2s; flex-shrink: 0;
 }
 .action-btn:hover { background: #e2e8f0; color: var(--bs-primary); }
 .action-btn.active { background: var(--bs-primary); color: #fff; transform: rotate(45deg); }
 
 .send-btn {
-    width: 48px; height: 48px; border-radius: 50%; 
+    width: 52px; height: 52px; border-radius: 50%; 
     background: linear-gradient(135deg, var(--bs-primary), #4e73df); color: #fff;
     border: none; display: flex; align-items: center; justify-content: center; 
-    font-size: 1.2rem; transition: transform 0.2s, box-shadow 0.2s;
-    box-shadow: 0 4px 12px rgba(2, 26, 113, 0.25);
+    font-size: 1.25rem; transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 4px 12px rgba(2, 26, 113, 0.25); flex-shrink: 0;
 }
 .send-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(2, 26, 113, 0.35); }
 .send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
@@ -369,10 +369,10 @@ body {
     
     .workspace-header { padding: 10px 12px !important; align-items: flex-start !important; }
     .comments-area { padding: 14px 12px; }
-    .app-footer { padding: 8px 10px; gap: 8px; flex-wrap: nowrap !important; }
-    .input-wrapper { padding: 4px 12px; min-width: 0; }
-    .action-btn { width: 40px; height: 40px; font-size: 1.1rem; flex-shrink: 0; }
-    .send-btn { width: 42px; height: 42px; font-size: 1rem; flex-shrink: 0; }
+    .app-footer { padding: 10px 12px; gap: 10px; flex-wrap: nowrap !important; }
+    .input-wrapper { padding: 6px 16px; min-width: 0; min-height: 50px; }
+    .action-btn { width: 46px; height: 46px; font-size: 1.25rem; flex-shrink: 0; }
+    .send-btn { width: 50px; height: 50px; font-size: 1.15rem; flex-shrink: 0; }
     
     /* Stick footer above keyboard natively with safe-areas */
     .app-footer-wrapper { 
@@ -400,7 +400,7 @@ body {
     .comment-block { gap: 10px; margin-bottom: 18px; }
     .comment-avatar { width: 34px; height: 34px; font-size: 0.9rem; border-radius: 10px; }
     .comment-text { padding: 10px 14px; font-size: 0.88rem; }
-    .ws-tests { max-height: 48px; }
+    .ws-tests { max-height: none !important; overflow: visible !important; }
     .test-chip { font-size: 0.66rem; padding: 1px 7px; }
     .test-chip-meta { display: none; }
 }
@@ -411,7 +411,7 @@ body {
 }
 
 /* Test chips in workspace header */
-.ws-tests { display: flex; flex-wrap: wrap; gap: 4px; max-height: 52px; overflow-y: auto; }
+.ws-tests { display: flex; flex-wrap: wrap; gap: 6px; max-height: none; overflow: visible; }
 .test-chip {
     display: inline-flex; align-items: baseline; gap: 5px;
     background: var(--active-bg, #eef2ff); border: 1px solid var(--bs-primary);
@@ -605,12 +605,12 @@ body {
 /* Tactile Submit Pill Button */
 .send-btn.send-btn-submit {
     width: auto;
-    min-width: 48px;
-    height: 46px;
-    padding: 0 18px;
+    min-width: 56px;
+    height: 50px;
+    padding: 0 20px;
     border-radius: 9999px;
-    gap: 7px;
-    font-size: 0.9rem;
+    gap: 8px;
+    font-size: 0.96rem;
     font-weight: 700;
 }
 
