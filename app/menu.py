@@ -64,7 +64,7 @@ MENU = {
             "label": "Spotlight",
             "icon": "bi-brightness-high-fill",
             "endpoint": "admin.view_spotlight",
-            "css_class": "nav-group-dashboard"
+            "css_class": "nav-group-spotlight"
         },
         {
             "label": "Case Status", 
@@ -98,7 +98,7 @@ MENU = {
             "label": "Inventory",
             "icon": "bi-box-seam-fill",
             "endpoint": "inventory.view_admin_inventory",
-            "css_class": "nav-group-films"
+            "css_class": "nav-group-inventory"
         },
         {
             "label": "Registration", 
@@ -126,7 +126,7 @@ MENU = {
             "label": "Role Manuals",
             "icon": "bi-book-half",
             "endpoint": "admin.view_role_manuals",
-            "css_class": "nav-group-dashboard"
+            "css_class": "nav-group-manuals"
         },
     ],
     

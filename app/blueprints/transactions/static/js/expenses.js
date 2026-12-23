@@ -1,7 +1,9 @@
 let branchAdvanceEmployees = [];
 let branchEmployeesById = {};
 let advanceExpenseHeadId = null;
+let advanceExpenseHeadIds = [];
 let overtimeExpenseHeadId = null;
+let overtimeExpenseHeadIds = [];
 
 // Photo attachment state for Add/Edit Expense form
 let pendingFormPhotoFile = null;
@@ -53,21 +55,33 @@ function escExpH(s) {
         .replace(/"/g, "&quot;");
 }
 
-function loadBranchEmployeesForAdvance() {
-    axios.get(`${baseUrl}/transactions/api/branch-employees`)
+function loadBranchEmployeesForAdvance(preselectEmployeeId = "") {
+    return axios.get(`${baseUrl}/transactions/api/branch-employees`)
         .then(function (res) {
             const d = res.data || {};
             advanceExpenseHeadId = d.advance_expense_head_id ? String(d.advance_expense_head_id) : null;
+            advanceExpenseHeadIds = (d.advance_expense_head_ids || []).map(String);
+            if (advanceExpenseHeadId && !advanceExpenseHeadIds.includes(advanceExpenseHeadId)) {
+                advanceExpenseHeadIds.push(advanceExpenseHeadId);
+            }
             overtimeExpenseHeadId = d.overtime_expense_head_id ? String(d.overtime_expense_head_id) : null;
+            overtimeExpenseHeadIds = (d.overtime_expense_head_ids || []).map(String);
+            if (overtimeExpenseHeadId && !overtimeExpenseHeadIds.includes(overtimeExpenseHeadId)) {
+                overtimeExpenseHeadIds.push(overtimeExpenseHeadId);
+            }
             branchAdvanceEmployees = d.employees || [];
             branchEmployeesById = {};
             const $sel = $("#advance_employee_id");
+            const currentVal = preselectEmployeeId ? String(preselectEmployeeId) : String($sel.val() || "");
             $sel.html('<option value="">-- Select Employee --</option>');
             branchAdvanceEmployees.forEach(function (e) {
                 branchEmployeesById[String(e.id)] = e;
                 const label = e.designation ? `${e.name} (${e.designation})` : e.name;
                 $sel.append(`<option value="${e.id}" data-name="${e.name.replace(/"/g, '&quot;')}">${escExpH(label)}</option>`);
             });
+            if (currentVal) {
+                $sel.val(currentVal);
+            }
         })
         .catch(function (err) {
             console.warn("Could not load branch employees for advances/overtime:", err);
@@ -76,14 +90,20 @@ function loadBranchEmployeesForAdvance() {
 
 function isSelectedHeadSalaryAdvance() {
     const val = String($("#expense_head_id").val() || "");
-    const txt = ($("#expense_head_id option:selected").text() || "").toLowerCase();
-    return (advanceExpenseHeadId && val === advanceExpenseHeadId) || txt.includes("salary advance");
+    const txt = ($("#expense_head_id option:selected").text() || "").trim().toLowerCase();
+    if (!val) return false;
+    return advanceExpenseHeadIds.includes(val)
+        || (advanceExpenseHeadId && val === advanceExpenseHeadId)
+        || (txt.includes("advance") && !txt.includes("overtime"));
 }
 
 function isSelectedHeadOvertime() {
     const val = String($("#expense_head_id").val() || "");
-    const txt = ($("#expense_head_id option:selected").text() || "").toLowerCase();
-    return (overtimeExpenseHeadId && val === overtimeExpenseHeadId) || txt.includes("overtime");
+    const txt = ($("#expense_head_id option:selected").text() || "").trim().toLowerCase();
+    if (!val) return false;
+    return overtimeExpenseHeadIds.includes(val)
+        || (overtimeExpenseHeadId && val === overtimeExpenseHeadId)
+        || txt.includes("overtime");
 }
 
 let expOtPayoutChoice = "CASH_EXPENSE"; // "CASH_EXPENSE" | "MONTH_END_REQUEST"
@@ -124,11 +144,11 @@ function setExpOtPayoutChoice(choice) {
     if (isMonthEnd) {
         // Hide cash fields so zero cash leaves the counter drawer
         $("#expAmountGroup, #expPaymentMethodGroup, #expRefNoGroup").hide();
-        $("#amount, #payment_method").prop("required", false);
+        $("#amount, #payment_method, #approved_by").prop("required", false);
         $("#save_expense").text("Send Request to Admin");
     } else {
         $("#expAmountGroup, #expPaymentMethodGroup, #expRefNoGroup").show();
-        $("#amount, #payment_method").prop("required", true);
+        $("#amount, #payment_method, #approved_by").prop("required", true);
         $("#expAmountManualHint").show();
         $("#save_expense").text("Save & Notify Admin");
     }
@@ -184,7 +204,9 @@ function toggleEmployeeAdvanceField(preselectEmployeeId = "", prefillHours = "")
     if (isAdv || isOt) {
         $grp.slideDown(120);
         $("#advance_employee_id").prop("required", true);
-        if (preselectEmployeeId) {
+        if (!branchAdvanceEmployees.length) {
+            loadBranchEmployeesForAdvance(preselectEmployeeId || "");
+        } else if (preselectEmployeeId) {
             $("#advance_employee_id").val(String(preselectEmployeeId));
         }
 
@@ -818,6 +840,7 @@ $(document).on("submit", "#expense_form", async function (e) {
 
     if (!amount || isNaN(amount) || parseInt(amount) <= 0) { myhideLoader(); showToastMessage("error", "Valid Amount is required!"); return; }
     if (!payment_method) { myhideLoader(); showToastMessage("error", "Payment Method is required!"); return; }
+    if (!approved_by) { myhideLoader(); showToastMessage("error", "Approved By is required!"); $("#approved_by").focus(); return; }
 
     let isEmpLinked = isSelectedHeadSalaryAdvance() || isSelectedHeadOvertime();
     let otHoursVal = isSelectedHeadOvertime() ? getExpenseSelectedOtHours() : null;
@@ -1105,6 +1128,33 @@ $(document).ready(function () {
     loadExpenseHeads();
     loadBranchEmployeesForAdvance();
     getAllExpenses();
+
+    // Title-Case auto-capitalization (first letter + after every space) & disable browser suggestions on all typable fields
+    function applyExpTitleCase(el) {
+        const val = el.value;
+        if (!val) return;
+        const formatted = val.replace(/(^|\s)([a-z])/g, function (_, sep, ch) {
+            return sep + ch.toUpperCase();
+        });
+        if (formatted !== val) {
+            const start = el.selectionStart;
+            const end = el.selectionEnd;
+            el.value = formatted;
+            try { el.setSelectionRange(start, end); } catch (_) {}
+        }
+    }
+
+    $(document).on("input", ".exp-titlecase-input, .dataTables_filter input[type='search']", function () {
+        applyExpTitleCase(this);
+    });
+
+    $(document).on("focus", ".exp-titlecase-input, .dataTables_filter input[type='search'], #amount", function () {
+        $(this).attr({
+            autocomplete: "off",
+            autocorrect: "off",
+            spellcheck: "false"
+        });
+    });
 });
 
 function getOrderedExpensesForExport(rawRows) {

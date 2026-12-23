@@ -119,25 +119,25 @@ button{padding:6px 12px;font-size:14px;background:#7a1f2b;color:#fff;border:none
 .sticker.size-4x4 .printed{font-size:10px}
 .sticker.size-4x4 .barcode-wrap svg{height:12.5mm}
 
-.sticker.size-4x6 .sticker-inner{width:calc(100% - 0.34in);height:calc(100% - 0.22in);margin:0.11in auto}
-.sticker.size-4x6 .banner{padding:10px 16px}
-.sticker.size-4x6 .banner .name{font-size:26px;letter-spacing:0.3px}
-.sticker.size-4x6 .body-content{font-size:19.5px;padding:9px 2px 0}
-.sticker.size-4x6 .test-name-bar{font-size:20.5px;padding:7px 12px;margin-bottom:8px;line-height:1.2}
-.sticker.size-4x6 .test-name-bar.len-md{font-size:18px;padding:6px 10px}
-.sticker.size-4x6 .test-name-bar.len-lg{font-size:16px;padding:5px 9px}
-.sticker.size-4x6 .test-name-bar.len-xl{font-size:14px;padding:4px 8px}
-.sticker.size-4x6 .id-strip{padding:7px 14px;font-size:15.5px;margin-bottom:10px}
-.sticker.size-4x6 .patient-block{margin-bottom:8px}
-.sticker.size-4x6 .patient-block div{margin-bottom:6px}
-.sticker.size-4x6 .patient-name-lg{font-size:28px;margin-bottom:8px!important}
-.sticker.size-4x6 .patient-name-lg .label{font-size:12.5px}
-.sticker.size-4x6 .doctor-line{font-size:19px;margin-bottom:6px}
-.sticker.size-4x6 .due-tag{font-size:15px;padding:4px 12px}
-.sticker.size-4x6 .printed{font-size:13px}
-.sticker.size-4x6 .footer{padding-top:7px;margin-top:6px}
-.sticker.size-4x6 .barcode-wrap svg{height:16mm}
-.sticker.size-4x6 .barcode-id{font-size:13.5px}
+.sticker.size-4x6 .sticker-inner{width:calc(100% - 0.30in);height:calc(100% - 0.18in);margin:0.09in auto}
+.sticker.size-4x6 .banner{padding:7px 14px}
+.sticker.size-4x6 .banner .name{font-size:24px;letter-spacing:0.3px}
+.sticker.size-4x6 .body-content{font-size:18px;padding:6px 2px 0}
+.sticker.size-4x6 .test-name-bar{font-size:20px;padding:5px 10px;margin-bottom:6px;line-height:1.18}
+.sticker.size-4x6 .test-name-bar.len-md{font-size:18px;padding:5px 10px}
+.sticker.size-4x6 .test-name-bar.len-lg{font-size:15.5px;padding:4px 9px}
+.sticker.size-4x6 .test-name-bar.len-xl{font-size:13.5px;padding:4px 8px}
+.sticker.size-4x6 .id-strip{padding:5px 12px;font-size:14.5px;margin-bottom:7px}
+.sticker.size-4x6 .patient-block{margin-bottom:5px}
+.sticker.size-4x6 .patient-block div{margin-bottom:4px;line-height:1.25}
+.sticker.size-4x6 .patient-name-lg{font-size:25px;margin-bottom:5px!important}
+.sticker.size-4x6 .patient-name-lg .label{font-size:11.5px;margin-bottom:1px}
+.sticker.size-4x6 .doctor-line{font-size:17.5px;margin-bottom:4px}
+.sticker.size-4x6 .due-tag{font-size:14px;padding:2px 10px}
+.sticker.size-4x6 .printed{font-size:12.5px}
+.sticker.size-4x6 .footer{padding-top:5px;margin-top:4px}
+.sticker.size-4x6 .barcode-wrap svg{height:13.5mm}
+.sticker.size-4x6 .barcode-id{font-size:12.5px}
 </style>
 </head>
 <body>
@@ -198,7 +198,8 @@ button{padding:6px 12px;font-size:14px;background:#7a1f2b;color:#fff;border:none
   </div>
 </div>
 
-<div class="controls no-print">
+<div class="controls no-print" style="display:flex;align-items:center;justify-content:center;gap:10px;">
+  <span style="background:#1e293b;color:#fff;font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;">Sticker Size: {{ s_h|int }}&quot; H &times; {{ s_w|int }}&quot; W ({{ s_code|upper }})</span>
   <button onclick="window.print()">Print Sticker</button>
 </div>
 
@@ -211,18 +212,25 @@ button{padding:6px 12px;font-size:14px;background:#7a1f2b;color:#fff;border:none
       document.getElementById('barcode-fallback').style.display = 'block';
     }
 
-    // Safety auto-shrink if 4+ extremely long tests would push the footer down
+    // Balanced auto-fit ONLY if extreme multi-test content overflows the 4in height
     const bar = document.getElementById('testNameBar');
     const stickerInner = document.querySelector('.sticker-inner');
     const bodyEl = document.querySelector('.body-content');
     const ptNameEl = document.querySelector('.patient-name-lg');
-    if (bar && stickerInner) {
-      let sz = parseFloat(window.getComputedStyle(bar).fontSize);
-      while (stickerInner.scrollHeight > stickerInner.clientHeight && sz > 8.5) {
-        sz -= 0.5;
-        bar.style.fontSize = sz + 'px';
+    const barcodeSvg = document.querySelector('.barcode-wrap svg');
+    if (stickerInner && stickerInner.scrollHeight > stickerInner.clientHeight + 1) {
+      // 1. Gently reduce barcode height first before touching fonts
+      if (barcodeSvg) barcodeSvg.style.height = '11.5mm';
+      // 2. Only shrink test bar if it is multi-line and still overflowing (never below 12px)
+      if (bar && stickerInner.scrollHeight > stickerInner.clientHeight + 1) {
+        let sz = parseFloat(window.getComputedStyle(bar).fontSize);
+        while (stickerInner.scrollHeight > stickerInner.clientHeight + 1 && bar.scrollHeight > 32 && sz > 12) {
+          sz -= 0.5;
+          bar.style.fontSize = sz + 'px';
+        }
       }
-      if (stickerInner.scrollHeight > stickerInner.clientHeight && bodyEl && ptNameEl) {
+      // 3. Final gentle body scale if still overflowing
+      if (stickerInner.scrollHeight > stickerInner.clientHeight + 1 && bodyEl && ptNameEl) {
         bodyEl.style.fontSize = '14.5px';
         ptNameEl.style.fontSize = '19.5px';
       }

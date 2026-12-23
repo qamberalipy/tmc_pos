@@ -12,6 +12,7 @@ def _format_expense_head(head, branch_name=None, created_by_name=None):
         "id": head.id,
         "name": head.name,
         "is_active": head.is_active,
+        "branch_id": head.branch_id,
         "branch": branch_name,
         "created_by": created_by_name,
         "updated_by": head.updated_by,
@@ -52,8 +53,8 @@ def get_all_expense_heads(branch_id=None):
                 Branch.branch_name.label("branch_name"),
                 User.name.label("created_by_name")
             )
-            .join(Branch, Expense_head.branch_id == Branch.id)
-            .join(User, Expense_head.created_by == User.id)
+            .outerjoin(Branch, Expense_head.branch_id == Branch.id)
+            .outerjoin(User, Expense_head.created_by == User.id)
         )
 
         # Apply branch filter if provided

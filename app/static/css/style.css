@@ -2663,6 +2663,124 @@ body.admin-console-theme .modal-header .btn-close-white:hover {
 [data-bs-theme="dark"] body.admin-console-theme .sidebar-theme-footer {
   border-top-color: rgba(255, 255, 255, 0.08) !important;
 }
+
+/* ==========================================================================
+   Admin Sidebar Color-Coding (Branch Operations = Staff Colors + Admin Palette)
+   ========================================================================== */
+/* Branch Operations (Matches Staff Exact Palette) */
+body.admin-console-theme .sidebar-nav .nav-group-dashboard > .nav-link i:first-child { color: #3b82f6 !important; }
+body.admin-console-theme .sidebar-nav .nav-group-dashboard > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-dashboard > .nav-link.active { background: #eff6ff !important; color: #1d4ed8 !important; border-left-color: #3b82f6 !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-booking > .nav-link i:first-child,
+body.admin-console-theme .sidebar-nav .nav-group-booking > .nav-link .bi-chevron-down,
+body.admin-console-theme .sidebar-nav .nav-group-booking .collapse .nav-link i:first-child { color: #10b981 !important; }
+body.admin-console-theme .sidebar-nav .nav-group-booking > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-booking > .nav-link.has-active-child,
+body.admin-console-theme .sidebar-nav .nav-group-booking .collapse .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-booking .collapse .nav-link.active { background: #ecfdf5 !important; color: #047857 !important; border-left-color: #10b981 !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-films > .nav-link i:first-child,
+body.admin-console-theme .sidebar-nav .nav-group-films > .nav-link .bi-chevron-down,
+body.admin-console-theme .sidebar-nav .nav-group-films .collapse .nav-link i:first-child { color: #0ea5e9 !important; }
+body.admin-console-theme .sidebar-nav .nav-group-films > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-films > .nav-link.has-active-child,
+body.admin-console-theme .sidebar-nav .nav-group-films .collapse .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-films .collapse .nav-link.active { background: #f0f9ff !important; color: #0369a1 !important; border-left-color: #0ea5e9 !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-transactions > .nav-link i:first-child,
+body.admin-console-theme .sidebar-nav .nav-group-transactions > .nav-link .bi-chevron-down,
+body.admin-console-theme .sidebar-nav .nav-group-transactions .collapse .nav-link i:first-child { color: #f59e0b !important; }
+body.admin-console-theme .sidebar-nav .nav-group-transactions > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-transactions > .nav-link.has-active-child,
+body.admin-console-theme .sidebar-nav .nav-group-transactions .collapse .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-transactions .collapse .nav-link.active { background: #fffbeb !important; color: #b45309 !important; border-left-color: #f59e0b !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-reports > .nav-link i:first-child,
+body.admin-console-theme .sidebar-nav .nav-group-reports > .nav-link .bi-chevron-down,
+body.admin-console-theme .sidebar-nav .nav-group-reports .collapse .nav-link i:first-child { color: #6366f1 !important; }
+body.admin-console-theme .sidebar-nav .nav-group-reports > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-reports > .nav-link.has-active-child,
+body.admin-console-theme .sidebar-nav .nav-group-reports .collapse .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-reports .collapse .nav-link.active { background: #eef2ff !important; color: #4338ca !important; border-left-color: #6366f1 !important; }
+
+/* Administration Section Distinct Color-Coding */
+body.admin-console-theme .sidebar-nav .nav-group-spotlight > .nav-link i:first-child { color: #ea580c !important; }
+body.admin-console-theme .sidebar-nav .nav-group-spotlight > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-spotlight > .nav-link.active { background: #fff7ed !important; color: #c2410c !important; border-left-color: #ea580c !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-case-status > .nav-link i:first-child,
+body.admin-console-theme .sidebar-nav .nav-group-case-status > .nav-link .bi-chevron-down,
+body.admin-console-theme .sidebar-nav .nav-group-case-status .collapse .nav-link i:first-child { color: #e11d48 !important; }
+body.admin-console-theme .sidebar-nav .nav-group-case-status > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-case-status > .nav-link.has-active-child,
+body.admin-console-theme .sidebar-nav .nav-group-case-status .collapse .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-case-status .collapse .nav-link.active { background: #fff1f2 !important; color: #be123c !important; border-left-color: #e11d48 !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-approvals > .nav-link i:first-child { color: #0284c7 !important; }
+body.admin-console-theme .sidebar-nav .nav-group-approvals > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-approvals > .nav-link.active { background: #f0f9ff !important; color: #0369a1 !important; border-left-color: #0284c7 !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-financials > .nav-link i:first-child { color: #059669 !important; }
+body.admin-console-theme .sidebar-nav .nav-group-financials > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-financials > .nav-link.active { background: #ecfdf5 !important; color: #047857 !important; border-left-color: #059669 !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-payroll > .nav-link i:first-child { color: #0891b2 !important; }
+body.admin-console-theme .sidebar-nav .nav-group-payroll > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-payroll > .nav-link.active { background: #ecfeff !important; color: #0e7490 !important; border-left-color: #0891b2 !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-inventory > .nav-link i:first-child { color: #7c3aed !important; }
+body.admin-console-theme .sidebar-nav .nav-group-inventory > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-inventory > .nav-link.active { background: #f5f3ff !important; color: #6d28d9 !important; border-left-color: #7c3aed !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-registration > .nav-link i:first-child,
+body.admin-console-theme .sidebar-nav .nav-group-registration > .nav-link .bi-chevron-down,
+body.admin-console-theme .sidebar-nav .nav-group-registration .collapse .nav-link i:first-child { color: #4f46e5 !important; }
+body.admin-console-theme .sidebar-nav .nav-group-registration > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-registration > .nav-link.has-active-child,
+body.admin-console-theme .sidebar-nav .nav-group-registration .collapse .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-registration .collapse .nav-link.active { background: #eef2ff !important; color: #3730a3 !important; border-left-color: #4f46e5 !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-department > .nav-link i:first-child,
+body.admin-console-theme .sidebar-nav .nav-group-department > .nav-link .bi-chevron-down,
+body.admin-console-theme .sidebar-nav .nav-group-department .collapse .nav-link i:first-child { color: #2563eb !important; }
+body.admin-console-theme .sidebar-nav .nav-group-department > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-department > .nav-link.has-active-child,
+body.admin-console-theme .sidebar-nav .nav-group-department .collapse .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-department .collapse .nav-link.active { background: #eff6ff !important; color: #1d4ed8 !important; border-left-color: #2563eb !important; }
+
+body.admin-console-theme .sidebar-nav .nav-group-manuals > .nav-link i:first-child { color: #9333ea !important; }
+body.admin-console-theme .sidebar-nav .nav-group-manuals > .nav-link:hover,
+body.admin-console-theme .sidebar-nav .nav-group-manuals > .nav-link.active { background: #faf5ff !important; color: #7e22ce !important; border-left-color: #9333ea !important; }
+
+/* Dark mode icon tints for Admin Sidebar */
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-dashboard > .nav-link i:first-child { color: #60a5fa !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-booking > .nav-link i:first-child,
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-booking .collapse .nav-link i:first-child { color: #34d399 !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-films > .nav-link i:first-child,
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-films .collapse .nav-link i:first-child { color: #38bdf8 !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-transactions > .nav-link i:first-child,
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-transactions .collapse .nav-link i:first-child { color: #fbbf24 !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-reports > .nav-link i:first-child,
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-reports .collapse .nav-link i:first-child { color: #818cf8 !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-spotlight > .nav-link i:first-child { color: #fb923c !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-case-status > .nav-link i:first-child,
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-case-status .collapse .nav-link i:first-child { color: #fb7185 !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-approvals > .nav-link i:first-child { color: #38bdf8 !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-financials > .nav-link i:first-child { color: #34d399 !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-payroll > .nav-link i:first-child { color: #22d3ee !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-inventory > .nav-link i:first-child { color: #a78bfa !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-registration > .nav-link i:first-child,
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-registration .collapse .nav-link i:first-child { color: #818cf8 !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-department > .nav-link i:first-child,
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-department .collapse .nav-link i:first-child { color: #60a5fa !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-group-manuals > .nav-link i:first-child { color: #c084fc !important; }
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-link:hover,
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-link.active,
+[data-bs-theme="dark"] body.admin-console-theme .sidebar-nav .nav-link.has-active-child {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #f8fafc !important;
+}
 [data-bs-theme="dark"] body.admin-console-theme .dropdown-menu {
   background: rgba(15, 20, 31, 0.80) !important;
   border-color: rgba(255, 255, 255, 0.11) !important;
@@ -3033,6 +3151,29 @@ body.admin-console-theme .modal-header .btn-close-white:hover {
   border-color: #334155;
 }
 [data-bs-theme="dark"] .ags-footer { border-top-color: #1f2937; }
+
+/* Staff Top Ribbon Action Buttons */
+.staff-ribbon-booking-btn,
+.staff-ribbon-booking-btn:hover,
+.staff-ribbon-booking-btn:focus {
+  background-color: #16a34a;
+  border: 1px solid #15803d;
+  color: #ffffff;
+  border-radius: 9px;
+  padding: 0.45rem 1.05rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+.staff-ribbon-booking-btn:hover {
+  background-color: #15803d;
+}
+.staff-ribbon-view-btn {
+  border-radius: 9px;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+
 
 
 

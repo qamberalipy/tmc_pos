@@ -1366,9 +1366,9 @@ function renderTestBookingsTable() {
                 : ``;
 
             const refundCardHtml = `
-            <div class="refund-audit-card refund-card-compact">
-                <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div class="min-w-0">
+            <div class="refund-audit-card refund-card-compact" style="max-width:100%; overflow:hidden;">
+                <div class="d-flex align-items-center justify-content-between gap-2" style="min-width:0; width:100%;">
+                    <div style="min-width:0; flex:1 1 auto; overflow:hidden;">
                         <div class="fw-bold text-danger text-truncate" style="font-size:0.74rem;" title="REFUNDED AT ${escR(rf.refund_branch_name)}">
                             <i class="bi bi-x-octagon-fill me-1"></i>REFUNDED AT ${escR(rf.refund_branch_name)}${otherBranchTag}
                         </div>
@@ -4082,16 +4082,23 @@ Appr: ${safe(r.approved_by)}`,
             `);
         });
 
-        // 3. Pending Remote Approval Strip (shows while waiting for Admin)
+        // 3. Pending Refund Reviewal Strip (shows while awaiting Admin reviewal)
         if (pending.length > 0) {
             const summaryTxt = pending.map(p => `<strong>${esc(p.patient_name)}</strong> (#${p.booking_id}, ${fmtAmt(p.refund_amount)} &mdash; ${esc(p.ref)})`).join(" &nbsp;|&nbsp; ");
+            const isAdminRole = (typeof userRole !== "undefined" && String(userRole).toLowerCase() === "admin");
+            const actionBtnHtml = isAdminRole
+                ? `<a href="${window.baseUrl || ""}/admin/approvals#tab-refund-reviewals" class="btn btn-sm btn-warning fw-semibold text-dark py-0 px-2 text-nowrap shadow-sm"><i class="bi bi-box-arrow-up-right me-1"></i>Open Refund Reviewals</a>`
+                : `<button type="button" class="btn btn-sm btn-outline-dark fw-semibold py-0 px-2 text-nowrap" onclick="$('#btnRefundHistory').trigger('click')"><i class="bi bi-arrow-counterclockwise me-1"></i>View Refund History</button>`;
             cards.push(`
-                <div class="alert alert-warning border-warning py-2 px-3 mb-2 d-flex align-items-center justify-content-between gap-2 small shadow-sm" style="border-left: 5px solid #d97706 !important;">
+                <div class="alert alert-warning border-warning py-2 px-3 mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2 small shadow-sm" style="border-left: 5px solid #d97706 !important;">
                     <div>
                         <i class="bi bi-hourglass-split me-1 text-warning-emphasis"></i>
-                        <strong>Waiting for Admin Approval (${pending.length}):</strong> ${summaryTxt}
+                        <strong>Refund Reviewal to Admin (${pending.length}):</strong> ${summaryTxt}
                     </div>
-                    <span class="text-muted text-nowrap" style="font-size:0.72rem;"><i class="bi bi-arrow-repeat me-1"></i>Auto-updating...</span>
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        ${actionBtnHtml}
+                        <span class="text-muted text-nowrap" style="font-size:0.72rem;"><i class="bi bi-arrow-repeat me-1"></i>Auto-updating...</span>
+                    </div>
                 </div>
             `);
         }

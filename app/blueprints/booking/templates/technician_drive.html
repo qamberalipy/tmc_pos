@@ -9,6 +9,193 @@
         outline: 2px dashed #2563eb;
         outline-offset: -3px;
     }
+    .wli-serial-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 28px;
+        height: 22px;
+        padding: 0 7px;
+        border-radius: 6px;
+        background: #021a71;
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.2px;
+        flex-shrink: 0;
+    }
+    .worklist-item.is-done-card .wli-serial-badge {
+        background: #15803d;
+    }
+    @keyframes techCardGreenFlash {
+        0%   { background-color: #4ade80; box-shadow: inset 5px 0 0 #15803d, 0 0 0 2px #22c55e; }
+        25%  { background-color: #bbf7d0; box-shadow: inset 6px 0 0 #15803d, 0 0 16px rgba(34, 197, 94, 0.55); }
+        50%  { background-color: #4ade80; box-shadow: inset 5px 0 0 #15803d, 0 0 0 2px #22c55e; }
+        75%  { background-color: #bbf7d0; box-shadow: inset 6px 0 0 #15803d, 0 0 16px rgba(34, 197, 94, 0.55); }
+        100% { background-color: transparent; box-shadow: none; }
+    }
+    .worklist-item.is-new-arrival-flash,
+    .worklist-item.is-new-arrival-flash:hover,
+    .worklist-item.active-row.is-new-arrival-flash {
+        animation: techCardGreenFlash 5s ease-in-out forwards !important;
+    }
+
+    /* Hide top portal header while a patient docket is open */
+    body.mobile-workspace-active #header,
+    body.mobile-workspace-active .header {
+        display: none !important;
+    }
+    body.mobile-workspace-active #main {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    body.mobile-workspace-active .app-container {
+        height: 100dvh !important;
+        height: 100vh;
+    }
+
+    /* Sticky Lab-Day separator header inside Patient Queue */
+    .queue-day-separator {
+        position: sticky;
+        top: 0;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 14px;
+        background: #f1f5f9;
+        border-top: 1px solid #e2e8f0;
+        border-bottom: 1px solid #e2e8f0;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #475569;
+    }
+    .queue-day-count {
+        background: #e2e8f0;
+        color: #334155;
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 1px 8px;
+        border-radius: 999px;
+    }
+    [data-bs-theme="dark"] .queue-day-separator {
+        background: #1e293b;
+        border-color: #334155;
+        color: #cbd5e1;
+    }
+    [data-bs-theme="dark"] .queue-day-count {
+        background: #334155;
+        color: #f1f5f9;
+    }
+
+    /* In-chat image lightbox */
+    .tech-lightbox-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        background: rgba(15, 23, 42, 0.90);
+        backdrop-filter: blur(4px);
+        display: flex;
+        flex-direction: column;
+    }
+    .tech-lightbox-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 18px;
+        color: #f8fafc;
+        background: rgba(15, 23, 42, 0.65);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+        flex-shrink: 0;
+    }
+    .tech-lightbox-stage {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: auto;
+        padding: 16px;
+    }
+    .tech-lightbox-img {
+        max-width: 92vw;
+        max-height: 82vh;
+        object-fit: contain;
+        border-radius: 8px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+        cursor: zoom-in;
+        transition: transform 0.15s ease;
+    }
+    .tech-lightbox-img.is-zoomed {
+        max-width: none;
+        max-height: none;
+        cursor: zoom-out;
+    }
+
+    /* Docket header: crisp Age/Gender + prominent Test & Films */
+    .ws-age-gender {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #0f172a;
+        color: #ffffff;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 2px 9px;
+        border-radius: 6px;
+        letter-spacing: 0.1px;
+    }
+    .ws-test-badge {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        background: #eff6ff;
+        border: 1.5px solid #bfdbfe;
+        border-radius: 8px;
+        padding: 5px 11px;
+    }
+    .ws-test-name {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: #0f172a;
+        letter-spacing: -0.1px;
+    }
+    .ws-test-cat {
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #475569;
+    }
+    .ws-test-films {
+        display: inline-flex;
+        align-items: center;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-size: 0.74rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 6px;
+    }
+    [data-bs-theme="dark"] .ws-age-gender {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
+    [data-bs-theme="dark"] .ws-test-badge {
+        background: #1e293b;
+        border-color: #334155;
+    }
+    [data-bs-theme="dark"] .ws-test-name {
+        color: #f8fafc;
+    }
+    [data-bs-theme="dark"] .ws-test-cat {
+        color: #94a3b8;
+    }
+    [data-bs-theme="dark"] .ws-test-films {
+        background: #2563eb;
+    }
 </style>
 {% endblock %}
 
@@ -89,11 +276,6 @@
                         <i class="bi bi-search"></i>
                     </button>
                 </div>
-                <div v-if="isThreeDayLimited" class="text-muted mt-1" style="font-size:0.68rem;">
-                    <i class="bi bi-calendar3 me-1"></i>
-                    <span v-if="filters.search && filters.search.trim()">Searching all dates for "[[ filters.search.trim() ]]"</span>
-                    <span v-else>Showing last 3 days &bull; Search any Booking # to view older records</span>
-                </div>
             </div>
         </div>
         
@@ -108,62 +290,71 @@
                 </p>
             </div>
             <div v-else>
-                <div v-for="booking in filteredBookings" :key="booking.booking_id || booking.id" 
-                     class="worklist-item" 
-                     :class="{
-                         'active-row': selectedBooking && (selectedBooking.booking_id || selectedBooking.id) === (booking.booking_id || booking.id),
-                         'is-done-card': booking.tech_work_status === 'Attended',
-                         'drag-hover-card': dragHoverBookingId === String(booking.booking_id || booking.id)
-                     }"
-                     @click="selectBooking(booking)"
-                     @dragenter.prevent="handleCardDragEnter($event, booking)"
-                     @dragover.prevent="handleCardDragOver($event, booking)"
-                     @dragleave="handleCardDragLeave($event, booking)"
-                     @drop.prevent="handleCardFileDrop($event, booking)">
-                    
-                    <div class="wli-avatar" :style="{ backgroundColor: getAvatarColor(booking.patient_name) }">
-                        [[ getCleanInitials(booking.patient_name) ]]
+                <div v-for="group in groupedFilteredBookings" :key="group.key">
+                    <div class="queue-day-separator">
+                        <span>[[ group.label ]]</span>
+                        <span class="queue-day-count">[[ group.items.length ]]</span>
                     </div>
-                    
-                    <div class="wli-content">
-                        <div class="wli-name-row">
-                            <span class="wli-name">[[ booking.patient_name || 'Unregistered' ]]</span>
+                    <div v-for="booking in group.items" :key="booking.booking_id || booking.id" 
+                         class="worklist-item"
+                         :data-booking-id="String(booking.booking_id || booking.id)"
+                         :class="{
+                             'active-row': selectedBooking && (selectedBooking.booking_id || selectedBooking.id) === (booking.booking_id || booking.id),
+                             'is-done-card': booking.tech_work_status === 'Attended',
+                             'drag-hover-card': dragHoverBookingId === String(booking.booking_id || booking.id),
+                             'is-new-arrival-flash': flashingBookingIds.includes(String(booking.booking_id || booking.id))
+                         }"
+                         @click="selectBooking(booking)"
+                         @dragenter.prevent="handleCardDragEnter($event, booking)"
+                         @dragover.prevent="handleCardDragOver($event, booking)"
+                         @dragleave="handleCardDragLeave($event, booking)"
+                         @drop.prevent="handleCardFileDrop($event, booking)">
+                        
+                        <div class="wli-avatar" :style="{ backgroundColor: getAvatarColor(booking.patient_name) }">
+                            [[ getCleanInitials(booking.patient_name) ]]
                         </div>
                         
-                        <div class="wli-details-row">
-                            <span class="wli-booking-id">#[[ booking.display_booking_id || booking.booking_id || booking.id ]]</span>
-                            <span v-if="booking.is_transferred_in && !isTechnician" class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" style="font-size:0.62rem;">Transferred</span>
-                            &bull; <i class="bi bi-person wli-icon"></i>Booked by <strong>[[ booking.booked_by || 'Staff' ]]</strong>
-                        </div>
-                        <div class="wli-time mt-0">
-                            <i class="bi bi-clock"></i> [[ booking.booked_time || formatShortTime(booking.created_at) ]]
+                        <div class="wli-content">
+                            <div class="wli-name-row d-flex align-items-center gap-2">
+                                <span v-if="booking.queue_serial" class="wli-serial-badge" :title="'Daily Queue Serial #' + booking.queue_serial">#[[ booking.queue_serial ]]</span>
+                                <span class="wli-name">[[ booking.patient_name || 'Unregistered' ]]</span>
+                            </div>
+                            
+                            <div class="wli-details-row">
+                                <span class="wli-booking-id">#[[ booking.display_booking_id || booking.booking_id || booking.id ]]</span>
+                                <span v-if="booking.is_transferred_in && !isTechnician" class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" style="font-size:0.62rem;">Transferred</span>
+                                &bull; <i class="bi bi-person wli-icon"></i>Booked by <strong>[[ booking.booked_by || 'Staff' ]]</strong>
+                            </div>
+                            <div class="wli-time mt-0">
+                                <i class="bi bi-clock"></i> [[ booking.booked_time || formatShortTime(booking.created_at) ]]
+                            </div>
+                            
+                            <div class="wli-chips-row mt-1" v-if="booking.tests && booking.tests.length">
+                                <div class="wli-chip">
+                                    <i class="bi bi-file-medical wli-chip-icon"></i> <span class="wli-chip-text">[[ booking.tests[0].test_name ]]</span>
+                                </div>
+                                <div class="wli-chip wli-chip-more" v-if="booking.tests.length > 1">
+                                    +[[ booking.tests.length - 1 ]]
+                                </div>
+                            </div>
                         </div>
                         
-                        <div class="wli-chips-row mt-1" v-if="booking.tests && booking.tests.length">
-                            <div class="wli-chip">
-                                <i class="bi bi-file-medical wli-chip-icon"></i> <span class="wli-chip-text">[[ booking.tests[0].test_name ]]</span>
+                        <div class="wli-meta">
+                            <span v-if="booking.tech_work_status === 'Attended'" class="badge bg-success-subtle text-success border border-success-subtle mb-1" style="font-size:0.62rem;">
+                                <i class="bi bi-check2-circle me-1"></i>Attended
+                            </span>
+                            <span v-else class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle mb-1" style="font-size:0.62rem;">
+                                <i class="bi bi-hourglass-split me-1"></i>Waiting
+                            </span>
+                            <span v-if="booking.tech_work_status === 'Attended' && booking.tech_done_by_name"
+                                  class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle mb-1"
+                                  style="font-size:0.60rem;"
+                                  :title="'Attended by ' + booking.tech_done_by_name">
+                                <i class="bi bi-person-check-fill me-1"></i>[[ booking.tech_done_by_name ]]
+                            </span>
+                            <div class="wli-time" v-if="booking.tech_work_status === 'Attended' && booking.tech_done_at" title="Attended time">
+                                <i class="bi bi-check2"></i> [[ booking.tech_done_at ]]
                             </div>
-                            <div class="wli-chip wli-chip-more" v-if="booking.tests.length > 1">
-                                +[[ booking.tests.length - 1 ]]
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="wli-meta">
-                        <span v-if="booking.tech_work_status === 'Attended'" class="badge bg-success-subtle text-success border border-success-subtle mb-1" style="font-size:0.62rem;">
-                            <i class="bi bi-check2-circle me-1"></i>Attended
-                        </span>
-                        <span v-else class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle mb-1" style="font-size:0.62rem;">
-                            <i class="bi bi-hourglass-split me-1"></i>Waiting
-                        </span>
-                        <span v-if="booking.tech_work_status === 'Attended' && booking.tech_done_by_name"
-                              class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle mb-1"
-                              style="font-size:0.60rem;"
-                              :title="'Attended by ' + booking.tech_done_by_name">
-                            <i class="bi bi-person-check-fill me-1"></i>[[ booking.tech_done_by_name ]]
-                        </span>
-                        <div class="wli-time" v-if="booking.tech_work_status === 'Attended' && booking.tech_done_at" title="Attended time">
-                            <i class="bi bi-check2"></i> [[ booking.tech_done_at ]]
                         </div>
                     </div>
                 </div>
@@ -203,6 +394,7 @@
                     </button>
                     <div>
                         <h5 class="m-0 fw-bold text-dark patient-name-truncate d-flex align-items-center gap-2 flex-wrap" style="letter-spacing: -0.5px;">
+                            <span v-if="selectedBooking.queue_serial" class="wli-serial-badge me-1" :title="'Daily Queue Serial #' + selectedBooking.queue_serial">#[[ selectedBooking.queue_serial ]]</span>
                             <span>[[ selectedBooking.patient_name || 'Unregistered' ]]</span>
                             <span v-if="selectedBooking.tech_work_status === 'Attended'" class="badge bg-success" style="font-size:0.68rem;">
                                 <i class="bi bi-check-circle-fill me-1"></i>Attended[[ selectedBooking.tech_done_at ? ' · ' + selectedBooking.tech_done_at : '' ]]
@@ -214,17 +406,18 @@
                                 <i class="bi bi-hourglass-split me-1"></i>Waiting
                             </span>
                         </h5>
-                        <div class="small mt-1 fw-medium d-flex flex-wrap align-items-center gap-1" style="color: var(--text-muted);">
-                            <span style="color: var(--bs-primary);">B#[[ selectedBooking.display_booking_id || selectedBooking.booking_id || selectedBooking.id ]]</span>
+                        <div class="small mt-1 fw-medium d-flex flex-wrap align-items-center gap-2" style="color: var(--text-muted);">
+                            <span class="ws-age-gender">[[ selectedBooking.age ]] [[ selectedBooking.age_unit || 'Years' ]] &bull; [[ selectedBooking.gender ]]</span>
+                            <span class="fw-bold" style="color: var(--bs-primary);">B#[[ selectedBooking.display_booking_id || selectedBooking.booking_id || selectedBooking.id ]]</span>
                             <span v-if="selectedBooking.is_transferred_in && !isTechnician" class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.66rem;">Transferred In</span>
                             <span>&bull; MR: [[ selectedBooking.mr_no || 'N/A' ]]</span>
-                            <span>&bull; [[ selectedBooking.age ]] [[ selectedBooking.age_unit || 'Years' ]] | [[ selectedBooking.gender ]]</span>
                             <span v-if="selectedBooking.contact_no" class="text-dark fw-semibold">&bull; <i class="bi bi-telephone-fill text-success me-1"></i>[[ selectedBooking.contact_no ]]</span>
                         </div>
-                        <div class="ws-tests mt-1">
-                            <span v-for="t in selectedBooking.tests || []" :key="t.test_id" class="test-chip" :title="t.category + (t.films ? ' \u2022 ' + t.films + ' film(s)' : '')">
-                                <span class="test-chip-name">[[ t.test_name ]]</span>
-                                <span class="test-chip-meta">[[ t.category ]][[ t.films ? ' \u00b7 ' + t.films + 'f' : '' ]]</span>
+                        <div class="ws-tests mt-2 d-flex flex-wrap gap-2">
+                            <span v-for="t in selectedBooking.tests || []" :key="t.test_id" class="ws-test-badge" :title="t.category + (t.films ? ' \u2022 ' + t.films + ' film(s)' : '')">
+                                <span class="ws-test-name">[[ t.test_name ]]</span>
+                                <span class="ws-test-cat">[[ t.category ]]</span>
+                                <span v-if="t.films" class="ws-test-films"><i class="bi bi-film me-1"></i>[[ t.films ]] [[ t.films == 1 ? 'Film' : 'Films' ]]</span>
                             </span>
                         </div>
                     </div>
@@ -250,6 +443,13 @@
                         <i v-else class="bi bi-arrow-counterclockwise me-1"></i><span class="d-none d-sm-inline">To Waiting</span>
                     </button>
                     <button class="btn btn-action text-dark shadow-sm" @click="openFilmsModal" title="Edit Films"><i class="bi bi-plus-square"></i></button>
+                    <button type="button"
+                            class="btn btn-sm btn-light border text-secondary d-none d-md-inline-flex align-items-center justify-content-center"
+                            @click="closeMobileWorkspace"
+                            title="Close docket"
+                            style="width: 32px; height: 32px;">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
                 </div>
             </div>
 
@@ -274,13 +474,22 @@
                                 </div>
                                 <div v-if="msg.message" class="comment-text" :class="{'opacity-50': msg.pending}" v-html="msg.safeText"></div>
                                 <div v-if="msg.media && msg.media.length > 0" class="media-grid">
-                                    <a v-for="attachment in msg.media" :key="attachment.url || attachment.file_url" :href="attachment.url || attachment.file_url" target="_blank" class="media-tile" :class="{'doc-tile': !isImage(attachment)}">
-                                        <img v-if="isImage(attachment)" :src="attachment.url || attachment.file_url">
-                                        <template v-else>
+                                    <template v-for="attachment in msg.media" :key="attachment.url || attachment.file_url">
+                                        <button v-if="isImage(attachment)"
+                                                type="button"
+                                                class="media-tile border-0 p-0"
+                                                @click="openImagePreview(attachment)"
+                                                title="Click to preview photo">
+                                            <img :src="attachment.url || attachment.file_url" :alt="getPatientDownloadName(attachment)">
+                                        </button>
+                                        <a v-else
+                                           :href="getDownloadUrl(attachment, false)"
+                                           class="media-tile doc-tile"
+                                           :title="'Download ' + (attachment.name || attachment.file_name || 'file')">
                                             <i class="bi bi-file-earmark-text"></i>
                                             <span>[[ getExt(attachment) ]]</span>
-                                        </template>
-                                    </a>
+                                        </a>
+                                    </template>
                                 </div>
                             </div>
                         </div>
@@ -529,6 +738,34 @@
             </div>
         </div>
     </div>
+    <!-- In-Chat Image Lightbox -->
+    <div v-if="previewMedia" class="tech-lightbox-overlay" @click.self="closeImagePreview">
+        <div class="tech-lightbox-bar">
+            <div class="d-flex flex-column text-truncate">
+                <span class="fw-bold text-truncate">[[ selectedBooking ? selectedBooking.patient_name : 'Patient Photo' ]] &bull; B#[[ selectedBooking ? (selectedBooking.display_booking_id || selectedBooking.booking_id) : '' ]]</span>
+                <span class="small text-white-50 font-monospace text-truncate">[[ previewMedia.downloadName ]]</span>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <button type="button" class="btn btn-sm btn-outline-light" @click="previewZoomed = !previewZoomed">
+                    <i class="bi" :class="previewZoomed ? 'bi-zoom-out' : 'bi-zoom-in'"></i>
+                    <span class="d-none d-sm-inline ms-1">[[ previewZoomed ? 'Fit' : 'Zoom' ]]</span>
+                </button>
+                <a :href="previewMedia.downloadUrl" class="btn btn-sm btn-success fw-semibold">
+                    <i class="bi bi-download me-1"></i>Download
+                </a>
+                <button type="button" class="btn btn-sm btn-light" @click="closeImagePreview" title="Close">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+        </div>
+        <div class="tech-lightbox-stage" @click.self="closeImagePreview">
+            <img :src="previewMedia.url"
+                 :alt="previewMedia.downloadName"
+                 class="tech-lightbox-img"
+                 :class="{ 'is-zoomed': previewZoomed }"
+                 @click="previewZoomed = !previewZoomed">
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -547,5 +784,5 @@
     const UPLOAD_API_COMPLETE = "{{ url_for('uploads.complete_upload') }}";
 </script>
 
-<script src="{{ url_for('booking.static', filename='js/technician_drive.js') }}?v=7.0"></script>
+<script src="{{ url_for('booking.static', filename='js/technician_drive.js') }}?v=8.8"></script>
 {% endblock %}

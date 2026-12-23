@@ -28,12 +28,57 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body { 
-    width: {{ s_w }}in; 
-    height: {{ s_h }}in; 
+    width: 100%;
+    min-height: 100vh;
     background: #d9dee5;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 10px;
+}
+.no-print-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+}
+.size-preview-pill {
+    background: #1e293b;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+}
+.btn-print-sticker {
+    background: var(--navy);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 26px;
+    font-size: 14.5px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(15, 29, 74, 0.25);
+}
+.btn-print-sticker:hover {
+    background: var(--navy-2);
+}
+.editable-red-box {
+    border: 1.5px dashed #dc2626;
+    background: #fef2f2;
+    border-radius: 4px;
+    padding: 1px 7px;
+    min-width: 78px;
+    display: inline-block;
+}
+.editable-red-box:focus {
+    outline: none;
+    border-style: solid;
+    background: #fff;
 }
 
 body {
@@ -62,44 +107,47 @@ body {
 .sticker-top {
     background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
     color: #fff;
-    padding: 8px 14px;
+    padding: 6px 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
     flex-shrink: 0;
     position: relative;
 }
 .sticker-top .brand {
-    font-size: 18px;
+    flex: 1;
+    min-width: 0;
+    font-size: 15.5px;
     font-weight: 900;
-    letter-spacing: 1px;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
-    line-height: 1;
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    text-align: center;
+    line-height: 1.1;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .sticker-top .brand small {
     display: block;
-    font-size: 8px;
-    letter-spacing: 3px;
-    color: rgba(255,255,255,.8);
+    font-size: 7.5px;
+    letter-spacing: 2.5px;
+    color: rgba(255,255,255,.82);
     font-weight: 800;
-    margin-top: 3px;
+    margin-top: 2px;
 }
 .sticker-top .badge {
     background: linear-gradient(135deg, #b8860b 0%, #78350f 100%);
     border: 1px solid rgba(255,255,255,.6);
-    padding: 4px 10px;
+    padding: 4px 9px;
     border-radius: 4px;
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 900;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
     text-transform: uppercase;
     text-align: center;
-    line-height: 1;
-    margin-left: auto;
+    line-height: 1.05;
+    flex-shrink: 0;
     z-index: 1;
 }
 .sticker-top .badge small {
@@ -138,45 +186,47 @@ body {
 /* MAIN BODY */
 .sticker-body {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 8px 14px;
+    padding: 5px 12px;
     overflow: hidden;
-    gap: 8px;
+    gap: 5px;
 }
 
 /* DAY ACTIVITY */
 .summary-section {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
+    flex-shrink: 0;
 }
 .summary-title {
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 900;
     text-transform: uppercase;
     color: var(--navy);
     letter-spacing: 0.5px;
     border-bottom: 1.5px solid var(--navy);
-    padding-bottom: 3px;
-    margin-bottom: 2px;
+    padding-bottom: 2px;
+    margin-bottom: 1px;
 }
 .summary-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 4px 24px;
+    gap: 2px 20px;
 }
 .summary-item {
     display: flex;
     justify-content: space-between;
-    font-size: 13px; 
+    font-size: 12px; 
     font-weight: 700;
 }
 .summary-item .lbl { color: var(--ink); }
 .summary-item .val { 
     font-family: 'JetBrains Mono', monospace; 
     font-weight: 900; 
-    font-size: 15px; 
+    font-size: 13.5px; 
     color: var(--navy); 
 }
 
@@ -185,11 +235,12 @@ body {
     background: #fbfcfe;
     border: 1.5px solid var(--rule-2);
     border-radius: 4px;
-    padding: 7px 14px;
+    padding: 5px 12px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     flex: 1;
+    min-height: 0;
     justify-content: center;
 }
 
@@ -197,66 +248,78 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    line-height: 1.15;
 }
-.fin-row .k { font-size: 11.5px; font-weight: 700; color: var(--ink2); }
+.fin-row .k { font-size: 11px; font-weight: 700; color: var(--ink2); }
 .fin-row .v { 
     font-family: 'JetBrains Mono', monospace; 
-    font-size: 14px; 
+    font-size: 13px; 
     font-weight: 900; 
     color: var(--ink); 
 }
 .fin-row.online .v { color: #0369a1; }
+.fin-row.held .v { color: #b45309; }
 .fin-row.expense .v { color: var(--red); }
+.fin-memo {
+    font-size: 9px;
+    color: #475569;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 2px;
+    margin-top: 1px;
+}
 
 .fin-row.total {
     border-top: 2px dashed var(--navy);
-    padding-top: 6px;
+    padding-top: 4px;
     margin-top: 2px;
 }
-.fin-row.total .k { color: var(--navy); font-size: 14px; font-weight: 900; }
-.fin-row.total .v { color: var(--navy); font-size: 21px; font-weight: 900; }
+.fin-row.total .k { color: var(--navy); font-size: 13px; font-weight: 900; }
+.fin-row.total .v { color: var(--navy); font-size: 18px; font-weight: 900; }
 
 /* BOTTOM PANE */
 .bottom-pane {
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    border-top: 2.5px solid var(--navy);
+    border-top: 2px solid var(--navy);
 }
 
 .names-row {
     display: flex;
     justify-content: space-between;
-    padding: 8px 14px;
+    padding: 5px 12px;
     background: var(--navy-soft);
     border-bottom: 1px dashed var(--rule-2);
 }
 .name-box {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: 5px;
 }
 .name-box .role {
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 900;
     text-transform: uppercase;
     color: var(--ink2);
 }
 .name-box .name {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 13px; 
+    font-size: 12px; 
     font-weight: 900;
     color: var(--navy);
 }
 
 .sig-row {
     display: flex;
-    height: 0.8in;
+    height: 0.80in;
 }
 .sig-area {
     flex: 1;
     display: flex;
-    padding: 6px 14px;
+    padding: 6px 12px 5px;
     gap: 16px;
 }
 .sig-box {
@@ -265,37 +328,39 @@ body {
     flex-direction: column;
     justify-content: flex-end;
 }
-.sig-box .lbl {
-    font-size: 10px;
-    font-weight: 900;
-    text-transform: uppercase;
-    color: var(--ink2);
-    margin-bottom: 14px;
-}
 .sig-box .line {
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 1.8px solid var(--ink);
     height: 1px;
+    margin-bottom: 4px;
+}
+.sig-box .lbl {
+    font-size: 8.5px;
+    font-weight: 800;
+    color: var(--ink2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .bag-area {
-    width: 30%;
+    width: 28%;
     background: #fff;
     border-left: 1.5px solid var(--navy);
-    padding: 6px 14px;
+    padding: 6px 12px 5px;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
 }
+.bag-area .line {
+    border-bottom: 1.8px solid var(--navy);
+    height: 14px;
+    outline: none;
+    margin-bottom: 4px;
+}
 .bag-area .k {
-    font-size: 10px;
+    font-size: 8.5px;
     font-weight: 900;
     text-transform: uppercase;
     color: var(--navy);
-    margin-bottom: 2px;
-}
-.bag-area .line {
-    border-bottom: 2px solid var(--navy);
-    height: 14px;
-    outline: none;
 }
 
 [contenteditable="true"] {
@@ -304,24 +369,67 @@ body {
 }
 
 /* SIZE-SPECIFIC ADAPTIVE SCALING */
-.sticker.size-4x4 { font-size: 90%; }
-.sticker.size-4x4 .sticker-top { padding: 6px 10px; }
-.sticker.size-4x4 .sticker-top .brand { font-size: 15px; }
+.sticker.size-4x4 .sticker-top { padding: 5px 8px; }
+.sticker.size-4x4 .sticker-top .brand { font-size: 13px; letter-spacing: 0.3px; }
+.sticker.size-4x4 .sticker-top .brand small { font-size: 6.5px; letter-spacing: 1.8px; }
+.sticker.size-4x4 .sticker-top .badge { font-size: 8px; padding: 3px 6px; }
+.sticker.size-4x4 .sticker-strip { padding: 4px 10px; }
+.sticker.size-4x4 .sticker-strip .day { font-size: 15px; }
+.sticker.size-4x4 .sticker-strip .date { font-size: 13.5px; }
+.sticker.size-4x4 .sticker-body { padding: 4px 10px; gap: 3px; }
+.sticker.size-4x4 .summary-grid { gap: 2px 12px; }
+.sticker.size-4x4 .summary-item { font-size: 11px; }
+.sticker.size-4x4 .summary-item .val { font-size: 12.5px; }
+.sticker.size-4x4 .fin-block { padding: 4px 9px; gap: 1.5px; }
+.sticker.size-4x4 .fin-row .k { font-size: 9.5px; }
+.sticker.size-4x4 .fin-row .v { font-size: 11.5px; }
+.sticker.size-4x4 .fin-row.total .k { font-size: 11px; }
+.sticker.size-4x4 .fin-row.total .v { font-size: 15px; }
+.sticker.size-4x4 .fin-memo { font-size: 7.8px; }
+.sticker.size-4x4 .names-row { padding: 4px 10px; }
+.sticker.size-4x4 .name-box .role { font-size: 8px; }
+.sticker.size-4x4 .name-box .name { font-size: 10.5px; }
+.sticker.size-4x4 .sig-row { height: 0.72in; }
+.sticker.size-4x4 .sig-area { padding: 4px 8px; gap: 8px; }
+.sticker.size-4x4 .sig-box .lbl { font-size: 7.2px; }
 .sticker.size-4x4 .bag-area { padding: 4px 8px; }
+.sticker.size-4x4 .bag-area .k { font-size: 7.5px; }
 
-.sticker.size-4x6 { font-size: 12.5px; }
-.sticker.size-4x6 .sticker-top { padding: 10px 18px; }
-.sticker.size-4x6 .sticker-top .brand { font-size: 21px; }
-.sticker.size-4x6 .sticker-top .brand small { font-size: 9.5px; }
-.sticker.size-4x6 .sticker-top .badge { font-size: 11.5px; padding: 5px 12px; }
-.sticker.size-4x6 .date-strip { font-size: 13px; padding: 5px 16px; }
-.sticker.size-4x6 .bag-area .k { font-size: 11.5px; }
+.sticker.size-4x6 .sticker-top { padding: 6px 16px; }
+.sticker.size-4x6 .sticker-top .brand { font-size: 18px; letter-spacing: 0.6px; }
+.sticker.size-4x6 .sticker-top .brand small { font-size: 8.5px; }
+.sticker.size-4x6 .sticker-top .badge { font-size: 10.5px; padding: 4px 11px; }
+.sticker.size-4x6 .sticker-strip { padding: 4px 16px; }
+.sticker.size-4x6 .sticker-strip .day { font-size: 19px; }
+.sticker.size-4x6 .sticker-strip .date { font-size: 17.5px; }
+.sticker.size-4x6 .sticker-body { padding: 4px 16px; gap: 3px; }
+.sticker.size-4x6 .summary-title { font-size: 10px; }
+.sticker.size-4x6 .summary-grid { gap: 2px 34px; }
+.sticker.size-4x6 .summary-item { font-size: 13px; }
+.sticker.size-4x6 .summary-item .val { font-size: 15px; }
+.sticker.size-4x6 .fin-block { padding: 4px 14px; gap: 1.5px; }
+.sticker.size-4x6 .fin-row .k { font-size: 11.5px; }
+.sticker.size-4x6 .fin-row .v { font-size: 13.5px; }
+.sticker.size-4x6 .fin-row.total .k { font-size: 14px; }
+.sticker.size-4x6 .fin-row.total .v { font-size: 19px; }
+.sticker.size-4x6 .fin-memo { font-size: 9px; }
+.sticker.size-4x6 .names-row { padding: 4px 16px; }
+.sticker.size-4x6 .name-box .role { font-size: 10px; }
+.sticker.size-4x6 .name-box .name { font-size: 13px; }
+.sticker.size-4x6 .sig-row { height: 0.80in; }
+.sticker.size-4x6 .sig-area { padding: 6px 16px 5px; gap: 20px; }
+.sticker.size-4x6 .sig-box .lbl { font-size: 9px; }
+.sticker.size-4x6 .bag-area { padding: 6px 14px 5px; }
+.sticker.size-4x6 .bag-area .k { font-size: 9px; }
 
 /* PRINT SETTINGS */
 @media print {
+    .no-print, .no-print-bar { display: none !important; }
+    .editable-red-box { border: none !important; background: transparent !important; padding: 0 !important; min-width: 0 !important; }
     html, body {
         width: {{ s_w }}in;
         height: {{ s_h }}in;
+        min-height: 0 !important;
         background: #fff !important;
         margin: 0;
         padding: 0;
@@ -344,7 +452,6 @@ body {
 
     <!-- HEADER -->
     <div class="sticker-top">
-        <div style="width: 60px;"></div>
         <div class="brand">
             {{ d.meta.branch_name }}
             <small>Cash Envelope</small>
@@ -374,24 +481,34 @@ body {
             </div>
         </div>
 
-        <!-- Financial Block -->
+        <!-- Financial Block (Physical Cash in Envelope Math) -->
+        {% set held_cash = d.summary.transferred_held_cash or 0 %}
+        {% set branch_cash = (d.summary.cash_income or 0) - held_cash %}
+        {% set cash_exp = d.expenses.cash_amount if (d.expenses and d.expenses.cash_amount is not none) else (d.summary.total_expense or 0) %}
+        {% set online_transferred = (d.summary.online_income or 0) + (d.summary.card_income or 0) + (d.summary.other_income or 0) %}
         <div class="fin-block">
             <div class="fin-row">
-                <span class="k">Total Income</span>
-                <span class="v">Rs. {{ num(d.summary.total_income) }}</span>
+                <span class="k">Branch Cash Collected</span>
+                <span class="v">Rs. {{ num(branch_cash) }}</span>
             </div>
-            {% set online_transferred = (d.summary.online_income or 0) + (d.summary.card_income or 0) + (d.summary.other_income or 0) %}
-            <div class="fin-row online">
-                <span class="k">Online Transferred</span>
-                <span class="v">Rs. {{ num(online_transferred) }}</span>
+            <div class="fin-row held">
+                <span class="k">(+) Transfer Held Cash</span>
+                <span class="v">Rs. {{ num(held_cash) }}</span>
             </div>
             <div class="fin-row expense">
-                <span class="k">(−) Expenses</span>
-                <span class="v">Rs. {{ num(d.summary.total_expense) }}</span>
+                <span class="k">(−) Cash Expenses</span>
+                <span class="v">Rs. {{ num(cash_exp) }}</span>
             </div>
             <div class="fin-row total">
-                <span class="k">(=) Cash Handover</span>
+                <span class="k">(=) Cash in Envelope</span>
                 <span class="v">Rs. {{ num(d.summary.total_handover) }}</span>
+            </div>
+            <div class="fin-memo" style="align-items:flex-start;">
+                <span>Online / Card: Rs. {{ num(online_transferred) }}</span>
+                <span style="text-align:right;line-height:1.25;">
+                    <span style="display:block;color:#b91c1c;">Dues Created Today: Rs. {{ num(d.summary.dues_created_today or 0) }}</span>
+                    <span style="display:block;color:#15803d;">Prior-Day Due Clearance: Rs. {{ num(d.summary.prior_day_due_clearance or 0) }}</span>
+                </span>
             </div>
         </div>
 
@@ -406,29 +523,49 @@ body {
             </div>
             <div class="name-box">
                 <span class="role">Received By:</span>
-                <span class="name" contenteditable="true">{{ d.meta.supervisor_name }}</span>
+                <span class="name editable-red-box" id="stickerReceivedBy" contenteditable="true" title="Click to edit receiver name">{{ d.meta.supervisor_name }}</span>
             </div>
         </div>
 
         <div class="sig-row">
             <div class="sig-area">
                 <div class="sig-box">
-                    <div class="lbl">Signature — Closed By</div>
                     <div class="line"></div>
+                    <div class="lbl">Closed By &mdash; {{ d.meta.printed_by }}</div>
                 </div>
                 <div class="sig-box">
-                    <div class="lbl">Signature — Received By</div>
                     <div class="line"></div>
+                    <div class="lbl">Received By &mdash; <span id="sigReceivedByName">{{ d.meta.supervisor_name }}</span></div>
                 </div>
             </div>
             <div class="bag-area">
-                <div class="k">Sealed Bag No.</div>
                 <div class="line" contenteditable="true"></div>
+                <div class="k">Sealed Bag No.</div>
             </div>
         </div>
     </div>
 
 </div>
+
+<div class="no-print-bar no-print">
+    <span class="size-preview-pill">Sticker Size: {{ s_h|int }}&quot; H &times; {{ s_w|int }}&quot; W ({{ s_code|upper }})</span>
+    <button type="button" class="btn-print-sticker" onclick="window.print()">&#128424; Print Sticker</button>
+</div>
+
+<script>
+(function () {
+    const recEl = document.getElementById('stickerReceivedBy');
+    const sigEl = document.getElementById('sigReceivedByName');
+    if (recEl && sigEl) {
+        const syncName = () => {
+            const val = (recEl.textContent || '').trim();
+            sigEl.textContent = val || 'Supervisor';
+        };
+        recEl.addEventListener('input', syncName);
+        recEl.addEventListener('blur', syncName);
+    }
+})();
+</script>
 
 </body>
 </html>

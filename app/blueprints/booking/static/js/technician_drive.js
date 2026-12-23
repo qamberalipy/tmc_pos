@@ -24,6 +24,10 @@ const app = createApp({
             loadingWorklist: false,
             updatingStatus: false,
             refreshTimer: null,
+            initialWorklistLoaded: false,
+            knownBookingIds: new Set(),
+            flashingBookingIds: [],
+            flashTimers: {},
             filters: {
                 from: fmtLocalYmd(startDate),
                 to: fmtLocalYmd(nowLocal),
@@ -59,6 +63,10 @@ const app = createApp({
             // Direct Phone Camera Inventory QR Scanner
             qrModalOpen: false,
             qrCameraRunning: false,
+
+            // In-chat image lightbox
+            previewMedia: null,
+            previewZoomed: false,
             qrScannerInst: null,
             qrLoadingLookup: false,
             qrSubmitting: false,
@@ -72,13 +80,72 @@ const app = createApp({
     },
     computed: {
         waitingBookings() {
-            return (this.bookings || []).filter(b => (b.tech_work_status || 'Waiting') !== 'Attended');
+            // Strict FIFO calling queue: oldest patient first (#1, #2, #3...) so newest booking lands last
+            return (this.bookings || [])
+                .filter(b => (b.tech_work_status || 'Waiting') !== 'Attended')
+                .slice()
+                .sort((a, b) => {
+                    const ta = a.created_at ? Date.parse(a.created_at) : 0;
+                    const tb = b.created_at ? Date.parse(b.created_at) : 0;
+                    if (ta !== tb) return ta - tb;
+                    return (Number(a.booking_id || a.id) || 0) - (Number(b.booking_id || b.id) || 0);
+                });
         },
         attendedBookings() {
             return (this.bookings || []).filter(b => (b.tech_work_status || 'Waiting') === 'Attended');
         },
         filteredBookings() {
             return this.activeTab === 'Attended' ? this.attendedBookings : this.waitingBookings;
+        },
+        groupedFilteredBookings() {
+            const list = this.filteredBookings || [];
+            if (!list.length) return [];
+
+            const fmtYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const now = new Date();
+            const todayLd = new Date(now);
+            if (now.getHours() < 8) todayLd.setDate(todayLd.getDate() - 1);
+            const yestLd = new Date(todayLd);
+            yestLd.setDate(todayLd.getDate() - 1);
+            const todayKey = fmtYmd(todayLd);
+            const yestKey = fmtYmd(yestLd);
+
+            const formatDayLabel = (key) => {
+                if (!key || key === 'unknown') return 'Other';
+                const parts = key.split('-').map(Number);
+                if (parts.length !== 3 || parts.some(isNaN)) return key;
+                const d = new Date(parts[0], parts[1] - 1, parts[2]);
+                const niceDate = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                if (key === todayKey) return `Today — ${niceDate}`;
+                if (key === yestKey) return `Yesterday — ${niceDate}`;
+                return niceDate;
+            };
+
+            const groups = [];
+            const groupMap = {};
+            list.forEach(b => {
+                let key = b.lab_date;
+                if (!key && b.created_at) {
+                    const dt = new Date(b.created_at);
+                    if (!isNaN(dt.getTime())) {
+                        const ld = new Date(dt);
+                        if (dt.getHours() < 8) ld.setDate(ld.getDate() - 1);
+                        key = fmtYmd(ld);
+                    }
+                }
+                key = key || 'unknown';
+                if (!groupMap[key]) {
+                    groupMap[key] = { key, label: formatDayLabel(key), items: [] };
+                    groups.push(groupMap[key]);
+                }
+                groupMap[key].items.push(b);
+            });
+            groups.sort((a, b) => {
+                if (a.key === 'unknown') return 1;
+                if (b.key === 'unknown') return -1;
+                return b.key.localeCompare(a.key);
+            });
+            return groups;
         },
         groupedMessages() {
             if (!this.messages || this.messages.length === 0) return [];
@@ -150,6 +217,49 @@ const app = createApp({
                         ...b,
                         tech_work_status: ((b.tech_work_status === 'Done' || b.tech_work_status === 'Attended') ? 'Attended' : 'Waiting')
                     }));
+
+                    // Detect newly arrived Waiting patients (persisted across tab refreshes in sessionStorage)
+                    if (!this.initialWorklistLoaded) {
+                        let storedIds = null;
+                        try {
+                            const raw = sessionStorage.getItem('tmc_tech_known_ids');
+                            if (raw) {
+                                const parsed = JSON.parse(raw);
+                                if (Array.isArray(parsed)) storedIds = new Set(parsed.map(String));
+                            }
+                        } catch (_) {}
+
+                        if (storedIds && !searchClean) {
+                            this.knownBookingIds = storedIds;
+                            const newWaiting = list.filter(b =>
+                                b.tech_work_status !== 'Attended'
+                                && !this.knownBookingIds.has(String(b.booking_id || b.id))
+                            );
+                            list.forEach(b => this.knownBookingIds.add(String(b.booking_id || b.id)));
+                            if (newWaiting.length > 0) {
+                                this.triggerNewPatientAlert(newWaiting);
+                            }
+                        } else {
+                            list.forEach(b => this.knownBookingIds.add(String(b.booking_id || b.id)));
+                        }
+                        this.initialWorklistLoaded = true;
+                    } else if (!searchClean) {
+                        const newWaiting = list.filter(b =>
+                            b.tech_work_status !== 'Attended'
+                            && !this.knownBookingIds.has(String(b.booking_id || b.id))
+                        );
+                        list.forEach(b => this.knownBookingIds.add(String(b.booking_id || b.id)));
+                        if (newWaiting.length > 0) {
+                            this.triggerNewPatientAlert(newWaiting);
+                        }
+                    } else {
+                        list.forEach(b => this.knownBookingIds.add(String(b.booking_id || b.id)));
+                    }
+
+                    try {
+                        sessionStorage.setItem('tmc_tech_known_ids', JSON.stringify(Array.from(this.knownBookingIds).slice(-300)));
+                    } catch (_) {}
+
                     this.bookings = list;
 
                     // If actively searching and current tab has 0 matches while the other tab has matches, auto-switch tab so user immediately sees the searched patient
@@ -248,6 +358,7 @@ const app = createApp({
             }
         },
         closeMobileWorkspace() {
+            this.selectedBooking = null;
             document.body.classList.remove('mobile-workspace-active');
         },
         fetchChat() {
@@ -403,6 +514,52 @@ const app = createApp({
             const name = attachment.name || attachment.file_name || '';
             const parts = name.split('.');
             return parts.length > 1 ? parts.pop().substring(0,3).toUpperCase() : 'DOC';
+        },
+        getFileExtension(attachment) {
+            const rawName = (attachment && (attachment.file_name || attachment.name || attachment.url || attachment.file_url)) || '';
+            const cleanPath = rawName.split('?')[0].split('#')[0];
+            const dotIdx = cleanPath.lastIndexOf('.');
+            if (dotIdx !== -1 && dotIdx < cleanPath.length - 1) {
+                const ext = cleanPath.slice(dotIdx + 1).replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                if (ext && ext.length <= 6) return ext;
+            }
+            const mime = ((attachment && (attachment.file_mime_type || attachment.type)) || '').toLowerCase();
+            if (mime.includes('png')) return 'png';
+            if (mime.includes('webp')) return 'webp';
+            if (mime.includes('gif')) return 'gif';
+            if (mime.includes('pdf')) return 'pdf';
+            if (mime.includes('zip')) return 'zip';
+            return this.isImage(attachment || {}) ? 'jpg' : 'bin';
+        },
+        getPatientDownloadName(attachment) {
+            const pNameRaw = (this.selectedBooking && this.selectedBooking.patient_name) ? this.selectedBooking.patient_name : 'Patient';
+            const pName = String(pNameRaw).trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Patient';
+            const bid = this.selectedBooking ? (this.selectedBooking.display_booking_id || this.selectedBooking.booking_id || this.selectedBooking.id || '') : '';
+            const ext = this.getFileExtension(attachment);
+            return bid ? `${pName}_B${bid}.${ext}` : `${pName}.${ext}`;
+        },
+        getDownloadUrl(attachment, usePatientName = false) {
+            const rawUrl = (attachment && (attachment.url || attachment.file_url)) || '';
+            if (!rawUrl) return '#';
+            const origName = (attachment && (attachment.file_name || attachment.name)) || '';
+            const fname = (usePatientName || this.isImage(attachment || {}))
+                ? this.getPatientDownloadName(attachment)
+                : (origName || this.getPatientDownloadName(attachment));
+            return `${APP_BASE_URL}/uploads/api/file/download?url=${encodeURIComponent(rawUrl)}&filename=${encodeURIComponent(fname)}`;
+        },
+        openImagePreview(attachment) {
+            const rawUrl = (attachment && (attachment.url || attachment.file_url)) || '';
+            if (!rawUrl) return;
+            this.previewZoomed = false;
+            this.previewMedia = {
+                url: rawUrl,
+                downloadName: this.getPatientDownloadName(attachment),
+                downloadUrl: this.getDownloadUrl(attachment, true)
+            };
+        },
+        closeImagePreview() {
+            this.previewMedia = null;
+            this.previewZoomed = false;
         },
         truncate(str, len) {
             if (!str) return '';
@@ -829,6 +986,59 @@ const app = createApp({
             this.qrModalOpen = false;
         },
 
+        playNewPatientChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+                const notes = [880, 1174.66]; // A5 -> D6 crisp 2-tone chime
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+                    gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.14 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.28);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.14);
+                    osc.stop(now + idx * 0.14 + 0.3);
+                });
+                setTimeout(() => { try { ctx.close(); } catch (_) {} }, 700);
+            } catch (_) {
+                // Ignore if browser autoplay policy blocks sound before first user click
+            }
+        },
+        triggerNewPatientAlert(newArrivals) {
+            if (!newArrivals || !newArrivals.length) return;
+            this.playNewPatientChime();
+
+            const arrivedIds = newArrivals.map(b => String(b.booking_id || b.id));
+            arrivedIds.forEach(bid => {
+                if (this.flashTimers[bid]) {
+                    clearTimeout(this.flashTimers[bid]);
+                }
+                if (!this.flashingBookingIds.includes(bid)) {
+                    this.flashingBookingIds.push(bid);
+                }
+                this.flashTimers[bid] = setTimeout(() => {
+                    this.flashingBookingIds = this.flashingBookingIds.filter(id => id !== bid);
+                    delete this.flashTimers[bid];
+                }, 5000);
+            });
+
+            if (this.activeTab === 'Waiting' && arrivedIds.length > 0) {
+                this.$nextTick(() => {
+                    const cardEl = document.querySelector(`.worklist-item[data-booking-id="${arrivedIds[0]}"]`);
+                    if (cardEl && typeof cardEl.scrollIntoView === 'function') {
+                        cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                });
+            }
+        },
+
         // --- Toasts ---
         showToast(type, message) {
             if (typeof showToastMessage === 'function') {
@@ -845,10 +1055,27 @@ const app = createApp({
             if (document.visibilityState === 'visible') {
                 this.fetchWorklist(true);
             }
-        }, 15000);
+        }, 10000);
+        this._escLightboxHandler = (e) => {
+            if (e.key === 'Escape' && this.previewMedia) {
+                this.closeImagePreview();
+            }
+        };
+        this._visibilityHandler = () => {
+            if (document.visibilityState === 'visible') {
+                this.fetchWorklist(true);
+            }
+        };
+        document.addEventListener('visibilitychange', this._visibilityHandler);
+        document.addEventListener('keydown', this._escLightboxHandler);
     },
     beforeUnmount() {
+        document.body.classList.remove('mobile-workspace-active');
         if (this.refreshTimer) clearInterval(this.refreshTimer);
+        Object.values(this.flashTimers || {}).forEach(t => clearTimeout(t));
+        this.flashTimers = {};
+        if (this._visibilityHandler) document.removeEventListener('visibilitychange', this._visibilityHandler);
+        if (this._escLightboxHandler) document.removeEventListener('keydown', this._escLightboxHandler);
         this.stopQrCamera();
     }
 });
