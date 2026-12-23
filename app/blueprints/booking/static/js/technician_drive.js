@@ -28,6 +28,8 @@ const app = createApp({
             knownBookingIds: new Set(),
             flashingBookingIds: [],
             flashTimers: {},
+            docketArrivalNotice: null,
+            docketArrivalTimer: null,
             filters: {
                 from: fmtLocalYmd(startDate),
                 to: fmtLocalYmd(nowLocal),
@@ -359,6 +361,11 @@ const app = createApp({
         },
         closeMobileWorkspace() {
             this.selectedBooking = null;
+            this.drawerOpen = false;
+            if (this.uppyInstance) {
+                try { this.uppyInstance.close(); } catch (_) {}
+                this.uppyInstance = null;
+            }
             document.body.classList.remove('mobile-workspace-active');
         },
         fetchChat() {
@@ -692,9 +699,30 @@ const app = createApp({
         },
         toggleAttachmentDrawer() {
             this.drawerOpen = !this.drawerOpen;
-            if (this.drawerOpen && !this.uppyInstance) {
-                this.initUppy();
+            if (this.drawerOpen) {
+                this.$nextTick(() => {
+                    this.initUppy();
+                });
             }
+        },
+        triggerQuickCamera() {
+            if (this.$refs.quickCameraInput) {
+                this.$refs.quickCameraInput.value = '';
+                this.$refs.quickCameraInput.click();
+            }
+        },
+        triggerQuickFiles() {
+            if (this.$refs.quickFileInput) {
+                this.$refs.quickFileInput.value = '';
+                this.$refs.quickFileInput.click();
+            }
+        },
+        handleQuickFileInput(e) {
+            const files = e && e.target && e.target.files ? Array.from(e.target.files) : [];
+            if (files.length > 0) {
+                this._enqueueDroppedFiles(files);
+            }
+            if (e && e.target) e.target.value = '';
         },
         resetUploadState() {
             this.pendingMediaUploads = [];
@@ -706,6 +734,11 @@ const app = createApp({
         initUppy() {
             const mountingNode = document.getElementById('uppyDashboardContainer');
             if (!mountingNode) return;
+            if (this.uppyInstance && mountingNode.children.length > 0) return;
+            if (this.uppyInstance) {
+                try { this.uppyInstance.close(); } catch (_) {}
+                this.uppyInstance = null;
+            }
 
             this.uppyInstance = new Uppy.Uppy({
                 restrictions: { maxFileSize: 3221225472 },
@@ -990,30 +1023,67 @@ const app = createApp({
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
                 if (!AudioCtx) return;
-                const ctx = new AudioCtx();
+                if (!this._audioCtx || this._audioCtx.state === 'closed') {
+                    this._audioCtx = new AudioCtx();
+                }
+                const ctx = this._audioCtx;
+                if (ctx.state === 'suspended') {
+                    ctx.resume().catch(() => {});
+                }
                 const now = ctx.currentTime;
-                const notes = [880, 1174.66]; // A5 -> D6 crisp 2-tone chime
-                notes.forEach((freq, idx) => {
+                // Two crisp loud double-beep pairs: (A5 + D6) pause (A5 + D6)
+                const beeps = [
+                    { freq: 987.77, start: 0.00, dur: 0.13 },
+                    { freq: 1318.51, start: 0.14, dur: 0.16 },
+                    { freq: 987.77, start: 0.38, dur: 0.13 },
+                    { freq: 1318.51, start: 0.52, dur: 0.22 }
+                ];
+                beeps.forEach(({ freq, start, dur }) => {
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-                    gain.gain.setValueAtTime(0.001, now + idx * 0.14);
-                    gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.14 + 0.02);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.28);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + start);
+                    gain.gain.setValueAtTime(0.001, now + start);
+                    gain.gain.exponentialRampToValueAtTime(0.55, now + start + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
                     osc.connect(gain);
                     gain.connect(ctx.destination);
-                    osc.start(now + idx * 0.14);
-                    osc.stop(now + idx * 0.14 + 0.3);
+                    osc.start(now + start);
+                    osc.stop(now + start + dur + 0.02);
                 });
-                setTimeout(() => { try { ctx.close(); } catch (_) {} }, 700);
             } catch (_) {
                 // Ignore if browser autoplay policy blocks sound before first user click
             }
         },
+        dismissDocketArrivalNotice() {
+            if (this.docketArrivalTimer) {
+                clearTimeout(this.docketArrivalTimer);
+                this.docketArrivalTimer = null;
+            }
+            this.docketArrivalNotice = null;
+        },
+        viewQueueFromNotice() {
+            this.dismissDocketArrivalNotice();
+            this.activeTab = 'Waiting';
+            this.closeMobileWorkspace();
+        },
         triggerNewPatientAlert(newArrivals) {
             if (!newArrivals || !newArrivals.length) return;
             this.playNewPatientChime();
+
+            if (this.selectedBooking) {
+                const sorted = newArrivals.slice().sort((a, b) => (a.queue_serial || 0) - (b.queue_serial || 0));
+                const first = sorted[0];
+                const serialTxt = first.queue_serial ? `#${first.queue_serial} ` : '';
+                const bidTxt = first.display_booking_id || first.booking_id || first.id;
+                const extraTxt = sorted.length > 1 ? ` (+${sorted.length - 1} more)` : '';
+                this.docketArrivalNotice = `New patient added: ${serialTxt}${first.patient_name || 'Patient'} (B#${bidTxt})${extraTxt}`;
+                if (this.docketArrivalTimer) clearTimeout(this.docketArrivalTimer);
+                this.docketArrivalTimer = setTimeout(() => {
+                    this.docketArrivalNotice = null;
+                    this.docketArrivalTimer = null;
+                }, 6000);
+            }
 
             const arrivedIds = newArrivals.map(b => String(b.booking_id || b.id));
             arrivedIds.forEach(bid => {
@@ -1066,16 +1136,34 @@ const app = createApp({
                 this.fetchWorklist(true);
             }
         };
+        this._unlockAudioHandler = () => {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!this._audioCtx || this._audioCtx.state === 'closed') {
+                    this._audioCtx = new AudioCtx();
+                }
+                if (this._audioCtx.state === 'suspended') {
+                    this._audioCtx.resume().catch(() => {});
+                }
+            } catch (_) {}
+        };
+        document.addEventListener('pointerdown', this._unlockAudioHandler, { once: true });
         document.addEventListener('visibilitychange', this._visibilityHandler);
         document.addEventListener('keydown', this._escLightboxHandler);
     },
     beforeUnmount() {
         document.body.classList.remove('mobile-workspace-active');
         if (this.refreshTimer) clearInterval(this.refreshTimer);
+        if (this.docketArrivalTimer) clearTimeout(this.docketArrivalTimer);
         Object.values(this.flashTimers || {}).forEach(t => clearTimeout(t));
         this.flashTimers = {};
+        if (this._unlockAudioHandler) document.removeEventListener('pointerdown', this._unlockAudioHandler);
         if (this._visibilityHandler) document.removeEventListener('visibilitychange', this._visibilityHandler);
         if (this._escLightboxHandler) document.removeEventListener('keydown', this._escLightboxHandler);
+        if (this._audioCtx && this._audioCtx.state !== 'closed') {
+            try { this._audioCtx.close(); } catch (_) {}
+        }
         this.stopQrCamera();
     }
 });

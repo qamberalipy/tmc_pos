@@ -2,7 +2,7 @@
 
 {% block stylesheets %}
 <link href="https://releases.transloadit.com/uppy/v3.21.0/uppy.min.css" rel="stylesheet">
-<link href="{{ url_for('booking.static', filename='css/technician_drive.css') }}?v=7.0" rel="stylesheet">
+<link href="{{ url_for('booking.static', filename='css/technician_drive.css') }}?v=7.1" rel="stylesheet">
 <style>
     .worklist-item.drag-hover-card {
         background: rgba(37, 99, 235, 0.08) !important;
@@ -51,8 +51,72 @@
         padding-top: 0 !important;
     }
     body.mobile-workspace-active .app-container {
+        top: 0 !important;
         height: 100dvh !important;
         height: 100vh;
+    }
+
+    /* Quick Camera & Attach Files Bar inside + drawer */
+    .tech-attach-quickbar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 10px 14px 8px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .tech-quick-attach-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        border-radius: 10px;
+        font-size: 0.88rem;
+        font-weight: 700;
+        border: 1.5px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .tech-quick-attach-btn.is-camera {
+        background: #eff6ff;
+        border-color: #93c5fd;
+        color: #1d4ed8;
+    }
+    .tech-quick-attach-btn:active {
+        transform: scale(0.98);
+    }
+
+    /* Compact in-docket new patient arrival banner */
+    .tech-docket-arrival-toast {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 14px;
+        background: #16a34a;
+        color: #ffffff;
+        font-size: 0.82rem;
+        font-weight: 600;
+        border-bottom: 1px solid #15803d;
+        flex-shrink: 0;
+        z-index: 5;
+    }
+    [data-bs-theme="dark"] .tech-attach-quickbar {
+        background: #0f172a;
+        border-bottom-color: #334155;
+    }
+    [data-bs-theme="dark"] .tech-quick-attach-btn {
+        background: #1e293b;
+        border-color: #475569;
+        color: #f8fafc;
+    }
+    [data-bs-theme="dark"] .tech-quick-attach-btn.is-camera {
+        background: #1e3a8a;
+        border-color: #3b82f6;
+        color: #ffffff;
     }
 
     /* Sticky Lab-Day separator header inside Patient Queue */
@@ -196,6 +260,71 @@
     [data-bs-theme="dark"] .ws-test-films {
         background: #2563eb;
     }
+
+    /* Prominent Booking ID & Test Name in Queue Card + Docket Header */
+    .ws-bid-badge {
+        display: inline-flex;
+        align-items: center;
+        background: #dbeafe;
+        color: #1d4ed8;
+        border: 1px solid #bfdbfe;
+        font-size: 0.80rem;
+        font-weight: 800;
+        padding: 2px 9px;
+        border-radius: 6px;
+        letter-spacing: 0.2px;
+        font-variant-numeric: tabular-nums;
+    }
+    .wli-bid-pill {
+        display: inline-flex;
+        align-items: center;
+        background: #eff6ff;
+        color: #1d4ed8;
+        border: 1px solid #bfdbfe;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 1px 7px;
+        border-radius: 5px;
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+    }
+    .wli-booked-by {
+        font-size: 0.74rem;
+        color: #475569;
+        line-height: 1.3;
+    }
+    .wli-subtle-time {
+        font-size: 0.67rem;
+        color: #94a3b8;
+        line-height: 1.25;
+        margin-top: 1px;
+    }
+    .worklist-item .wli-chip {
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #0f172a;
+        font-weight: 700;
+        font-size: 0.76rem;
+        padding: 3px 9px;
+        border-radius: 7px;
+    }
+    .worklist-item .wli-chip-icon {
+        color: #2563eb;
+    }
+    [data-bs-theme="dark"] .ws-bid-badge,
+    [data-bs-theme="dark"] .wli-bid-pill {
+        background: #1e3a8a;
+        color: #dbeafe;
+        border-color: #3b82f6;
+    }
+    [data-bs-theme="dark"] .wli-booked-by {
+        color: #cbd5e1;
+    }
+    [data-bs-theme="dark"] .worklist-item .wli-chip {
+        background: #1e293b;
+        border-color: #334155;
+        color: #f8fafc;
+    }
 </style>
 {% endblock %}
 
@@ -315,18 +444,18 @@
                         </div>
                         
                         <div class="wli-content">
-                            <div class="wli-name-row d-flex align-items-center gap-2">
+                            <div class="wli-name-row d-flex align-items-center gap-2 flex-wrap">
                                 <span v-if="booking.queue_serial" class="wli-serial-badge" :title="'Daily Queue Serial #' + booking.queue_serial">#[[ booking.queue_serial ]]</span>
                                 <span class="wli-name">[[ booking.patient_name || 'Unregistered' ]]</span>
+                                <span class="wli-bid-pill">B#[[ booking.display_booking_id || booking.booking_id || booking.id ]]</span>
+                                <span v-if="booking.is_transferred_in && !isTechnician" class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.62rem;">Transferred</span>
                             </div>
                             
-                            <div class="wli-details-row">
-                                <span class="wli-booking-id">#[[ booking.display_booking_id || booking.booking_id || booking.id ]]</span>
-                                <span v-if="booking.is_transferred_in && !isTechnician" class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" style="font-size:0.62rem;">Transferred</span>
-                                &bull; <i class="bi bi-person wli-icon"></i>Booked by <strong>[[ booking.booked_by || 'Staff' ]]</strong>
+                            <div class="wli-booked-by mt-1">
+                                <i class="bi bi-person me-1 opacity-75"></i>Booked by <strong>[[ booking.booked_by || 'Staff' ]]</strong>
                             </div>
-                            <div class="wli-time mt-0">
-                                <i class="bi bi-clock"></i> [[ booking.booked_time || formatShortTime(booking.created_at) ]]
+                            <div class="wli-subtle-time">
+                                <i class="bi bi-clock me-1"></i>[[ booking.booked_time || formatShortTime(booking.created_at) ]]
                             </div>
                             
                             <div class="wli-chips-row mt-1" v-if="booking.tests && booking.tests.length">
@@ -387,31 +516,42 @@
                 </div>
             </div>
             
-            <div class="p-3 p-md-4 d-flex justify-content-between align-items-center z-1 workspace-header">
-                <div class="d-flex align-items-center overflow-hidden">
-                    <button class="mobile-back-btn me-3 flex-shrink-0" @click="closeMobileWorkspace">
+            <div v-if="docketArrivalNotice" class="tech-docket-arrival-toast">
+                <div class="d-flex align-items-center gap-2 text-truncate">
+                    <i class="bi bi-bell-fill"></i>
+                    <span class="text-truncate">[[ docketArrivalNotice ]]</span>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                    <button type="button" class="btn btn-sm btn-light py-0 px-2 fw-bold d-lg-none" style="font-size:0.74rem;" @click="viewQueueFromNotice">Queue</button>
+                    <button type="button" class="btn-close btn-close-white" style="font-size:0.7rem;" @click="dismissDocketArrivalNotice" aria-label="Dismiss"></button>
+                </div>
+            </div>
+
+            <div class="p-3 p-md-4 d-flex justify-content-between align-items-start z-1 workspace-header">
+                <div class="d-flex align-items-start overflow-hidden flex-grow-1 min-width-0">
+                    <button class="mobile-back-btn me-2 me-md-3 flex-shrink-0 mt-1" @click="closeMobileWorkspace">
                         <i class="bi bi-chevron-left fs-5"></i>
                     </button>
-                    <div>
-                        <h5 class="m-0 fw-bold text-dark patient-name-truncate d-flex align-items-center gap-2 flex-wrap" style="letter-spacing: -0.5px;">
-                            <span v-if="selectedBooking.queue_serial" class="wli-serial-badge me-1" :title="'Daily Queue Serial #' + selectedBooking.queue_serial">#[[ selectedBooking.queue_serial ]]</span>
+                    <div class="flex-grow-1 min-width-0">
+                        <h5 class="m-0 fw-bold text-dark patient-name-truncate d-flex align-items-center gap-2 flex-wrap" style="letter-spacing: -0.4px;">
+                            <span v-if="selectedBooking.queue_serial" class="wli-serial-badge" :title="'Daily Queue Serial #' + selectedBooking.queue_serial">#[[ selectedBooking.queue_serial ]]</span>
                             <span>[[ selectedBooking.patient_name || 'Unregistered' ]]</span>
+                            <span class="ws-bid-badge">B#[[ selectedBooking.display_booking_id || selectedBooking.booking_id || selectedBooking.id ]]</span>
+                        </h5>
+                        <div class="small mt-2 fw-medium d-flex flex-wrap align-items-center gap-2" style="color: var(--text-muted);">
+                            <span class="ws-age-gender">[[ selectedBooking.age ]] [[ selectedBooking.age_unit || 'Years' ]] &bull; [[ selectedBooking.gender ]]</span>
                             <span v-if="selectedBooking.tech_work_status === 'Attended'" class="badge bg-success" style="font-size:0.68rem;">
                                 <i class="bi bi-check-circle-fill me-1"></i>Attended[[ selectedBooking.tech_done_at ? ' · ' + selectedBooking.tech_done_at : '' ]]
                             </span>
                             <span v-if="selectedBooking.tech_work_status === 'Attended' && selectedBooking.tech_done_by_name" class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle" style="font-size:0.68rem;">
-                                <i class="bi bi-person-check-fill me-1"></i>Attended by [[ selectedBooking.tech_done_by_name ]]
+                                <i class="bi bi-person-check-fill me-1"></i>[[ selectedBooking.tech_done_by_name ]]
                             </span>
                             <span v-else-if="selectedBooking.tech_work_status !== 'Attended'" class="badge bg-warning text-dark" style="font-size:0.68rem;">
                                 <i class="bi bi-hourglass-split me-1"></i>Waiting
                             </span>
-                        </h5>
-                        <div class="small mt-1 fw-medium d-flex flex-wrap align-items-center gap-2" style="color: var(--text-muted);">
-                            <span class="ws-age-gender">[[ selectedBooking.age ]] [[ selectedBooking.age_unit || 'Years' ]] &bull; [[ selectedBooking.gender ]]</span>
-                            <span class="fw-bold" style="color: var(--bs-primary);">B#[[ selectedBooking.display_booking_id || selectedBooking.booking_id || selectedBooking.id ]]</span>
                             <span v-if="selectedBooking.is_transferred_in && !isTechnician" class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.66rem;">Transferred In</span>
-                            <span>&bull; MR: [[ selectedBooking.mr_no || 'N/A' ]]</span>
-                            <span v-if="selectedBooking.contact_no" class="text-dark fw-semibold">&bull; <i class="bi bi-telephone-fill text-success me-1"></i>[[ selectedBooking.contact_no ]]</span>
+                            <span>MR: [[ selectedBooking.mr_no || 'N/A' ]]</span>
+                            <span v-if="selectedBooking.contact_no" class="text-dark fw-semibold"><i class="bi bi-telephone-fill text-success me-1"></i>[[ selectedBooking.contact_no ]]</span>
                         </div>
                         <div class="ws-tests mt-2 d-flex flex-wrap gap-2">
                             <span v-for="t in selectedBooking.tests || []" :key="t.test_id" class="ws-test-badge" :title="t.category + (t.films ? ' \u2022 ' + t.films + ' film(s)' : '')">
@@ -498,7 +638,20 @@
             </div>
 
             <div class="app-footer-wrapper">
+                <input ref="quickCameraInput" type="file" accept="image/*" capture="environment" class="d-none" @change="handleQuickFileInput">
+                <input ref="quickFileInput" type="file" multiple class="d-none" @change="handleQuickFileInput">
+
                 <div class="attachment-drawer" :class="{ 'open': drawerOpen }">
+                    <div class="tech-attach-quickbar">
+                        <button type="button" class="tech-quick-attach-btn is-camera" @click="triggerQuickCamera">
+                            <i class="bi bi-camera-fill fs-5"></i>
+                            <span>Open Camera</span>
+                        </button>
+                        <button type="button" class="tech-quick-attach-btn" @click="triggerQuickFiles">
+                            <i class="bi bi-paperclip fs-5"></i>
+                            <span>Attach Files</span>
+                        </button>
+                    </div>
                     <div id="uppyDashboardContainer"></div>
                 </div>
 
@@ -784,5 +937,5 @@
     const UPLOAD_API_COMPLETE = "{{ url_for('uploads.complete_upload') }}";
 </script>
 
-<script src="{{ url_for('booking.static', filename='js/technician_drive.js') }}?v=8.8"></script>
+<script src="{{ url_for('booking.static', filename='js/technician_drive.js') }}?v=8.9"></script>
 {% endblock %}
